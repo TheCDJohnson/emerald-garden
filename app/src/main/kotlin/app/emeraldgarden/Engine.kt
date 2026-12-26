@@ -1,0 +1,174 @@
+package app.emeraldgarden
+
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import app.emeraldgarden.haul.Haul
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.Slot
+import app.emeraldgarden.haul.Snapshot
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.locks.LockSupport
+import kotlin.random.Random
+
+/** What the bottom screen shows. A new one is made a few times a second and at every change of the items. */
+class LevelStatus(
+    val phase: LevelPhase, val act: Act, val minutes: Int, val seconds: Int, val rings: Int, val lives: Int,
+    val progress: Float, val checkpoints: Int, val slots: List<Slot>, val waiting: Item?, val waitingLeft: Float,
+    val defeated: Int, val timing: Timing, val events: List<String>,
+)
+
+class Timing(
+    val frames: Int, val budgetMs: Double, val mean: Double, val p99: Double, val max: Double, val late: Int,
+    val memoryMean: Double, val underruns: Int,
+)
+
+/** What the engine tells the app, on the emulation thread. */
+interface EngineListener {
+    fun checkpoint(act: Act, kept: Snapshot)
+    fun cleared(act: Act, items: List<Item>)
+}
+
+/** Runs the 2D game on its own thread, one frame at a time, and keeps the items in step with it. */
+class Engine(
+    private val profile: Profile,
+    private val config: HaulConfig,
+    private val listener: EngineListener,
+    private val open: () -> String?,
+    private val onStatus: (LevelStatus) -> Unit,
+    private val onFailed: (String) -> Unit,
+) {
+    @Volatile var buttons = 0
+    @Volatile var invincible = false
+    @Volatile var running = false
+        set(value) { field = value; LockSupport.unpark(thread) }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val thread = Thread(::loop, "emulation")
+    private val commands = ConcurrentLinkedQueue<() -> Unit>()
+    private val events = ArrayDeque<String>()
+    private var frameNumber = 0
+    private var haul: Haul? = null
+    private lateinit var act: Act
+    private var hasStart = false
+
+    private val guide: LevelGuide = LevelGuide(profile, Core.memory, object : LevelEvents {
+        override fun enemyDefeated(spawnId: Int) { haul!!.enemyDefeated(spawnId) }
+        override fun checkpoint() { haul!!.checkpoint(); listener.checkpoint(act, haul!!.banked) }
+        override fun death() = haul!!.death()
+    }, ::log)
+
+    fun start(act: Act, kept: Snapshot) { prepare(act, kept); thread.start() }
+    /** After an act or a game over: goes to [act]. */
+    fun next(act: Act, kept: Snapshot) = command { prepare(act, kept) }
+    /** After a game over: the same act from its start, with what the last checkpoint kept. */
+    fun retry() = command {
+        if (hasStart && Core.load()) { haul!!.death(); guide.restarted(); log("trying again") }
+    }
+    fun swap(slot: Int) = command { haul?.swap(slot) }
+
+    private fun command(run: () -> Unit) {
+        commands.add(run)
+        LockSupport.unpark(thread)
+    }
+
+    private fun prepare(act: Act, kept: Snapshot) {
+        this.act = act
+        haul = Haul(config, act.enemyCount, Random.Default, kept)
+        hasStart = false
+        guide.start(act)
+    }
+
+    private fun log(text: String) {
+        events.addLast("%7.1f  %s".format(frameNumber / 60.0, text))
+        if (events.size > MAX_EVENTS) events.removeFirst()
+    }
+
+    private fun loop() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        open()?.let { reason -> main.post { onFailed(reason) }; return }
+
+        val fps = Core.fps()
+        val frameNs = (1e9 / fps).toLong()
+        val work = FrameStats(frameNs)
+        val memory = FrameStats(frameNs)
+        var skip = WARM_UP
+        var next = 0L
+        var sinceStatus = STATUS_EVERY
+        var shown = -1 to LevelPhase.STUCK
+        var audioOn = false
+        var phase = guide.phase
+
+        while (true) {
+            while (true) (commands.poll() ?: break)()
+            val going = guide.phase == LevelPhase.STARTING || guide.phase == LevelPhase.PLAYING
+            val hidden = guide.phase == LevelPhase.STARTING
+            if (going && running) {
+                if (audioOn == hidden) { Core.audio(!hidden); audioOn = !hidden }
+                guide.invincible = invincible
+                val paced = Core.frame(if (hidden) (if (guide.pressStart) START_BUTTON else 0) else buttons, hidden) != 0
+                frameNumber++
+                val before = System.nanoTime()
+                guide.onFrame()
+                if (guide.phase == LevelPhase.PLAYING) haul!!.tick(1 / fps)
+                val detect = System.nanoTime() - before
+
+                if (guide.phase != phase) {
+                    // Where "Try again" goes back to.
+                    if (phase == LevelPhase.STARTING && guide.phase == LevelPhase.PLAYING) hasStart = Core.save() > 0
+                    if (guide.phase == LevelPhase.CLEARED) listener.cleared(guide.act, haul!!.finish())
+                    skip = WARM_UP
+                    next = 0
+                }
+                if (!hidden && skip-- <= 0) {
+                    val read = Core.times.getLong(8) + detect
+                    work.add(Core.times.getLong(0) + read)
+                    memory.add(read)
+                }
+                // Sound normally holds the game to real time. Without it, wait for the next frame here.
+                if (paced || hidden) next = 0 else {
+                    val now = System.nanoTime()
+                    next = if (next == 0L || now - next > frameNs * 4) now + frameNs else next + frameNs
+                    while (true) {
+                        val left = next - System.nanoTime()
+                        if (left <= 0) break
+                        LockSupport.parkNanos(left)
+                    }
+                }
+            } else {
+                if (audioOn) { Core.audio(false); audioOn = false }
+                skip = WARM_UP
+                next = 0
+            }
+            phase = guide.phase
+
+            val now = haul!!.version to phase
+            if (now != shown || ++sinceStatus >= STATUS_EVERY) {
+                shown = now
+                sinceStatus = 0
+                val status = status(Timing(work.count, frameNs / 1e6, work.mean, work.percentile(99.0), work.max, work.late, memory.mean, Core.underruns()))
+                main.post { onStatus(status) }
+            }
+            if (!(going && running) && commands.isEmpty()) LockSupport.parkNanos(200_000_000)
+        }
+    }
+
+    private fun status(timing: Timing): LevelStatus {
+        val ram = Core.memory
+        val h = haul!!
+        return LevelStatus(
+            guide.phase, guide.act, ram.u8(profile.timerMinute), ram.u8(profile.timerSecond), ram.u16(profile.rings), ram.u8(profile.lives),
+            guide.act.progress(ram.u16(profile.player.x)), guide.checkpoints, h.slots, h.waiting, h.waitingLeft.toFloat(),
+            guide.defeated, timing, events.toList(),
+        )
+    }
+
+    private companion object {
+        const val WARM_UP = 120
+        const val STATUS_EVERY = 15
+        const val MAX_EVENTS = 300
+        /** Start, by libretro's joypad button numbers. */
+        const val START_BUTTON = 1 shl 3
+    }
+}

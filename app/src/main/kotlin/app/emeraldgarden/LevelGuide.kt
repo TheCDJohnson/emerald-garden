@@ -1,0 +1,244 @@
+package app.emeraldgarden
+
+/** The console's work RAM after the last frame, big-endian. Writes reach the game before the next frame. */
+interface GameRam {
+    fun u8(address: Int): Int
+    fun u16(address: Int): Int
+    fun write(address: Int, value: Int, size: Int)
+}
+
+enum class LevelPhase {
+    /** On the way to the act. Hide the game and run it as fast as it goes. */
+    STARTING,
+    PLAYING,
+    /** The score has been counted. Stop the game here, before it loads the act it would play next. */
+    CLEARED,
+    GAME_OVER,
+    /** The act never began. */
+    STUCK,
+}
+
+/** What happens to the player during an act. */
+interface LevelEvents {
+    fun enemyDefeated(spawnId: Int)
+    fun checkpoint()
+    fun death()
+}
+
+/**
+ * Starts the act it is told to and reports what happens in it. Call [onFrame] after every frame.
+ *
+ * From power-on it presses Start until the game begins a level. Then it writes the act it wants and asks the game to load
+ * it, exactly as the game does at the end of an act.
+ *
+ * A defeated enemy is an object slot that held an enemy last frame and holds the explosion now.
+ */
+class LevelGuide(private val p: Profile, private val ram: GameRam, private val events: LevelEvents, private val log: (String) -> Unit) {
+    lateinit var act: Act; private set
+    var phase = LevelPhase.STARTING; private set
+    /** The guide is holding Start. */
+    var pressStart = false; private set
+    var invincible = false
+    val checkpoints get() = lastCheckpoint
+    var defeated = 0; private set
+
+    private val cheat = Invincible(p, ram)
+    private val lastId = IntArray(p.slots)
+    private val lastSpawn = IntArray(p.slots)
+    private var primed = false
+    private var asked = false
+    private var frames = 0
+    private var lastCheckpoint = 0
+    private var dead = false
+
+    /** Goes to [act], from power-on or from the end of another act. */
+    fun start(act: Act) {
+        this.act = act
+        phase = LevelPhase.STARTING
+        asked = false
+        frames = 0
+        // After an act the game is about to load its own next one. Ask before it gets there.
+        if (mode() == p.levelMode) ask()
+    }
+
+    /** The app put the game back to the start of the act. */
+    fun restarted() {
+        phase = LevelPhase.PLAYING
+        begin()
+    }
+
+    fun onFrame() {
+        when (phase) {
+            LevelPhase.STARTING -> starting()
+            LevelPhase.PLAYING -> playing()
+            else -> Unit
+        }
+    }
+
+    private fun mode() = ram.u8(p.gameMode) and p.titleCardFlag.inv()
+    private fun titleCard() = ram.u8(p.gameMode) and p.titleCardFlag != 0
+    private fun inAct() = ram.u8(p.zone) == act.zone && ram.u8(p.act) == act.act
+
+    private fun starting() {
+        frames++
+        pressStart = false
+        when {
+            mode() != p.levelMode -> pressStart = frames % START_EVERY < START_HELD
+            titleCard() && inAct() -> {
+                ram.write(p.lives, p.startLives, 1)
+                phase = LevelPhase.PLAYING
+                log("start ${act.name}")
+                begin()
+            }
+            !titleCard() && !asked -> ask()
+        }
+        if (phase == LevelPhase.STARTING && frames > START_LIMIT) {
+            log("the game did not start ${act.name}: mode %02X zone %02X act %d".format(ram.u8(p.gameMode), ram.u8(p.zone), ram.u8(p.act)))
+            phase = LevelPhase.STUCK
+        }
+    }
+
+    private fun ask() {
+        asked = true
+        ram.write(p.zone, act.zone, 1)
+        ram.write(p.act, act.act, 1)
+        ram.write(p.lastCheckpoint, 0, 1)
+        ram.write(p.restart, 1, 2)
+    }
+
+    private fun begin() {
+        primed = false
+        lastCheckpoint = 0
+        dead = false
+        defeated = 0
+        cheat.reset()
+    }
+
+    private fun playing() {
+        val mode = mode()
+        if (mode == p.specialStageMode) { primed = false; return }
+        if (mode != p.levelMode) return end(LevelPhase.GAME_OVER)
+        // The game picks the next act only once the score has been counted.
+        if (!inAct()) return end(LevelPhase.CLEARED)
+        if (titleCard()) { primed = false; return }
+
+        if (invincible && cheat.onFrame()) log("kept alive at x %04X y %04X".format(ram.u16(p.player.x), ram.u16(p.player.y)))
+        val routine = ram.u8(p.player.routine)
+        if (routine >= p.player.dead && !dead) {
+            dead = true
+            log("died at x %04X".format(ram.u16(p.player.x)))
+            events.death()
+        } else if (routine < p.player.dead) dead = false
+
+        val checkpoint = ram.u8(p.lastCheckpoint) and 0x7F
+        if (checkpoint > lastCheckpoint) {
+            lastCheckpoint = checkpoint
+            log("checkpoint $checkpoint")
+            events.checkpoint()
+        }
+        objects()
+    }
+
+    private fun end(how: LevelPhase) {
+        phase = how
+        log(how.name.lowercase().replace('_', ' '))
+    }
+
+    private fun objects() {
+        for (i in 0 until p.slots) {
+            val at = p.tableStart + i * p.stride
+            val id = ram.u8(at + p.idOffset)
+            if (primed && id == p.becomes && lastId[i] != p.becomes && lastId[i] != 0) broken(lastId[i], lastSpawn[i], ram.u8(at + p.statusOffset))
+            lastId[i] = id
+            lastSpawn[i] = if (id != 0) ram.u8(((if (id == p.partId) ram.u16(at + p.parentOffset) else at) + p.spawnOffset) and 0xFFFF) else 0
+            for ((unwanted, routine) in p.removeObjects) if (id == unwanted && ram.u8(at + p.routineOffset) == routine) {
+                for (offset in 0 until p.stride step 2) ram.write(at + offset, 0, 2)
+                lastId[i] = 0
+            }
+        }
+        primed = true
+    }
+
+    private fun broken(id: Int, spawn: Int, status: Int) {
+        val where = "object %02X spawn %02X x %04X".format(id, spawn, ram.u16(p.player.x))
+        when {
+            id !in p.enemyIds -> log("not on the list: $where")
+            status and p.byPlayer == 0 -> log("blew itself up: $where")
+            // Without a spawn ID it cannot be told from others, and could pay for ever.
+            spawn == 0 -> log("no spawn ID: $where")
+            else -> {
+                defeated++
+                log("defeated $where")
+                events.enemyDefeated(spawn)
+            }
+        }
+    }
+
+    private companion object {
+        const val START_EVERY = 30
+        const val START_HELD = 4
+        /** One minute of the game's time. */
+        const val START_LIMIT = 3600
+    }
+}
+
+/**
+ * Keeps the player alive: nothing can hurt them, air and time never run out, and what kills outright, such as a pit,
+ * puts them back where they last stood.
+ */
+class Invincible(private val p: Profile, private val ram: GameRam) {
+    private class Place(val x: Int, val y: Int, val artTile: Int, val solidBits: Int)
+    private val safe = ArrayDeque<Place>()
+    private var frame = 0
+    private var lastRescue = -RESCUE_GAP
+
+    fun reset() {
+        safe.clear()
+        lastRescue = frame - RESCUE_GAP
+    }
+
+    /** True when the player had just died and was put back. */
+    fun onFrame(): Boolean {
+        frame++
+        val o = p.player
+        val v = p.invincible
+        val routine = ram.u8(o.routine)
+        if (ram.u8(p.timerMinute) >= v.lastMinute && ram.u8(p.timerSecond) >= v.lastSecond) ram.write(p.timerSecond, v.backToSecond, 1)
+        if (routine == o.dead) return rescue()
+        if (routine != o.playing) return false
+        ram.write(o.safeTime, v.safeTime, 2)
+        ram.write(o.air, v.air, 1)
+        val standing = ram.u8(o.status) and (o.inAir or o.rolling or o.onObject) == 0 && ram.u8(o.heldBy) == 0
+        if (standing && frame % REMEMBER_EVERY == 0) {
+            safe.addLast(Place(ram.u16(o.x), ram.u16(o.y), ram.u16(o.artTile), ram.u16(o.solidBits)))
+            if (safe.size > PLACES) safe.removeFirst()
+        }
+        return false
+    }
+
+    private fun rescue(): Boolean {
+        // Dead again right after a rescue means that place was not safe. Go further back.
+        if (frame - lastRescue < RESCUE_GAP && safe.size > 1) safe.removeLast()
+        val place = safe.lastOrNull() ?: return false
+        lastRescue = frame
+        val o = p.player
+        ram.write(o.x, place.x, 2)
+        ram.write(o.y, place.y, 2)
+        ram.write(o.artTile, place.artTile, 2)
+        ram.write(o.solidBits, place.solidBits, 2)
+        for (speed in listOf(o.xSpeed, o.ySpeed, o.groundSpeed)) ram.write(speed, 0, 2)
+        ram.write(o.animation, o.walking, 1)
+        ram.write(o.status, o.inAir, 1)
+        ram.write(o.heldBy, 0, 1)
+        ram.write(p.scrollLock, 0, 1)
+        ram.write(o.safeTime, p.invincible.safeTime, 2)
+        ram.write(o.routine, o.playing, 1)
+        return true
+    }
+
+    private companion object {
+        const val REMEMBER_EVERY = 15
+        const val PLACES = 8
+        const val RESCUE_GAP = 120
+    }
+}

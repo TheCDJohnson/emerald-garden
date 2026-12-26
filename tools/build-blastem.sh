@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds BlastEm for Android into testapp/src/main/jniLibs (ignored by Git).
+# Builds BlastEm for Android into app/src/main/jniLibs (ignored by Git).
 # Usage: ANDROID_HOME=/path/to/sdk tools/build-blastem.sh [ABI]
 #   ABI: arm64-v8a (default, the handhelds) or x86_64 (the Android emulator).
 # Needs NDK 28.2.13676358, Python 3 and make. Takes about 20 minutes.
@@ -9,7 +9,7 @@ root=$PWD; abi=${1:-arm64-v8a}
 ndk=${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/28.2.13676358}
 llvm=$ndk/toolchains/llvm/prebuilt/linux-x86_64
 case $abi in arm64-v8a) plat=android-arm64;; x86_64) plat=android-x86_64;; *) echo "unknown ABI $abi" >&2; exit 1;; esac
-out=$root/testapp/src/main/jniLibs/$abi; mkdir -p "$out"
+out=$root/app/src/main/jniLibs/$abi; mkdir -p "$out"
 
 # BlastEm builds inside its own folder, so work on a copy and keep the submodule clean.
 b=$root/build/cores/blastem-$abi; mkdir -p "$b"

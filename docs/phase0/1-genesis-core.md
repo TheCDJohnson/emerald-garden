@@ -1,6 +1,6 @@
 # Test 1: Genesis core on ARM64
 
-**Status: both cores build for ARM64 and pass the event test. The [test app](../../testapp/README.md) is ready. Speed on a real handheld is not measured.**
+**Status: both cores build for ARM64 and pass the event test. The [test app](../../app/README.md) is ready. Speed on a real handheld is not measured.**
 
 There was no Sonic ROM and no ARM device, so this used a homebrew ROM written for the test (`tools/genesis-bench/rom.s`).
 It fills busy frames with object, sprite and memory work at the addresses the Sonic 2 disassembly gives, and counts its own kills.
@@ -72,7 +72,7 @@ BlastEm's makefile leaves two functions out of its x86-64 Android build. The scr
 
 ## To finish on the handhelds
 
-Follow [the test app's steps](../../testapp/README.md) on the Thor. Then:
+Follow [the test app's steps](../../app/README.md) on the Thor. Then:
 
 1. Record mean, 99th percentile and speed test results here.
 2. Mark the profile's addresses confirmed once rings, lives, time and kills match the game.

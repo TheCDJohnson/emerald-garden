@@ -20,7 +20,7 @@ build/
 .gradle/
 
 # Built by tools/build-blastem.sh and tools/build-garden.sh
-/testapp/src/main/jniLibs/
-/testapp/src/main/assets/dolphin/
+/app/src/main/jniLibs/
+/app/src/main/assets/dolphin/
 .cxx/
 *.apk

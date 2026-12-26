@@ -1,6 +1,6 @@
 # Test 2: Dolphin opens the garden as Sonic
 
-**Status: built into the [test app](../../testapp/README.md). Passed with the real game on the AYN Thor on 2026-12-26.**
+**Status: built into the [test app](../../app/README.md). Passed with the real game on the AYN Thor on 2026-12-26.**
 Source: the byte-matching GSNE8P decompilation (urbanizedsquid/sonic-adventure-2-battle, commit 987f9d73). All values are in
 [the profile](../../profiles/sa2b-gamecube-usa.json).
 

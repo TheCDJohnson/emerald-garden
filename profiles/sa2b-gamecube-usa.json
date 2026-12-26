@@ -19,7 +19,13 @@
   "chaoWorld": {
     "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 16, "pauseStep": 17, "saveStep": 29, "leaveSteps": [8, 19, 21], "race": 4,
     "previousArea": "0x18", "currentArea": "0x1C", "nextArea": "0x20", "lobby": 7, "neutralGarden": 1,
-    "saveBusyInBss": "0x3DD8", "savedInBss": "0x3DDC"
+    "saveBusyInBss": "0x3DD8", "savedInBss": "0x3DDC",
+    "floor": { "inBss": "0x3E80", "cardStride": "0xCA6C", "items": "0x6B8", "stride": "0x14", "count": 10, "free": -1, "maxKind": 24, "status": "UNVERIFIED: from source" }
   },
-  "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10, "rabbit": 3, "greenDrive": 22 }
+  "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10 },
+  "kinds": {
+    "animal:penguin": 0, "animal:seal": 1, "animal:otter": 2, "animal:rabbit": 3, "animal:cheetah": 4, "animal:warthog": 5, "animal:bear": 6,
+    "animal:tiger": 7, "animal:gorilla": 8, "animal:peacock": 9, "animal:parrot": 10, "animal:condor": 11, "animal:skunk": 12, "animal:sheep": 13,
+    "animal:raccoon": 14, "crystal:yellow": 21, "crystal:green": 22, "crystal:red": 23, "crystal:purple": 24
+  }
 }

@@ -1,0 +1,48 @@
+# The app (phase 1)
+
+One loop of [the spec](../docs/SPEC.md): play a Sonic 2 act, watch what drops on the second screen, take it to the Chao Garden, go on to
+the next act. Made for the AYN Thor. Uses the handheld's own controls.
+
+## Set up
+
+1. **Game file**: your own Sonic 2, revision 00 or 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
+2. **Disc file**: your own USA GameCube copy of SA2B. It is read where it is, not copied.
+3. **Save files**: in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
+   The app copies them and only ever writes to its copies.
+
+## Play
+
+- The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss.
+- Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
+- **Cheats** on the second screen holds **Invincible Sonic**.
+- After the score is counted, press A for the garden or B for the next level.
+- In the garden, **Save and quit** or the teleporter saves and goes on.
+
+**Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's
+name and SHA-1 hash. It holds no game data.
+
+How it works: [levels](../docs/phase1/levels.md), [garden items](../docs/phase0/3-inventory.md).
+
+## Build it
+
+Needs JDK 17 or later, the Android SDK with platform 35, NDK 28.2.13676358 and CMake 3.31.6.
+
+```
+git clone <this repository>
+git submodule update --init
+export ANDROID_HOME=/path/to/sdk
+tools/build-blastem.sh                # about 20 minutes, once
+tools/build-garden.sh                 # about 30 minutes, once
+./gradlew :haul:test :app:testReleaseUnitTest :app:assembleRelease
+```
+
+The release build is signed with your own debug key, so an APK built on another computer will not install over it. Uninstall first.
+For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
+
+`garden/testgame/build.sh out.iso` makes a small stand-in disc with SA2B's menu and memory layout and none of its code, to test the garden without the game.
+
+## Licenses
+
+The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3) and [Dolphin](https://github.com/dolphin-emu/dolphin)
+(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin. The garden module is
+based on PokeDaisy by Lidor Itzhari (GPLv3).

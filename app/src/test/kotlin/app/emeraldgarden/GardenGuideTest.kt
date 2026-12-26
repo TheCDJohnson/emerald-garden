@@ -1,0 +1,365 @@
+package app.emeraldgarden
+
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A stand-in for the game that follows the menu and stage logic described in docs/phase0/2-garden-entry.md. It proves
+ * the guide's own logic, not that the addresses are right.
+ */
+private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: Boolean = true) : GameMemory {
+    val ram = HashMap<Int, Int>()
+    private val held = HashSet<Int>()
+    private val pressed = HashSet<Int>()
+    val module = 0x812A0560.toInt()
+    val menuBss = 0x81300000.toInt()
+    val chaoModule = 0x81290000.toInt()
+    val chaoBss = 0x81350000.toInt()
+    val panel = menuBss + 0x1000
+    val manager = 0x81201234.toInt()
+    val returnsOne = 0x80012340.toInt()
+    val pressesOn = ArrayList<String>()
+    var loads = 0
+    var loadTimer = 0
+    var arrivedWith: List<Int>? = null
+    /** Item kinds on the garden floor. The game wipes them when Sonic enters an area with something in his hands. */
+    val floor = MutableList(p.floorCount) { p.floorFree }
+    var dropTimer = 0
+
+    override fun u8(address: Int) = ram[address] ?: 0
+    override fun u16(address: Int) = (u8(address) shl 8) or u8(address + 1)
+    override fun i32(address: Int) = (u16(address) shl 16) or u16(address + 2)
+    override fun write(address: Int, value: Int, size: Int): Boolean {
+        for (i in 0 until size) ram[address + i] = (value ushr (8 * (size - 1 - i))) and 0xFF
+        return true
+    }
+    override fun find(from: Int, to: Int, first: Int, second: Int) = if (first == 0x38600001 && second == 0x4E800020) returnsOne else 0
+
+    private fun name(at: Int, s: String) = s.forEachIndexed { i, c -> write(at + i, c.code, 1) }
+    private val control get() = menuBss + p.menuControl
+    private var state: Int get() = i32(control + 4); set(v) { write(control + 4, v, 4) }
+
+    init {
+        write(p.topMode, p.modeLogos, 4)
+        write(p.saveCardChannel, -1, 4)
+        write(p.transition, 1, 1)
+    }
+
+    fun button(b: Int, down: Boolean) {
+        if (down) { held.add(b); pressed.add(b); pressesOn += "${i32(p.topMode)}:${i32(control)}:$state:$b" } else held.remove(b)
+    }
+
+    fun openMenu() {
+        write(p.topMode, p.modeMenu, 4)
+        write(p.activeModule, module, 4)
+        write(p.moduleBss, menuBss, 4)
+        write(module + p.moduleManager, manager, 4)
+        name(module, p.menuName)
+        write(module - p.menuHeader + p.menuCardPanel, panel, 4)
+        write(control, p.menuTitle, 4)
+        state = 0
+        write(panel + p.panelFileCount, files, 4)
+        write(panel + p.panelNewFile, if (files == 0) 1 else 0, 1)
+        write(panel + p.panelChoice, 1, 1)
+    }
+
+    fun frame() {
+        val a = 0 in pressed; val start = 5 in pressed; val left = 8 in pressed
+        pressed.clear()
+        when (i32(p.topMode)) {
+            p.modeLogos -> if (start) write(p.topMode, p.modeMovie, 4)
+            p.modeMovie -> if (start) openMenu()
+            p.modeMenu -> if (i32(module + p.moduleManager) == returnsOne) {
+                write(p.topMode, if (u8(p.transition) != 0) 13 else i32(p.nextMode), 4)
+            } else when (i32(control)) {
+                p.menuTitle -> if (start) { write(control, p.menuFiles, 4); state = p.filesCard }
+                p.menuFiles -> when (state) {
+                    p.filesCard -> if (a) state = p.filesFile
+                    p.filesFile -> if (a && files > 0) state = p.filesConfirm
+                    p.filesConfirm -> when {
+                        left -> write(panel + p.panelChoice, 0, 1)
+                        a && u8(panel + p.panelChoice) == 0 -> {
+                            loads++
+                            write(p.saveCardChannel, if (loadsSave) 0 else -2, 4)
+                            write(p.stockCount, 0, 4)
+                            write(control, p.menuMain, 4)
+                        }
+                        a -> state = p.filesFile
+                    }
+                }
+            }
+            p.modeStageStart -> {
+                write(p.activeModule, chaoModule, 4)
+                write(p.moduleBss, chaoBss, 4)
+                name(chaoModule, p.chaoName)
+                write(chaoModule + p.previousArea, -1, 4)
+                write(chaoModule + p.currentArea, -1, 4)
+                write(chaoModule + p.nextArea, p.lobby, 4)
+                write(p.topMode, p.modeStage, 4)
+                floor.forEachIndexed { i, kind -> write(chaoBss + p.floorItems + i * p.floorStride, kind, 2) }
+                loadTimer = 30
+            }
+            p.modeStage -> if (loadTimer > 0 && --loadTimer == 0) {
+                if (i32(p.stockCount) > 0) floor.fill(p.floorFree)
+                write(chaoModule + p.currentArea, i32(chaoModule + p.nextArea), 4)
+                dropTimer = 50
+            } else if (dropTimer > 0 && --dropTimer == 0) {
+                write(p.stageStep, p.playStep, 2)
+                arrivedWith = (0 until i32(p.stockCount)).map { i32(p.stockFirst + it * p.stockStride) }
+            }
+        }
+    }
+}
+
+class GardenGuideTest {
+    private val profile = GardenProfile(File("../profiles/${GardenActivity.PROFILE}").readText())
+    private val log = ArrayList<String>()
+    private val given = ArrayList<Int>()
+
+    private fun play(game: FakeGame, items: List<Int> = emptyList(), fields: Int = 3000, each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
+        val guide = GardenGuide(profile, game, items, { given += it }, game::button) { log += it }
+        // The game draws a frame every other field in places, so check it at half speed too.
+        repeat(fields) { guide.onField(); if (it % 2 == 0) game.frame(); each(guide, it) }
+        return guide
+    }
+
+    @Test fun reachesTheGardenAsSonicWithTheSaveLoadedOnce() {
+        val game = FakeGame(profile)
+        val guide = play(game)
+        assertEquals(GardenPhase.GARDEN, guide.phase)
+        assertEquals(1, game.loads)
+        assertEquals(profile.chaoStage, game.u16(profile.stageNumber))
+        assertEquals(profile.sonic, game.i32(profile.playerCharacter))
+        assertEquals(profile.garden, game.i32(game.chaoModule + profile.currentArea))
+        assertEquals(profile.lobby, game.i32(game.chaoModule + profile.previousArea))
+        assertEquals(emptyList<Int>(), game.arrivedWith)
+    }
+
+    @Test fun bringsTheItemsAfterTheSaveLoadClearedTheStock() {
+        val game = FakeGame(profile)
+        play(game, listOf(3, 22))
+        assertEquals(listOf(3, 22), game.arrivedWith)
+    }
+
+    @Test fun neverBringsMoreThanSonicCanCarry() {
+        val game = FakeGame(profile)
+        play(game, List(14) { it })
+        assertEquals(List(10) { it }, game.arrivedWith)
+        assertEquals(listOf(10), given)
+    }
+
+    @Test fun keepsWhatIsOnTheFloorAndBringsOnlyWhatFits() {
+        val game = FakeGame(profile)
+        for (i in 0 until 7) game.floor[i] = i
+        play(game, listOf(3, 22, 5, 21, 1))
+        assertEquals(List(10) { if (it < 7) it else -1 }, game.floor)
+        assertEquals(listOf(3, 22, 5), game.arrivedWith)
+        assertEquals(listOf(3), given)
+    }
+
+    @Test fun bringsNothingToAFullOrUnreadableFloor() {
+        for (kind in listOf(4, 0x4321)) {
+            val game = FakeGame(profile)
+            game.floor.fill(kind)
+            val guide = play(game, listOf(3, 22))
+            assertEquals(GardenPhase.GARDEN, guide.phase)
+            assertEquals(emptyList<Int>(), game.arrivedWith)
+            assertEquals(kind == 0x4321, guide.floorUnknown)
+        }
+        assertEquals(emptyList<Int>(), given)
+    }
+
+    @Test fun givesTheItemsOnlyOnce() {
+        val game = FakeGame(profile)
+        play(game, listOf(3), fields = 4000) { _, n ->
+            if (n == 2500) game.write(profile.stockCount, 0, 4)
+            if (n == 3000) game.write(game.chaoModule + profile.currentArea, profile.lobby, 4)
+            if (n == 3200) game.write(game.chaoModule + profile.currentArea, profile.garden, 4)
+        }
+        assertEquals(listOf(1), given)
+        assertEquals(0, game.i32(profile.stockCount))
+    }
+
+    @Test fun theGameHasANumberForEveryItemThatCanDrop() {
+        val config = HaulConfig(File("../config/haul.json").readText())
+        val all = config.animals.map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) }
+        assertEquals(all.size, all.map(profile::kind).toSet().size)
+        assertEquals(3, profile.kind(Item(ItemType.ANIMAL, "rabbit")))
+        assertEquals(22, profile.kind(Item(ItemType.CRYSTAL, "green")))
+    }
+
+    @Test fun neverEntersChaoWorldWithoutALoadedSave() {
+        val game = FakeGame(profile, loadsSave = false)
+        val guide = play(game)
+        assertEquals(GardenPhase.LEFT, guide.phase)
+        assertFalse(guide.visited)
+        assertEquals(profile.modeMenu, game.i32(profile.topMode))
+        assertEquals(game.manager, game.i32(game.module + profile.moduleManager))
+        assertEquals(0, game.u16(profile.stageNumber))
+    }
+
+    @Test fun makesNoNewSaveOnAnEmptyCard() {
+        val game = FakeGame(profile, files = 0)
+        val guide = play(game)
+        assertEquals(GardenPhase.NO_SAVE, guide.phase)
+        assertFalse(game.pressesOn.any { it.startsWith("${profile.modeMenu}:${profile.menuFiles}:${profile.filesFile}:") })
+    }
+
+    @Test fun letsThePlayerChooseBetweenSeveralSaves() {
+        val game = FakeGame(profile, files = 3)
+        var pickedAt = 0
+        val guide = play(game) { g, n ->
+            if (g.phase == GardenPhase.CHOOSE_FILE && n == 1500) { pickedAt = n; game.button(0, true) }
+            if (n == 1600) game.button(8, true)
+            if (n == 1700) game.button(0, true)
+        }
+        assertEquals(1500, pickedAt)
+        assertEquals(1, game.loads)
+        assertEquals(GardenPhase.GARDEN, guide.phase)
+    }
+
+    @Test fun pressesNothingOnceInTheGarden() {
+        val game = FakeGame(profile)
+        var atArrival = -1
+        play(game, fields = 6000) { g, _ -> if (g.phase == GardenPhase.GARDEN && atArrival < 0) atArrival = game.pressesOn.size }
+        assertEquals(atArrival, game.pressesOn.size)
+    }
+
+    /** The order an AYN Thor logged on 2026-12-26, after the player used the lobby's exit. */
+    @Test fun closesOnceBothSavesAreWrittenAndBeforeTheMenu() {
+        val game = FakeGame(profile)
+        val busy = game.chaoBss + profile.saveBusy
+        val written = game.chaoBss + profile.saved
+        val guide = play(game, fields = 4000) { g, n ->
+            when (n) {
+                3000 -> { game.write(profile.stageStep, 29, 2); game.write(busy, 1, 4) }
+                3100 -> { assertEquals(GardenPhase.GARDEN, g.phase); game.write(written, 1, 4) }
+                3200 -> { assertEquals(GardenPhase.GARDEN, g.phase); assertFalse(g.saved); game.write(busy, 0, 4); game.write(profile.stageStep, 8, 2) }
+                3201 -> { assertEquals(GardenPhase.LEFT, g.phase); assertTrue(g.saved); assertTrue(g.locked) }
+            }
+        }
+        assertEquals(profile.modeStage, game.i32(profile.topMode))
+        assertTrue(guide.visited)
+    }
+
+    @Test fun saveAndQuitUsesTheGamesOwnWayOut() {
+        val game = FakeGame(profile)
+        val busy = game.chaoBss + profile.saveBusy
+        val guide = play(game, fields = 4000) { g, n ->
+            when (n) {
+                3000 -> g.saveAndLeave()
+                3002 -> { assertEquals(profile.saveStep, game.u16(profile.stageStep)); assertTrue(g.locked); game.write(busy, 1, 4) }
+                3100 -> { game.write(game.chaoBss + profile.saved, 1, 4); game.write(busy, 0, 4); game.write(profile.stageStep, 21, 2) }
+            }
+        }
+        assertEquals(GardenPhase.LEFT, guide.phase)
+        assertTrue(guide.saved)
+        assertNull(guide.saveProblem)
+    }
+
+    @Test fun saveAndQuitWorksFromThePauseMenuAndWaitsForAreaChanges() {
+        val game = FakeGame(profile)
+        play(game, fields = 3300) { g, n ->
+            when (n) {
+                3000 -> { game.write(profile.stageStep, 12, 2); g.saveAndLeave() }
+                3100 -> { assertEquals(12, game.u16(profile.stageStep)); game.write(profile.stageStep, profile.pauseStep, 2) }
+                3102 -> assertEquals(profile.saveStep, game.u16(profile.stageStep))
+            }
+        }
+    }
+
+    @Test fun saveAndQuitRefusesDuringARace() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 3300) { g, n ->
+            if (n == 3000) { game.write(game.chaoModule + profile.currentArea, profile.race, 4); g.saveAndLeave() }
+        }
+        assertTrue(guide.saveProblem!!.contains("race"))
+        assertFalse(guide.locked)
+        assertEquals(profile.playStep, game.u16(profile.stageStep))
+    }
+
+    @Test fun givesTheButtonsBackWhenASaveHangs() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 5000) { g, n -> if (n == 3000) g.saveAndLeave() }
+        assertFalse(guide.saving)
+        assertFalse(guide.locked)
+        assertTrue(guide.saveProblem != null)
+    }
+
+    @Test fun showsTheGameWhenItNeedsThePlayer() {
+        val several = FakeGame(profile, files = 3)
+        assertFalse(play(several).loading)
+        val stuck = FakeGame(profile)
+        val guide = GardenGuide(profile, stuck, emptyList(), {}, { _, _ -> }, {})
+        repeat(1000) { guide.onField() }
+        assertTrue(guide.loading)
+        repeat(1000) { guide.onField() }
+        assertFalse(guide.loading)
+    }
+
+    @Test fun savingADroppedOffChaoDoesNotCloseTheGarden() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 4000) { _, n -> if (n == 3000) game.write(game.chaoBss + profile.saved, 1, 4) }
+        assertEquals(GardenPhase.GARDEN, guide.phase)
+    }
+
+    @Test fun aGardenThatEndsWithoutASaveSaysSo() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 3200) { _, n -> if (n == 3000) game.openMenu() }
+        assertEquals(GardenPhase.LEFT, guide.phase)
+        assertFalse(guide.saved)
+    }
+
+    @Test fun hurriesOnlyUntilChaoWorldStarts() {
+        val game = FakeGame(profile)
+        var hurried = false
+        play(game) { g, _ ->
+            if (game.i32(profile.activeModule) == game.chaoModule && game.i32(profile.topMode) == profile.modeStage && g.fields > 0 && game.loadTimer < 29) assertFalse(g.hurry)
+            else hurried = hurried || g.hurry
+        }
+        assertTrue(hurried)
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), {}, { _, _ -> }, {})
+        repeat(18_000) { stuck.onField() }
+        assertFalse(stuck.hurry)
+    }
+
+    @Test fun thePlayerCannotUseTheMainMenu() {
+        val game = FakeGame(profile)
+        play(game) { g, _ ->
+            val menu = game.i32(profile.topMode) == profile.modeMenu && game.i32(game.menuBss + profile.menuControl) == profile.menuMain
+            if (menu && game.i32(game.module + profile.moduleManager) == game.returnsOne) assertTrue(g.locked)
+            if (g.phase == GardenPhase.GARDEN) assertFalse(g.locked)
+        }
+    }
+
+    @Test fun stopsWhenTheCodeIsNotWhereTheProfileSays() {
+        val real = FakeGame(profile)
+        val broken = object : GameMemory by real { override fun find(from: Int, to: Int, first: Int, second: Int) = 0 }
+        val guide = GardenGuide(profile, broken, emptyList(), {}, real::button) { log += it }
+        repeat(3000) { guide.onField(); real.frame() }
+        assertEquals(profile.modeMenu, real.i32(profile.topMode))
+        assertEquals(1, log.count { it.startsWith("cannot start") })
+    }
+
+    private fun gci(id: String, name: String, blocks: Int = 3) = ByteArray(64 + blocks * 8192).also {
+        id.toByteArray().copyInto(it, 0); name.toByteArray().copyInto(it, 8)
+    }
+
+    @Test fun acceptsOnlyUsableSaves() {
+        val main = SaveFile("a.gci", gci("GSNE8P", "SONIC2B__S01"))
+        assertEquals("SONIC2B__S01", main.saveName)
+        assertNull(SaveFile.problem(listOf(main, SaveFile("b.gci", gci("GSNE8P", "SONIC2B__ALF"))), profile.discId))
+        assertNull(SaveFile.problem(listOf(SaveFile("card.raw", ByteArray(0x200000))), profile.discId))
+        assertTrue(SaveFile.problem(listOf(SaveFile("eu.gci", gci("GSNP8P", "SONIC2B__S01"))), profile.discId)!!.contains("USA"))
+        assertTrue(SaveFile.problem(listOf(SaveFile("photo.jpg", ByteArray(1000))), profile.discId)!!.contains("photo.jpg"))
+        assertTrue(SaveFile.problem(listOf(main, SaveFile("card.raw", ByteArray(0x80000))), profile.discId) != null)
+        assertEquals("___x", SaveFile("x", gci("GSNE8P", "../x")).saveName)
+    }
+}

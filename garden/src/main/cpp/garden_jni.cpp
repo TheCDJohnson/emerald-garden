@@ -1,4 +1,4 @@
-// Emerald Garden's front end to Dolphin's core libraries, for app.emeraldgarden.phase0.Dolphin.
+// Emerald Garden's front end to Dolphin's core libraries, for app.emeraldgarden.Dolphin.
 // Adapted from PokeDaisy's wii module (pk_wii_jni.cpp) by Lidor Itzhari, GPLv3: GameCube pad instead of Wii Remote,
 // the disc read through a file descriptor, sound through AAudio, and a hook that runs once per video field.
 //
@@ -238,7 +238,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
   JNIEnv* env = nullptr;
   if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
     return JNI_ERR;
-  jclass found = env->FindClass("app/emeraldgarden/phase0/Dolphin");
+  jclass found = env->FindClass("app/emeraldgarden/Dolphin");
   if (!found)
     return JNI_ERR;
   s_class = static_cast<jclass>(env->NewGlobalRef(found));
@@ -247,7 +247,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
   return s_on_field && s_on_alert ? JNI_VERSION_1_6 : JNI_ERR;
 }
 
-#define FN(name) Java_app_emeraldgarden_phase0_Dolphin_##name
+#define FN(name) Java_app_emeraldgarden_Dolphin_##name
 
 // Once per process. card is a folder of .gci files, or a whole card image ending in .raw.
 JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir, jstring card, jstring backend)

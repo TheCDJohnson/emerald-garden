@@ -1,0 +1,43 @@
+package app.emeraldgarden
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.content.res.AssetManager
+import android.net.Uri
+import android.view.Display
+import app.emeraldgarden.haul.Journal
+import java.io.File
+
+/** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
+object App {
+    private val PROFILES = listOf("sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json")
+
+    fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_PRIVATE)!!
+    fun journal(c: Context) = Journal(File(c.filesDir, "journal.json"))
+    fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)
+    /** A private copy, because the core opens the game by path. Android removes it with the app. */
+    fun romFile(c: Context) = File(c.noBackupFilesDir, "game.md")
+    fun rom(c: Context): Rom? = romFile(c).takeIf { it.exists() }?.let { file -> file.inputStream().use(Rom::read) }
+    fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
+    /** The profile for this game file, or null when the app does not know the game. */
+    fun profile(assets: AssetManager, rom: Rom): Profile? =
+        PROFILES.map { Profile(asset(assets, it)) }.firstOrNull { rom.version.startsWith(it.headerVersion) }
+
+    /** True while a garden visit may still be running in its own process. */
+    fun gardenRuns(c: Context) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(":garden") }
+
+    fun play(from: Activity) = open(from, Intent(from, GameActivity::class.java))
+
+    /** Opens the garden with everything that waits. [thenPlay] goes on to the next level after it. */
+    fun garden(from: Activity, thenPlay: Boolean) {
+        open(from, Intent(from, GardenActivity::class.java).setData(disc(from) ?: return)
+            .putExtra(GardenActivity.EXTRA_THEN_PLAY, thenPlay).putExtra(GardenActivity.EXTRA_GRAPHICS, prefs(from).getString("graphics", "Vulkan")))
+    }
+
+    private fun open(from: Activity, intent: Intent) = from.startActivity(
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
+    )
+}

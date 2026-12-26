@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Dolphin and our front end to it into testapp/src/main/jniLibs/<ABI>/libgarden.so.
+# Builds Dolphin and our front end to it into app/src/main/jniLibs/<ABI>/libgarden.so.
 # The first build takes about half an hour on four cores. Needs ANDROID_HOME with NDK 28.2.13676358 and CMake 3.31.6.
 #   tools/build-garden.sh [ABI]    arm64-v8a (default, the handhelds) or x86_64 (the Android emulator)
 set -euo pipefail
@@ -10,8 +10,8 @@ ndk=$sdk/ndk/28.2.13676358
 cmake=$sdk/cmake/3.31.6/bin
 src=$root/build/garden/dolphin
 out=$root/build/garden/$abi
-jni=$root/testapp/src/main/jniLibs/$abi
-assets=$root/testapp/src/main/assets/dolphin
+jni=$root/app/src/main/jniLibs/$abi
+assets=$root/app/src/main/assets/dolphin
 
 [ -f "$root/third_party/dolphin/CMakeLists.txt" ] || { echo "Run: git submodule update --init third_party/dolphin"; exit 1; }
 if [ ! -d "$root/third_party/dolphin/Externals/fmt/fmt/include" ]; then

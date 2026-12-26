@@ -1,0 +1,8 @@
+{
+  "slots": 10,
+  "maxItemsPerEnemy": 2.0,
+  "itemsPerAct": 9,
+  "swapSeconds": 4,
+  "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
+  "crystals": ["green", "yellow", "purple", "red"]
+}

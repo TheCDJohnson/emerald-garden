@@ -1,0 +1,212 @@
+package app.emeraldgarden
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import kotlin.random.Random
+
+/**
+ * The real Sonic 2 profile against a stand-in that follows the level logic described in docs/phase1/levels.md. It proves
+ * the guide against that description, not against the real game.
+ */
+class LevelGuideTest {
+    private val p = Profile(File("../profiles/sonic2-genesis-rev00.json").readText())
+    private val o = p.player
+    private fun act(name: String) = p.acts.first { it.name == name }
+
+    private inner class FakeSonic : GameRam, LevelEvents {
+        val bytes = ByteBuffer.allocate(0x10000)
+        val seen = mutableListOf<String>()
+        val log = mutableListOf<String>()
+        val guide = LevelGuide(p, this, this) { log += it }
+        var loading = 0
+        var loads = 0
+        var clock = 0
+
+        override fun u8(address: Int) = bytes.get(address).toInt() and 0xFF
+        override fun u16(address: Int) = bytes.getShort(address).toInt() and 0xFFFF
+        override fun write(address: Int, value: Int, size: Int) { if (size == 2) bytes.putShort(address, value.toShort()) else bytes.put(address, value.toByte()) }
+        override fun enemyDefeated(spawnId: Int) { seen += "enemy $spawnId" }
+        override fun checkpoint() { seen += "checkpoint" }
+        override fun death() { seen += "death" }
+
+        fun load() {
+            write(p.gameMode, p.levelMode or p.titleCardFlag, 1)
+            loading = 20
+        }
+
+        /** One frame of the game, then the guide, as the app does it. */
+        fun frame() {
+            clock++
+            val mode = u8(p.gameMode)
+            when {
+                mode == 0 && clock > 100 -> write(p.gameMode, 4, 1)
+                mode == 4 && clock > 200 && guide.pressStart -> { write(p.zone, 0, 2); load() }
+                loading > 0 -> if (--loading == 0) {
+                    for (i in p.tableStart until p.tableStart + p.slots * p.stride) write(i, 0, 1)
+                    loads++
+                    write(p.restart, 0, 2)
+                    write(p.gameMode, p.levelMode, 1)
+                    write(o.routine, o.playing, 1)
+                }
+                mode == p.levelMode && u16(p.restart) != 0 -> load()
+                mode == p.levelMode -> u16(o.safeTime).let { if (it > 0) write(o.safeTime, it - 1, 2) }
+            }
+            guide.onFrame()
+        }
+        fun frames(n: Int) = repeat(n) { frame() }
+
+        fun play(act: Act) = apply {
+            guide.start(act)
+            var n = 0
+            while (guide.phase == LevelPhase.STARTING) { frame(); check(++n < 4000) }
+            frames(40)
+            assertEquals(LevelPhase.PLAYING, guide.phase)
+            assertEquals(p.levelMode, u8(p.gameMode))
+        }
+        fun slot(n: Int, id: Int, spawn: Int = 0, status: Int = 0) {
+            val at = p.tableStart + n * p.stride
+            write(at + p.idOffset, id, 1); write(at + p.spawnOffset, spawn, 1); write(at + p.statusOffset, status, 1)
+        }
+        fun beat(n: Int, id: Int, spawn: Int, status: Int = p.byPlayer) { slot(n, id, spawn); frame(); slot(n, p.becomes, spawn, status); frames(3) }
+        fun stand(x: Int, y: Int) { write(o.x, x, 2); write(o.y, y, 2); write(o.status, 0, 1) }
+        /** What the game's own code does when something kills the player. */
+        fun kill() { write(o.routine, o.dead, 1); write(o.ySpeed, -0x700, 2); write(o.status, o.inAir, 1); write(o.artTile, 0x8780, 2); frame() }
+        /** The end of the score screen. */
+        fun clear(zone: Int, act: Int) { write(p.zone, zone, 1); write(p.act, act, 1); write(p.lastCheckpoint, 0, 1); write(p.restart, 1, 2); load(); guide.onFrame() }
+    }
+
+    @Test fun startsTheFirstActWithoutLoadingItTwice() {
+        val game = FakeSonic().play(p.firstAct)
+        assertEquals(1, game.loads)
+        assertEquals(3, game.u8(p.lives))
+        assertFalse(game.guide.pressStart)
+    }
+
+    @Test fun startsAnyAct() {
+        for (act in p.acts.drop(1)) {
+            val game = FakeSonic().play(act)
+            assertEquals(act.name, listOf(act.zone, act.act, 2), listOf(game.u8(p.zone), game.u8(p.act), game.loads))
+        }
+    }
+
+    @Test fun givesUpWhenTheGameNeverStarts() {
+        val game = FakeSonic()
+        game.guide.start(p.firstAct)
+        repeat(4000) { game.guide.onFrame() }
+        assertEquals(LevelPhase.STUCK, game.guide.phase)
+    }
+
+    @Test fun clearingAnActLeadsStraightToTheNextOne() {
+        val game = FakeSonic().play(p.firstAct)
+        game.write(p.lastCheckpoint, 2, 1)
+        game.frame()
+        game.clear(0, 1)
+        assertEquals(LevelPhase.CLEARED, game.guide.phase)
+        val next = act("Oil Ocean Act 1")
+        game.play(next)
+        assertEquals(next.zone, game.u8(p.zone))
+        assertEquals("Emerald Hill Act 2 never loads", 2, game.loads)
+        assertEquals(0, game.guide.checkpoints)
+        assertEquals(listOf("checkpoint"), game.seen)
+    }
+
+    @Test fun countsEnemiesThePlayerBroke() {
+        val game = FakeSonic().play(p.firstAct)
+        game.beat(3, 0x4B, 7)
+        game.beat(4, 0x5C, 8)
+        assertEquals(listOf("enemy 7", "enemy 8"), game.seen)
+        assertEquals(2, game.guide.defeated)
+    }
+
+    @Test fun ignoresEverythingElseThatExplodesOrLeaves() {
+        val game = FakeSonic().play(act("Metropolis Act 1"))
+        game.slot(3, 0); game.frame(); game.slot(3, p.becomes); game.frame() // a monitor's explosion
+        game.slot(4, 0x9F, 7); game.frame(); game.slot(4, 0); game.frame() // left the screen
+        game.beat(5, 0xA4, 9, status = 0) // the starfish blew itself up
+        game.beat(6, 0xC2, 9) // not an enemy
+        game.beat(7, 0x9F, 0) // cannot be told apart
+        assertEquals(emptyList<String>(), game.seen)
+        game.beat(8, 0xA4, 10)
+        assertEquals(listOf("enemy 10"), game.seen)
+    }
+
+    @Test fun aRexonHeadCountsAsItsBody() {
+        val game = FakeSonic().play(act("Hill Top Act 1"))
+        game.slot(20, 0x96, 33)
+        game.slot(21, 0x97)
+        game.write(p.tableStart + 21 * p.stride + p.parentOffset, p.tableStart + 20 * p.stride, 2)
+        game.frame()
+        game.slot(21, p.becomes, 0, p.byPlayer)
+        game.frame()
+        assertEquals(listOf("enemy 33"), game.seen)
+    }
+
+    @Test fun reportsCheckpointsAndDeathsOnce() {
+        val game = FakeSonic().play(p.firstAct)
+        game.write(p.lastCheckpoint, 1, 1); game.frames(5)
+        game.kill(); game.frames(30)
+        game.write(p.restart, 1, 2); game.frames(40)
+        assertEquals(LevelPhase.PLAYING, game.guide.phase)
+        game.kill()
+        assertEquals(listOf("checkpoint", "death", "death"), game.seen)
+        assertEquals(1, game.guide.checkpoints)
+    }
+
+    @Test fun leavingForAnotherScreenIsAGameOver() {
+        val game = FakeSonic().play(p.firstAct)
+        game.write(p.gameMode, 0, 1); game.guide.onFrame()
+        assertEquals(LevelPhase.GAME_OVER, game.guide.phase)
+    }
+
+    @Test fun removesTheSpecialStageStars() {
+        val game = FakeSonic().play(p.firstAct)
+        val at = p.tableStart + 5 * p.stride
+        for ((slot, routine) in listOf(5 to 8, 6 to 2)) { game.slot(slot, 0x79); game.write(p.tableStart + slot * p.stride + p.routineOffset, routine, 1) }
+        game.frame()
+        assertEquals(0, game.u8(at))
+        assertEquals("the checkpoint itself stays", 0x79, game.u8(at + p.stride))
+    }
+
+    @Test fun invincibleNeverDies() {
+        val game = FakeSonic().play(p.firstAct)
+        game.guide.invincible = true
+        game.write(o.artTile, 0x0780, 2)
+        game.stand(0x500, 0x300); game.frames(20)
+        assertEquals(p.invincible.safeTime, game.u16(o.safeTime))
+        assertTrue("rings can still be picked up", p.invincible.safeTime < 0x5A)
+        assertTrue("the sprite does not blink", p.invincible.safeTime and 4 != 0)
+        game.write(o.status, o.inAir, 1); game.write(o.x, 0x540, 2); game.write(o.y, 0x7FF, 2); game.frames(30)
+        game.kill()
+        assertEquals(listOf(o.playing, 0x500, 0x300, 0, 0x0780), listOf(game.u8(o.routine), game.u16(o.x), game.u16(o.y), game.u16(o.ySpeed), game.u16(o.artTile)))
+        assertEquals(emptyList<String>(), game.seen)
+        game.write(p.timerMinute, 9, 1); game.write(p.timerSecond, 58, 1); game.frame()
+        assertEquals(50, game.u8(p.timerSecond))
+        game.guide.invincible = false
+        game.kill()
+        assertEquals(listOf("death"), game.seen)
+    }
+
+    @Test fun invincibleGoesFurtherBackWhenAPlaceIsNotSafe() {
+        val game = FakeSonic().play(p.firstAct)
+        game.guide.invincible = true
+        for (x in listOf(0x100, 0x200, 0x300)) { game.stand(x, 0x300); game.frames(15) }
+        val put = (1..4).map { game.kill(); game.write(o.status, o.inAir, 1); game.u16(o.x) }
+        assertEquals(listOf(0x300, 0x200, 0x100, 0x100), put)
+    }
+
+    @Test fun bothRevisionsListTheSameActs() {
+        val other = Profile(File("../profiles/sonic2-genesis-rev01.json").readText())
+        assertEquals(p.acts.map { it.key to it.enemyCount }, other.acts.map { it.key to it.enemyCount })
+        assertEquals(9, p.acts.size)
+        assertTrue(p.acts.all { it.checkpoints == it.checkpoints.sorted() && it.startX < it.checkpoints.first() && it.checkpoints.last() < it.endX })
+    }
+
+    @Test fun onlyTheVeryFirstLevelIsFixed() {
+        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, null, Random(it))) }
+        val first = (1..500).map { LevelPicker.next(p, true, null, Random(it)).key }.toSet()
+        assertEquals(p.acts.map { it.key }.toSet(), first)
+        assertTrue((1..500).none { LevelPicker.next(p, true, p.firstAct.key, Random(it)) == p.firstAct })
+    }
+}

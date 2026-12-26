@@ -1,0 +1,221 @@
+package app.emeraldgarden
+
+import android.content.Context
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.Surface
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.Snapshot
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Plays an act in BlastEm, with the items it drops on the other screen, and offers the garden after it. */
+class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
+    override val prefsName = "game"
+    private val prefs by lazy { getSharedPreferences(prefsName, MODE_PRIVATE) }
+    private val journal by lazy { App.journal(this) }
+    /** Writes the journal in order, away from the thread that has to keep the game's time. */
+    private val disk = Executors.newSingleThreadExecutor()
+    private lateinit var config: HaulConfig
+    private var rom: Rom? = null
+    private var profile: Profile? = null
+    private var engine: Engine? = null
+    private var panel: LevelPanel? = null
+    private var cover: LoadingCover? = null
+    private var status: LevelStatus? = null
+    private var end: EndPage? = null
+    private var endSince = 0L
+    private var keys = 0
+    private var stick = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        config = HaulConfig(App.asset(assets, "haul.json"))
+        rom = runCatching { App.rom(this) }.getOrNull()
+        profile = rom?.let { App.profile(assets, it) }
+        arrange()
+        val p = profile ?: return failed("Choose your Sonic 2 file again on the home screen.")
+        val dir = File(cacheDir, "core").apply { mkdirs() }
+        val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
+        engine = Engine(p, config, this, { Core.open(library, App.romFile(this).path, dir.path, Core.ram, Core.times) }, ::onStatus, ::failed).also {
+            it.invincible = invincible
+            val act = pick(p)
+            it.start(act, journal.attempt(act.key))
+        }
+    }
+
+    private fun pick(p: Profile) = journal.lastCleared.let { LevelPicker.next(p, it != null, it) }
+
+    override fun onSurface(surface: Surface?) = Core.surface(surface)
+
+    override fun cover(context: Context) = LoadingCover(context).also { cover = it; coverUp() }
+
+    private fun coverUp() {
+        val s = status
+        cover?.show(when (s?.phase) {
+            null -> "Loading"
+            LevelPhase.STARTING -> "Loading ${s.act.name}"
+            LevelPhase.PLAYING -> null
+            LevelPhase.CLEARED -> "${s.act.name} cleared"
+            LevelPhase.GAME_OVER -> "Game over"
+            LevelPhase.STUCK -> "The level did not start"
+        }, working = s == null || s.phase == LevelPhase.STARTING)
+    }
+
+    override fun panel(context: Context, canSwap: Boolean): LevelPanel {
+        swapScreens = if (canSwap) ::swap else null
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; status?.let(p::show); end?.let(p::end) }
+    }
+
+    // ---- what the engine says ----
+
+    override fun checkpoint(act: Act, kept: Snapshot) { disk.execute { journal.saveAttempt(act.key, kept) } }
+
+    /** The page with the garden button comes only once the items are on the disk. */
+    override fun cleared(act: Act, items: List<Item>) = disk.execute {
+        val problem = runCatching { journal.actCleared(act.key, items) }.exceptionOrNull()
+        runOnUiThread { if (problem != null) failed("Your items could not be saved. Is the device full?", "Not saved") else show(clearedPage(items.size)) }
+    }
+
+    private fun onStatus(s: LevelStatus) {
+        val changed = s.phase != status?.phase
+        status = s
+        panel?.show(s)
+        if (!changed) return
+        coverUp()
+        when (s.phase) {
+            LevelPhase.GAME_OVER -> show(gameOverPage(s))
+            LevelPhase.STUCK -> show(EndPage("The level did not start", "Please share the results from the home screen.", listOf("Back to the home screen" to ::home)))
+            else -> Unit
+        }
+        report()
+    }
+
+    private fun clearedPage(count: Int): EndPage {
+        val name = status?.act?.name.orEmpty()
+        val waiting = journal.pending.size
+        val next = "Next level" to ::nextLevel
+        val home = "Home screen" to ::home
+        val found = when (count) {
+            0 -> "Nothing dropped this time."
+            1 -> "You found 1 item."
+            else -> "You found $count items."
+        }
+        return if (App.disc(this) == null)
+            EndPage("$name cleared", "$found To take items to the garden, add your SA2B disc on the home screen. They wait for you.", listOf(next, home))
+        else EndPage("$name cleared", found + if (waiting > count) " $waiting are waiting for the garden." else "",
+            listOf("Go to the Chao Garden" to ::toGarden, next, home))
+    }
+
+    private fun gameOverPage(s: LevelStatus) = EndPage(
+        "Game over", if (s.slots.isEmpty()) "No items were safe." else "The items from your last checkpoint are safe for your next try at this act.",
+        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+    )
+
+    private fun show(page: EndPage?) {
+        end = page
+        endSince = SystemClock.uptimeMillis()
+        panel?.end(page)
+    }
+
+    private fun nextLevel() {
+        show(null)
+        val act = pick(profile ?: return)
+        engine?.next(act, journal.attempt(act.key))
+    }
+
+    private fun retry() { show(null); engine?.retry() }
+
+    private fun toGarden() {
+        engine?.running = false
+        App.garden(this, thenPlay = true)
+        finish()
+    }
+
+    // ---- what the second screen asks for ----
+
+    override var invincible: Boolean
+        get() = prefs.getBoolean("invincible", false)
+        set(on) { prefs.edit().putBoolean("invincible", on).apply(); engine?.invincible = on }
+    override fun swapItem(slot: Int) { engine?.swap(slot) }
+    override var swapScreens: (() -> Unit)? = null
+    override fun home() = finish()
+
+    private fun report() {
+        val s = status ?: return
+        Report.write(this, CORE, rom ?: return, profile ?: return, invincible, s)
+    }
+
+    override fun onStart() { super.onStart(); engine?.running = true }
+
+    override fun onHidden() {
+        engine?.running = false
+        keys = 0
+        stick = 0
+        engine?.buttons = 0
+        report()
+        // The process may end right after this, so let the journal finish first.
+        if (isFinishing) { disk.shutdown(); disk.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS) }
+    }
+
+    // ---- controls ----
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val bit = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> PAD_SOUTH
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_X -> PAD_EAST
+            KeyEvent.KEYCODE_BUTTON_X -> PAD_WEST
+            KeyEvent.KEYCODE_BUTTON_Y -> PAD_NORTH
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_ENTER -> PAD_START
+            KeyEvent.KEYCODE_BUTTON_SELECT -> PAD_SELECT
+            KeyEvent.KEYCODE_DPAD_UP -> PAD_UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> PAD_DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> PAD_LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> PAD_RIGHT
+            KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) backTwiceToQuit(); return true }
+            else -> return super.dispatchKeyEvent(event)
+        }
+        end?.let { page ->
+            // A jump button pressed at the last moment must not choose anything.
+            val choice = when (bit) { PAD_SOUTH -> 0; PAD_EAST -> 1; else -> -1 }
+            val fresh = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && SystemClock.uptimeMillis() - endSince > END_WAIT_MS
+            if (fresh) page.choices.getOrNull(choice)?.second?.invoke()
+            keys = 0
+            engine?.buttons = 0
+            return true
+        }
+        keys = if (event.action == KeyEvent.ACTION_DOWN) keys or bit else keys and bit.inv()
+        engine?.buttons = keys or stick
+        return true
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
+        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+        stick = (if (x < -0.5f) PAD_LEFT else 0) or (if (x > 0.5f) PAD_RIGHT else 0) or (if (y < -0.5f) PAD_UP else 0) or (if (y > 0.5f) PAD_DOWN else 0)
+        engine?.buttons = keys or stick
+        return true
+    }
+
+    private companion object {
+        const val CORE = "blastem"
+        const val END_WAIT_MS = 800L
+
+        // Bits are libretro's joypad button numbers.
+        const val PAD_SOUTH = 1 shl 0
+        const val PAD_WEST = 1 shl 1
+        const val PAD_SELECT = 1 shl 2
+        const val PAD_START = 1 shl 3
+        const val PAD_UP = 1 shl 4
+        const val PAD_DOWN = 1 shl 5
+        const val PAD_LEFT = 1 shl 6
+        const val PAD_RIGHT = 1 shl 7
+        const val PAD_EAST = 1 shl 8
+        const val PAD_NORTH = 1 shl 9
+    }
+}

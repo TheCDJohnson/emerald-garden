@@ -28,7 +28,7 @@ The milestone passes when a tester can do this on an AYN Thor without a debugger
 - [ ] Die after a checkpoint and lose only the items collected since it.
 - [ ] Finish the act and arrive in the garden as Sonic, with the collected items available.
 - [ ] Give one animal and one crystal to a chao and see its stats change.
-- [ ] Leave the garden and continue into Act 2.
+- [ ] Leave the garden and continue into a new random act.
 - [ ] Force-close and reopen the app, then find the chao’s new stats still there.
 
 Target time from the end of the act’s score tally to a controllable garden: 10 seconds or less. Record the measured time even if it misses.
@@ -184,7 +184,11 @@ Banking is a snapshot of the slots and the list of defeated enemies.
 | Game over or quit | Restore the last snapshot and keep it for the next attempt at that act |
 | Act cleared | Bank everything and hand it to the garden |
 
-Store the slots, snapshot and random seed inside each save state, so loading one cannot duplicate items. Disable rewind and cheats in version 1.
+Store the slots, snapshot and random seed inside each save state, so loading one cannot duplicate items. Disable rewind in version 1.
+
+### Cheats
+
+The bottom screen has a Cheats menu during a level. Its first cheat is **Invincible Sonic**, and every supported game gets it. Nothing hurts Sonic, air and time never run out, and a fall into a pit puts him back where he last stood. Items still drop. The app remembers the setting.
 
 ## Companion screen
 
@@ -217,9 +221,11 @@ The app opens on a home screen with three ways to play: pick a level, play a ran
 | Choice | What it does |
 | --- | --- |
 | Pick a level | Lists every level of every Sonic game the user has added, grouped by game and zone |
-| Random level | Starts one level at random from the same list |
+| Random level | Starts one act at random from all added games |
 | Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
 
+- **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
+- Random never picks a boss act, a bonus stage or a special stage.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
 - A picked or random level starts at its beginning with empty slots, and follows the same drop, checkpoint and garden rules as any other level.
 - A level started from here never overwrites the player’s progress in that game’s normal playthrough.
@@ -244,12 +250,12 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 
 ### Requirements
 
-- Wait for the act’s score tally to finish before leaving the 2D game. On return, resume just before the next act loads.
+- Wait for the act’s score tally to finish before leaving the 2D game. On return, start a new random act.
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
 - Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Any others stay in the journal for the next visit.
-- Before a delivery, move any animals and crystals left on the garden floor back into the journal, then deliver them with the rest. SA2B deletes floor items when Sonic arrives carrying something. A visit with nothing to deliver leaves the floor alone.
+- Never lose what is on the garden floor. SA2B deletes floor items when Sonic arrives carrying something, so he arrives with empty hands and gets the items just after. Deliver only as many as the floor has free places for. The rest stay in the journal.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
 - Show a loading screen until Sonic can move in the garden. The app skips the intro and the menus by itself.
 - The second screen has a “Save and quit” button that makes SA2B save before the app closes the garden. Leaving through the teleporter saves and closes the same way. The player never reaches SA2B’s main menu.
@@ -264,7 +270,7 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | Phase | Build | Done when |
 | --- | --- | --- |
 | 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
-| 1. One loop | Sonic 2 Act 1, plain slots, checkpoint banking, garden trip and return | Every item in the first milestone passes on the Thor |
+| 1. One loop | Sonic 2’s nine acts without a boss, plain slots, checkpoint banking, cheats menu, garden trip and return | Every item in the first milestone passes on the Thor |
 | 2. Companion screen | Home screen (pick a level, random, Chao Garden), final layout, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
 | 3. Full Sonic 2 and Sonic Advance 2 | Every act profiled, including bosses and special stages | Both games can be finished with no missed or false drops in a recorded run |
 | 4. Remaining four games | Sonic 1, Sonic 3, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
@@ -314,7 +320,7 @@ These come from reading the SA2B decompilation and PokeDaisy’s source. None ha
 
 **Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. On the AYN Thor it runs at 16 times full speed.
 
-**Decision:** the app returns leftover floor items to the journal before a delivery, so the game cannot delete them. How to read them safely is still to be tested in phase 0.
+**Decision:** Sonic gets the items after he has entered the garden, so the game never deletes what is on the floor. This is built in phase 1 and still has to be confirmed in the running game.
 
 ## Instructions for Claude Code
 

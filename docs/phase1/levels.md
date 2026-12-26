@@ -1,0 +1,44 @@
+# Starting, following and ending an act in Sonic 2
+
+**Status: from the s2disasm source (commit 3195c1b), unit-tested against a stand-in. Not yet confirmed in the running game**, except the
+enemy detection in Emerald Hill Act 1, seen on the AYN Thor on 2026-12-26. Addresses are in `profiles/sonic2-genesis-rev0*.json`.
+
+## Start any act
+
+Press Start until the game begins a level. Then write zone and act, clear the last checkpoint and set the "level inactive" flag. The
+game loads that act by itself. This is what its own score screen does to go from act to act. The app runs this part unpaced behind a cover.
+
+## Follow it
+
+- **Cleared:** the zone or act changes. The game does that only after the score is counted. The app stops the game on that frame.
+- **Checkpoint:** the last checkpoint number goes up.
+- **Death:** the player object's routine becomes 6 or more. The app then restores the slots from the last checkpoint.
+- **Game over:** the game leaves level mode.
+- **Defeated enemy:** a slot turns from an enemy into the explosion, with status bit 7 set. Asteron explodes by itself without that bit.
+- **Rexon** is killed at its front head, which has no spawn ID, so the app uses its body's.
+
+The special stage stars are removed as they appear, so an act never leads to a special stage.
+
+## Invincible Sonic
+
+Each frame the app keeps the "just been hurt" timer at `0x3C` (the sprite stays visible and rings can be picked up), fills his air, and
+holds the clock under ten minutes. Pits and crushing kill without asking the timer. Then the app puts Sonic back at the last place
+he stood, and further back if he dies there again.
+
+## Acts
+
+Counts, checkpoints, start and signpost come from the object layouts. Acts with a boss and Sky Chase are left out.
+
+| Act | Enemies | Items per enemy |
+| --- | --- | --- |
+| Emerald Hill 1 | 32 | 0.28 |
+| Chemical Plant 1 | 13 | 0.69 |
+| Aquatic Ruin 1 | 38 | 0.24 |
+| Casino Night 1 | 2 | 2.00 |
+| Hill Top 1 | 9 | 1.00 |
+| Mystic Cave 1 | 18 | 0.50 |
+| Oil Ocean 1 | 22 | 0.41 |
+| Metropolis 1 | 34 | 0.26 |
+| Metropolis 2 | 31 | 0.29 |
+
+Casino Night has only two enemies, so the limit of 2 items each gives at most 4 items there.
