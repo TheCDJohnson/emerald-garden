@@ -7,7 +7,7 @@ Dec 25, 2026 · @CD
 An Android app for dual-screen handhelds that plays the user’s own 2D Sonic games and turns enemy kills into items for the Chao Garden in Sonic Adventure 2: Battle (SA2B).
 
 1. The player runs a 2D Sonic level on the top screen.
-2. Defeated enemies randomly drop animals and crystals, which fill slots on the bottom screen: up to 10 of each.
+2. Defeated enemies randomly drop animals and crystals, which fill slots on the bottom screen: up to 10 in total.
 3. After the level, the app moves the player into the SA2B Chao Garden as Sonic, holding what they collected.
 4. The player gives the items to their chao, leaves, and starts the next level.
 
@@ -147,11 +147,11 @@ References: [Sonic 1](https://github.com/sonicretro/s1disasm), [Sonic 2](https:/
 
 ## Drops, slots and banking
 
-The player can hold 10 animals and 10 crystals per act. A normal run should fill about half the slots, and a thorough run nearly all of them.
+The player can hold 10 items per act, animals and crystals together in any mix. That is as many as Sonic can carry in SA2B. A normal run should fill about half the slots, and a thorough run nearly all of them.
 
 ### Drop rate
 
-The expected number of items per defeated enemy is `rate = min(2.0, 18 / enemyCount)`.
+The expected number of items per defeated enemy is `rate = min(2.0, 9 / enemyCount)`.
 
 - Give the whole-number part every time, and roll for the fraction. A rate of 1.4 gives one item plus a 40% chance of another.
 - Each item has an equal chance of being an animal or a crystal.
@@ -170,7 +170,7 @@ The expected number of items per defeated enemy is `rate = min(2.0, 18 / enemyCo
 
 ### Full slots
 
-When a row is full, a new drop of that type waits on screen for 4 seconds. Tapping an old item swaps it out; doing nothing discards the new one. The game never pauses for this.
+When all 10 slots are full, a new drop waits on screen for 4 seconds. Tapping an old item swaps it out; doing nothing discards the new one. The game never pauses for this.
 
 ### Checkpoint banking
 
@@ -190,15 +190,15 @@ Store the slots, snapshot and random seed inside each save state, so loading one
 
 The bottom screen has two jobs during a level: show how far the player has come, and show what they are carrying.
 
-*Diagram: Level progress sits above ten animal and ten crystal slots (Bottom screen during a level · layout sketch, not final art)*
+*Diagram: Level progress sits above ten slots shared by animals and crystals (Bottom screen during a level · layout sketch, not final art)*
 
 Emerald Hill, Act 1 · Time 0:48 · Rings 32 · Start · Checkpoint · Sonic · Signpost\
-Animals · 6 of 10\
-Crystals · 5 of 10\
-Solid outline: banked at a checkpoint. Dashed color: lost if Sonic dies. Dashed gray: empty.
+Items · 6 of 10\
+Solid outline: banked at a checkpoint. Dashed color: lost if Sonic dies. Dashed gray: empty.\
+Circle: animal. Diamond: crystal.
 
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
-- **Item rows:** 10 animal slots and 10 crystal slots, always visible without scrolling.
+- **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
@@ -237,7 +237,7 @@ A crash at any point must never lose or duplicate a haul. The app keeps a small 
 2\. Record the haul · Status: pending\
 3\. Pause the 2D game · Save state, stop the core\
 4\. Start the garden · As Sonic, in Chao World\
-5\. Deliver the items · In batches if needed\
+5\. Deliver the items · Up to 10 per visit\
 6\. Garden saves · Status: delivered\
 next act\
 If the app closes during steps 3 to 5, the haul is still pending and is offered again.
@@ -248,7 +248,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
-- If SA2B carries fewer than 20 items at once, deliver the rest in batches as the player uses them. Undelivered items stay in the journal.
+- Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Any others stay in the journal for the next visit.
 - Before a delivery, move any animals and crystals left on the garden floor back into the journal, then deliver them with the rest. SA2B deletes floor items when Sonic arrives carrying something. A visit with nothing to deliver leaves the floor alone.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
 - Show a loading screen until Sonic can move in the garden. The app skips the intro and the menus by itself.
@@ -305,7 +305,7 @@ Tests that need game files read them from a local folder that Git ignores.
 
 These come from reading the SA2B decompilation and PokeDaisy’s source. None has been confirmed in the running game yet, so the questions above stay open. The Genesis core result is from a homebrew test ROM, not a Sonic game.
 
-- **Capacity:** Sonic carries 10 items in total, animals and crystals together. A full haul of 20 needs at least two deliveries.
+- **Capacity:** Sonic carries 10 items in total, animals and crystals together. One act’s haul is at most 10, so it fits in one visit.
 - **Storage:** carried items are held in memory only. Once dropped in a garden they take one of 10 save slots, written to the card when the player leaves Chao World.
 - **Unused items:** they stay on the garden floor and are saved. The next time Sonic enters Chao World carrying anything, the game deletes all of them. Arriving with nothing deletes nothing.
 - **Main save:** leaving Chao World also writes SA2B’s main save, so the app must load that save before jumping to the garden.

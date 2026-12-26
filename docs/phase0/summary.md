@@ -12,9 +12,8 @@ All three risk tests pass on the AYN Thor, the only test device. Measured 2026-1
 
 1. **Keep both choices:** BlastEm and embedded Dolphin. Nothing measured calls for a native garden.
 2. **Build the haul rules first**, in plain Kotlin with unit tests, then connect them to the kill detector and the garden.
-3. **Deliver at most 10 items per visit.** Needs the user's yes, because it changes the spec's "deliver the rest in batches as the player uses them".
-   Sonic carries 10 in total, and the game only drops items when he enters a garden. Entering with items also deletes whatever is on the floor. A second batch
-   in one visit would need another area change and a floor rescue. Items over 10 wait in the journal.
+3. **At most 10 items per level and per visit.** Agreed by the user on 2026-12-26, and the spec now says so. Sonic carries 10 in total, animals and crystals
+   together. Items rescued from the floor or queued from earlier levels can still push the total over 10. The oldest go first and the rest wait in the journal.
 4. **Do the floor rescue early in phase 1.** It is the one untested step that can lose a player's items.
 5. **Back up the app's memory card before every visit** and keep the last five, before any real haul depends on it.
 6. **Start Dolphin only after the 2D game has stopped.** 10.0 s leaves nothing spare in the 10 second target, so measure the whole handoff.
