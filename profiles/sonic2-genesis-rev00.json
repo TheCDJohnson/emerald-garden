@@ -1,6 +1,7 @@
 {
   "id": "sonic2-genesis-rev00",
   "game": "sonic2",
+  "title": "Sonic 2",
   "system": "genesis",
   "headerVersion": "GM 00001051-00",
   "sha1": "14dd06fc3aa19a59a818ea1f6de150c9061b14d4",

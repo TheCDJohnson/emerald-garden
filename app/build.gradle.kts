@@ -15,8 +15,8 @@ android {
         applicationId = "app.emeraldgarden.phase0"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.13"
+        versionCode = 14
+        versionName = "0.14"
         ndk { abiFilters += abis }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.31.6" } }
@@ -28,10 +28,13 @@ android {
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs["debug"] } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 dependencies {
     implementation(project(":haul"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // Draws the app's screens on the computer, for ScreensTest.
+    testImplementation("org.robolectric:robolectric:4.16.1")
 }

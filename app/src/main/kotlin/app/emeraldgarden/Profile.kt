@@ -5,6 +5,10 @@ import org.json.JSONObject
 
 /** One act the app can start. Profiles list only acts without a boss, because any of them can come up at random. */
 class Act(val key: String, val name: String, val zone: Int, val act: Int, /** The zone and act the game goes to once this one is cleared, in one word. */ val next: Int, val enemyCount: Int, val startX: Int, val endX: Int, val checkpoints: List<Int>) {
+    /** The name without the act, for example "Hill Top", and then the act alone. */
+    val zoneName get() = name.substringBeforeLast(" Act ")
+    val actName get() = "Act " + name.substringAfterLast(" Act ")
+
     /** How far along [x] is, from 0 to 1. */
     fun progress(x: Int) = ((x - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
 }
@@ -18,6 +22,8 @@ class Profile(json: String) {
     private val fromParent = defeated.getJSONObject("spawnIdFromParent")
 
     val id: String = root.getString("id")
+    /** The game's short name, for lists. */
+    val title: String = root.getString("title")
     val headerVersion: String = root.getString("headerVersion")
 
     val gameMode = memory.hex("gameMode")

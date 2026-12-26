@@ -49,14 +49,15 @@ data class Snapshot(val items: List<Item>, val defeated: Set<Int>, val locked: S
     }
 }
 
-/** One filled slot. A [banked] item survives a death. A [locked] one never makes room for a new drop. */
-data class Slot(val item: Item, val banked: Boolean, val locked: Boolean = false)
+/** One filled slot. A [banked] item survives a death. A [locked] one never makes room for a new drop. [serial] tells it from every other item of the act, also from the same thing dropped twice. */
+data class Slot(val item: Item, val banked: Boolean, val locked: Boolean = false, val serial: Int = 0)
 
 /** The slot the next drop replaces: the last one that is not locked. Null while there is room, or when all are locked. */
 fun List<Slot>.nextOut(count: Int): Int? = if (size < count) null else indexOfLast { !it.locked }.takeIf { it >= 0 }
 
 /** The items of one act in play. Every enemy drops one. Not thread safe: use it from the emulation thread. */
 class Haul(private val config: HaulConfig, private val random: Random, start: Snapshot = Snapshot.EMPTY) {
+    private var serial = 0
     private val held = kept(start)
     private val defeated = start.defeated.toMutableSet()
 
@@ -66,12 +67,12 @@ class Haul(private val config: HaulConfig, private val random: Random, start: Sn
 
     val slots: List<Slot> get() = held.toList()
 
-    private fun kept(s: Snapshot) = s.items.take(config.slots).mapIndexed { i, item -> Slot(item, true, i in s.locked) }.toMutableList()
+    private fun kept(s: Snapshot) = s.items.take(config.slots).mapIndexed { i, item -> Slot(item, true, i in s.locked, ++serial) }.toMutableList()
 
     /** An enemy was defeated. [id] tells it from every other enemy in the act. False when it already paid out. */
     fun enemyDefeated(id: Int): Boolean {
         if (!defeated.add(id)) return false
-        val drop = Slot(roll(), false)
+        val drop = Slot(roll(), false, serial = ++serial)
         if (held.size < config.slots) held.add(drop) else held.nextOut(config.slots)?.let { held[it] = drop }
         version++
         return true

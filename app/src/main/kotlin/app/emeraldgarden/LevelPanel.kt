@@ -39,7 +39,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val numbers = Ui.text(context, "", 16f, Ui.dim)
     private val track = ProgressTrack(context)
     private val count = Ui.text(context, "", 16f, Ui.dim)
-    private val cheating = Ui.text(context, "Invincible", 16f, Ui.warn, true)
+    private val cheating = Ui.text(context, "\u2605", 20f, Ui.warn, true).apply { contentDescription = "Invincible" }
     private val slots = SlotsView(context, slotCount, actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
@@ -69,6 +69,10 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     init {
         setBackgroundColor(Ui.background)
+        // The game has the buttons.
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        // Drops fall in from the top edge of the screen, past everything above the slots.
+        level.clipChildren = false
         level.apply {
             below(Ui.spread(context, name, cheating, tallies[0]), 0)
             addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 36)).apply { topMargin = Ui.dp(context, 4) })
@@ -134,6 +138,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     fun show(s: LevelStatus) {
         // A tap meant for one level must not give up the next.
+        val same = s.act.name == actName && s.phase == LevelPhase.PLAYING
         if (s.act.name != actName) { actName = s.act.name; sure(false) }
         reroll.isEnabled = s.phase == LevelPhase.PLAYING
         reroll.alpha = if (reroll.isEnabled) 1f else 0.4f
@@ -143,7 +148,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         val safe = s.slots.count { it.banked }
         val locked = s.slots.count { it.locked }
         count.text = "Items ${s.slots.size} of $slotCount" + (if (safe > 0) ", $safe safe" else "") + if (locked > 0) ", $locked locked" else ""
-        slots.show(s.slots)
+        slots.show(s.slots, animate = same)
         hint.text = when {
             s.slots.size < slotCount -> "Tap an item to lock it."
             locked == slotCount -> "Every item is locked, so new drops are lost. Tap one to unlock it."

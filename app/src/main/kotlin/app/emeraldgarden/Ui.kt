@@ -1,5 +1,6 @@
 package app.emeraldgarden
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -7,6 +8,7 @@ import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.content.res.ColorStateList
 import android.util.TypedValue
 import android.view.Gravity
@@ -16,6 +18,8 @@ import android.widget.TextView
 
 /** The few view helpers both screens share. */
 object Ui {
+    /** False when the player turned animations off in Android's settings. */
+    val moving get() = ValueAnimator.areAnimatorsEnabled()
     val background = Color.rgb(12, 20, 18)
     val card = Color.rgb(24, 38, 34)
     val ink = Color.rgb(236, 244, 240)
@@ -54,6 +58,10 @@ object Ui {
     fun paint(v: View, color: Int) {
         val shape = GradientDrawable().apply { setColor(color); cornerRadius = dp(v.context, 10).toFloat() }
         v.background = RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), shape, null)
+        // A line around what a gamepad has selected.
+        v.foreground = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { setStroke(dp(v.context, 3), ink); cornerRadius = dp(v.context, 10).toFloat() })
+        }
     }
 
     /** Gives a primary button a darker part that grows from the left. The result sets how far, from 0 to 1. */
@@ -63,6 +71,9 @@ object Ui {
         v.background = RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), LayerDrawable(arrayOf(shape(accent), part)), null)
         return { part.level = (it * 10_000).toInt() }
     }
+
+    /** The screen is clearly wider than 4:3. */
+    fun wide(c: Context) = c.resources.displayMetrics.run { widthPixels > heightPixels * 1.45f }
 
     fun row(c: Context, vararg views: View) = LinearLayout(c).apply {
         views.forEachIndexed { i, v ->

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two paths that cross. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="#0C1412" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6,14 H13 C22,14 26,34 35,34 H42 M36,28 L42,34 L36,40 M6,34 H13 C16.5,34 19,31 21.2,27.6 M26.8,20.4 C29,17 31.5,14 35,14 H42 M36,8 L42,14 L36,20" />
+</vector>

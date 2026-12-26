@@ -101,7 +101,9 @@ class HaulTest {
         assertEquals("the lock on the lost drop goes with it", listOf(4), h.slots.indices.filter { h.slots[it].locked })
         h.checkpoint()
         val later = haul(9, Snapshot.fromJson(h.banked.toJson()))
-        assertEquals(h.slots, later.slots)
+        // The serials only tell items of one run apart.
+        assertEquals(h.slots.map { it.copy(serial = 0) }, later.slots.map { it.copy(serial = 0) })
+        assertEquals("every item has its own serial", h.slots.size, h.slots.map { it.serial }.toSet().size)
     }
 
     @Test fun anUnfinishedActKeepsItsCheckpoint() {

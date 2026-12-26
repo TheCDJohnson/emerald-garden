@@ -38,7 +38,9 @@ object App {
     /** True while a garden visit may still be running in its own process. */
     fun gardenRuns(c: Context) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(":garden") }
 
-    fun play(from: Activity) = open(from, Intent(from, GameActivity::class.java).putExtra(GameActivity.EXTRA_WIDE, wide(from)))
+    /** Starts [act], or a random one. */
+    fun play(from: Activity, act: String? = null) =
+        open(from, Intent(from, GameActivity::class.java).putExtra(GameActivity.EXTRA_WIDE, wide(from)).putExtra(GameActivity.EXTRA_ACT, act))
 
     /** Opens the garden with everything that waits. [thenPlay] goes on to the next level after it. */
     fun garden(from: Activity, thenPlay: Boolean) {

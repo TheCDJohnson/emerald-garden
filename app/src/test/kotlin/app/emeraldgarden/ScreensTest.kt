@@ -1,0 +1,185 @@
+package app.emeraldgarden
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import app.emeraldgarden.haul.Haul
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
+import app.emeraldgarden.haul.Slot
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Draws the app's screens at the size of the Thor's two screens and of a 4:3 one, and checks that every word fits and
+ * every button is large enough for a finger. The pictures are in app/build/screens. Densities are the usual ones for these sizes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class ScreensTest {
+    private class Size(val name: String, val width: Int, val height: Int, val density: Float)
+    private val bottom = Size("bottom", 1240, 1080, 2.625f)
+    private val sizes = listOf(bottom, Size("4x3", 1280, 960, 2.0f), Size("16x9", 1920, 1080, 2.25f))
+    private val config = HaulConfig(File("../config/haul.json").readText())
+    private val profile = Profile(File("../profiles/sonic2-genesis-rev00.json").readText())
+
+    private fun screen(size: Size, name: String, make: (Activity) -> View) {
+        RuntimeEnvironment.setQualifiers("w${(size.width / size.density).toInt()}dp-h${(size.height / size.density).toInt()}dp-${(size.density * 160).toInt()}dpi")
+        val host = Robolectric.buildActivity(Activity::class.java).setup().get()
+        check(host, size, name, make(host))
+    }
+
+    private fun check(host: Activity, size: Size, name: String, view: View) {
+        if (view.parent == null) host.setContentView(view)
+        val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+        view.measure(exact(size.width), exact(size.height))
+        view.layout(0, 0, size.width, size.height)
+        val picture = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(picture))
+        File("build/screens").mkdirs()
+        File("build/screens/$name-${size.name}.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        val problems = ArrayList<String>()
+        inspect(view, size, problems)
+        assertEquals("$name on ${size.name}", emptyList<String>(), problems)
+    }
+
+    private fun inspect(v: View, size: Size, problems: MutableList<String>) {
+        if (v.visibility != View.VISIBLE) return
+        val what = (v as? TextView)?.text ?: v.contentDescription ?: v.javaClass.simpleName
+        val at = IntArray(2).also(v::getLocationInWindow)
+        if (v.hasOnClickListeners() && (v.height < 47 * size.density || v.width < 47 * size.density)) problems += "too small to tap: $what ${v.width}x${v.height}"
+        if (v is TextView && v.text.isNotEmpty()) {
+            val l = v.layout
+            if (l == null || l.height > v.height - v.paddingTop - v.paddingBottom + 1) problems += "cut off: $what"
+            else if ((0 until l.lineCount).any { l.getLineMax(it) > l.width + 1 }) problems += "too wide: $what"
+        }
+        if (at[0] < 0 || at[0] + v.width > size.width) problems += "past the edge: $what"
+        if (v is ViewGroup) for (i in 0 until v.childCount) inspect(v.getChildAt(i), size, problems)
+    }
+
+    private val actions = object : LevelActions {
+        override var invincible = true
+        override fun lockItem(slot: Int) = Unit
+        override fun reroll() = Unit
+        override val canReroll = true
+        override val playing = true
+        override val swapScreens = {}
+        override fun home() = Unit
+    }
+
+    private fun slots() = (config.animals.take(4).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) } + Item(ItemType.ANIMAL, "peacock") + Item(ItemType.ANIMAL, "tiger"))
+        .mapIndexed { i, item -> Slot(item, i < 5, i == 1 || i == 6, i + 1) }
+
+    private fun level(slots: List<Slot>, phase: LevelPhase = LevelPhase.PLAYING) = LevelStatus(
+        phase, profile.acts.first { it.name == "Chemical Plant Act 1" }, 1, 48, 152, 3, 0.62f, 2, slots, 12,
+        Timing(0, 16.7, 0.0, 0.0, 0.0, 0, 0.0, 0), emptyList(),
+    )
+
+    @Test fun level() = sizes.forEach { size ->
+        screen(size, "level") { c -> LevelPanel(c, config.slots, actions).apply { tally(250, 99_999); show(level(slots())) } }
+        screen(size, "level-few") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots().take(3))) } }
+    }
+
+    @Test fun afterALevel() = sizes.forEach { size ->
+        screen(size, "end") { c ->
+            LevelPanel(c, config.slots, actions).apply {
+                tally(250, 99_999)
+                show(level(slots(), LevelPhase.CLEARED))
+                val prize = Item(ItemType.EGG, "shiny sky blue egg")
+                end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it. With the levels before: 20 items and 1,304 rings.",
+                    listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(prize, config.special, 0)))
+                countdown(0.4f, 6)
+            }
+        }
+    }
+
+    private fun garden(phase: GardenPhase, waiting: List<Item>, chao: ChaoList?, text: String, problem: String? = null) =
+        GardenStatus(phase, 60f, 100f, waiting, chao, text, 1352, false, false, false, problem, listOf("   1.0  mode 22"))
+
+    private fun chao(id: String, name: String, points: Int) = Chao(id, name, false, 1, ChaoStat.entries.associateWith { StatValue(12 + it.ordinal * 9, 40, points + it.ordinal * 311, it.ordinal + 1) })
+
+    @Test fun garden() = sizes.forEach { size ->
+        for (game in listOf(true, false)) screen(size, if (game) "garden" else "garden-no-game") { c ->
+            val doors = object : GardenActions {
+                override val nextLevel = if (game) ({}) else null
+                override fun quit() = Unit
+                override val swapScreens = {}
+                override fun shareResults() = Unit
+            }
+            GardenPanel(c, 250, doors).apply {
+                show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), null), ""))
+                val fed = chao("a", "Momo", 1000).let { it.copy(stats = it.stats + (ChaoStat.RUN to it.stats.getValue(ChaoStat.RUN).copy(points = 1660))) }
+                show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item) + Item(ItemType.EGG, "gold egg") + Item(ItemType.HAT, "red beanie"), ChaoList(listOf(fed, chao("b", "Bo", 90)), "a"),
+                    "Pick a garden. Your 10 items will drop in the first one you enter.\nRings to spend at the black market: 1,352"))
+            }
+        }
+        screen(size, "garden-loading") { c ->
+            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit })
+                .apply { show(garden(GardenPhase.CHOOSE_FILE, slots().take(4).map(Slot::item), null, "Sonic is bringing 4 items")) }
+        }
+    }
+
+    /** One moment of each animation, only to look at. */
+    @Test fun motion() = screen(bottom, "motion") { c ->
+        SlotsView(c, config.slots) {}.apply {
+            show(slots().map { it.copy(banked = false) }.take(7))
+            show(slots().take(8).mapIndexed { i, s -> s.copy(banked = i < 4, serial = if (i < 4) s.serial else 50 + i) }, animate = true)
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(110))
+        }
+    }
+
+    @Test fun home() = sizes.forEach { size ->
+        RuntimeEnvironment.setQualifiers("w${(size.width / size.density).toInt()}dp-h${(size.height / size.density).toInt()}dp-${(size.density * 160).toInt()}dpi")
+        // The smallest file the app takes for Sonic 2. There is no game in it.
+        val rom = ByteArray(0x400).also { b ->
+            "SEGA GENESIS".toByteArray().copyInto(b, 0x100)
+            "SONIC THE HEDGEHOG 2".toByteArray().copyInto(b, 0x150)
+            profile.headerVersion.toByteArray().copyInto(b, 0x180)
+        }
+        val app = RuntimeEnvironment.getApplication()
+        val page = { name: String, open: String?, setUp: () -> Unit ->
+            setUp()
+            val home = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
+            // The saved game is read on another thread.
+            val until = System.currentTimeMillis() + 5000
+            while (App.romFile(app).exists() && find(home, "Add your Sonic 2 to play.") != null && System.currentTimeMillis() < until) {
+                Thread.sleep(20)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            }
+            if (open != null) { var v: View? = find(home, open); while (v != null && !v.hasOnClickListeners()) v = v.parent as? View; v!!.performClick() }
+            check(home, size, name, (home.findViewById<ViewGroup>(android.R.id.content)).getChildAt(0))
+            home
+        }
+        page("home-empty", null) {}
+        page("home-first", null) { App.romFile(app).writeBytes(rom) }
+        val journal = App.journal(app)
+        journal.actCleared(profile.firstAct.key, slots().map(Slot::item), 152, Item(ItemType.FRUIT, "heart fruit"))
+        page("home", null) { App.prefs(app).edit().putString("disc", "content://disc").putString("discName", "game.rvz").commit() }
+        val levels = page("home-levels", "Pick a level") {}
+        val last = find(levels, "Oil Ocean")
+        assertTrue(last != null)
+        page("home-files", "Files and settings") {}
+        App.romFile(app).delete()
+        File(app.filesDir, "journal.json").delete()
+        App.prefs(app).edit().clear().commit()
+    }
+
+    private fun find(home: Activity, text: String): View? {
+        val found = ArrayList<View>()
+        home.window.decorView.findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT)
+        return found.firstOrNull { (it as? TextView)?.text?.toString() == text }
+    }
+}

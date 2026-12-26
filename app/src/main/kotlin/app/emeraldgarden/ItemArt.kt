@@ -28,7 +28,8 @@ object ItemArt {
         "mushroom" to "\uD83C\uDF44", "alternate mushroom" to "\uD83C\uDF44", "apple" to "\uD83C\uDF4E", "cardboard box" to "\uD83D\uDCE6", "pan" to "\uD83C\uDF73",
         "paper bag" to "\uD83D\uDECD", "empty can" to "\uD83E\uDD6B", "stump" to "\uD83E\uDEB5", "flower pot" to "\uD83E\uDEB4", "bucket" to "\uD83E\uDEA3", "watermelon" to "\uD83C\uDF49",
     )
-    /** Older Androids do not have every emoji. */
+    /** Older Androids do not have every emoji. These stand in: paw prints and a top hat. */
+    private const val SOME_ANIMAL = "\uD83D\uDC3E"
     private const val SOME_HAT = "\uD83C\uDFA9"
     private val colors = mapOf(
         "yellow" to 0xF5D547, "white" to 0xF4F4F0, "brown" to 0x96683F, "sky blue" to 0x8FD6F7, "pink" to 0xF7A3C4, "blue" to 0x3F6FE0, "grey" to 0x9AA0A6,
@@ -39,10 +40,20 @@ object ItemArt {
 
     fun name(item: Item) = item.name.replaceFirstChar(Char::uppercase) + if (item.type == ItemType.CRYSTAL) " crystal (${stats[item.name]})" else ""
 
+    private val statCrystals = mapOf(ChaoStat.SWIM to "yellow", ChaoStat.FLY to "purple", ChaoStat.RUN to "green", ChaoStat.POWER to "red").mapValues { Item(ItemType.CRYSTAL, it.value) }
+    fun color(stat: ChaoStat) = statCrystals[stat]?.let { crystals.getValue(it.name) } ?: Color.rgb(88, 176, 240)
+
+    /** The sign of a stat: the crystal that raises it. No crystal raises stamina, so that has a plain ball. */
+    fun stat(c: Canvas, stat: ChaoStat, x: Float, y: Float, size: Float) {
+        statCrystals[stat]?.let { return draw(c, it, x, y, size) }
+        fill.color = color(stat)
+        c.drawCircle(x, y, size * 0.36f, fill)
+    }
+
     fun draw(c: Canvas, item: Item, x: Float, y: Float, size: Float) {
         val r = size / 2
         when (item.type) {
-            ItemType.ANIMAL -> return emoji(c, animals[item.name] ?: "?", x, y, size)
+            ItemType.ANIMAL -> return emoji(c, animals[item.name]?.takeIf(text::hasGlyph) ?: SOME_ANIMAL, x, y, size)
             ItemType.EGG -> return egg(c, item.name.removeSuffix(" egg"), x, y, r)
             ItemType.FRUIT -> emoji[item.name].let { return if (it != null) emoji(c, it, x, y, size) else fruit(c, item.name.removeSuffix(" fruit"), x, y, r) }
             ItemType.SEED -> return seed(c, item.name.removeSuffix(" seed"), x, y, r)

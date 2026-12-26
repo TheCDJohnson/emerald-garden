@@ -128,6 +128,32 @@ class GardenProfile(json: String) {
     }
     class Category(val maxId: Int, val floor: Int, val places: Int)
 
+    /** Where a chao's record keeps its name and stats, and how to find the chao in Sonic's hands. */
+    val record = ChaoRecord(root.getJSONObject("chao"))
+
+    inner class ChaoRecord(o: JSONObject) {
+        val name = o.hex("name")
+        val nameLength = o.getInt("nameLength")
+        val progress = o.hex("progress")
+        val grade = o.hex("grade")
+        val level = o.hex("level")
+        val points = o.hex("points")
+        val type = o.hex("type")
+        val place = o.hex("place")
+        val id = o.hex("id")
+        /** The game's number for each stat. */
+        val stats: Map<ChaoStat, Int> = o.getJSONObject("stats").let { s -> ChaoStat.entries.associateWith { s.getInt(it.name.lowercase()) } }
+        val egg = o.getInt("egg")
+        val maxType = o.getInt("maxType")
+        val maxLevel = o.getInt("maxLevel")
+        val maxGrade = o.getInt("maxGrade")
+        /** Pointers: the player, what they hold, its work, and there the chao's record. */
+        val player = o.hex("player")
+        val held = o.hex("held")
+        val heldWork = o.hex("heldWork")
+        val heldRecord = o.hex("heldRecord")
+    }
+
     /** Where the garden's save records begin, one per memory card slot. */
     val saveRecord = floor.hex("inBss")
 

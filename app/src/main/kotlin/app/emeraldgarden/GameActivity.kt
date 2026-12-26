@@ -56,7 +56,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
         engine = Engine(p, config, this, { Core.open(library, game.path, dir.path, Core.ram, Core.times, if (wide) p.wide.numbers else null) }, ::onStatus, ::failed).also {
             it.invincible = invincible
-            val act = pick(p)
+            val act = chosen(p) ?: pick(p)
             it.start(act, journal.attempt(act.key))
         }
     }
@@ -74,6 +74,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         picture = if (wide) "16:9" else "4:3, because of ${problem?.message}"
         return if (wide) copy else own
     }
+
+    /** The act picked on the home screen. The very first playthrough has its fixed level. */
+    private fun chosen(p: Profile): Act? = p.acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) && journal.lastCleared != null }?.also { journal.levelStarted(it.key) }
 
     /** Chooses the next act and notes it as played. */
     private fun pick(p: Profile): Act =
@@ -283,6 +286,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     companion object {
         /** Show the picture 16:9. */
         const val EXTRA_WIDE = "wide"
+        /** The key of the act to start with. Without it, a random one. */
+        const val EXTRA_ACT = "act"
         private const val CORE = "blastem"
         private const val END_WAIT_MS = 800L
 

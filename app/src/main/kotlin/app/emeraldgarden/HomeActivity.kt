@@ -1,6 +1,8 @@
 package app.emeraldgarden
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -8,21 +10,57 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import app.emeraldgarden.Ui.below
 import kotlin.concurrent.thread
 
-/** Play, visit the garden, and choose the game files. */
+/** One way to play: a picture, what it is, and what happens. */
+@SuppressLint("ViewConstructor")
+private class Tile(context: Context, icon: Int, label: String, primary: Boolean = false, onClick: () -> Unit) : LinearLayout(context) {
+    private val name = Ui.text(context, label, 20f, if (primary) Ui.background else Ui.ink, true)
+    private val text = Ui.text(context, "", 15f, if (primary) Ui.background else Ui.dim)
+
+    init {
+        // A tall tile in a row on a wide screen, and a flat one on others.
+        val tall = Ui.wide(context)
+        orientation = if (tall) VERTICAL else HORIZONTAL
+        gravity = if (tall) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        val pad = Ui.dp(context, 18)
+        setPadding(pad, if (tall) pad else Ui.dp(context, 10), pad, if (tall) pad else Ui.dp(context, 10))
+        Ui.paint(this, if (primary) Ui.accent else Ui.card)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+        val size = Ui.dp(context, if (tall) 84 else 48)
+        addView(ImageView(context).apply { setImageResource(icon) }, LayoutParams(size, size))
+        val words = LinearLayout(context).apply { orientation = VERTICAL; below(name, 0); below(text, 2) }
+        if (tall) { name.gravity = Gravity.CENTER; text.gravity = Gravity.CENTER; below(words, 14) }
+        else addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = pad })
+    }
+
+    fun show(label: String, says: String, ready: Boolean) {
+        name.text = label
+        text.text = says
+        contentDescription = "$label. $says"
+        alpha = if (ready) 1f else 0.5f
+    }
+}
+
+/** Three ways to play, the list of levels, and the game files and settings. */
 class HomeActivity : Activity() {
     private val prefs by lazy { App.prefs(this) }
     private val garden by lazy { GardenFiles(this) }
     private val journal by lazy { App.journal(this) }
-    private lateinit var play: TextView
-    private lateinit var playText: TextView
-    private lateinit var visit: TextView
-    private lateinit var visitText: TextView
+    private lateinit var play: Tile
+    private lateinit var pick: Tile
+    private lateinit var visit: Tile
+    private lateinit var levels: LinearLayout
+    private lateinit var pages: Map<Page, View>
+    private var page = Page.HOME
     private lateinit var sonicText: TextView
     private lateinit var discText: TextView
     private lateinit var saveText: TextView
@@ -33,15 +71,17 @@ class HomeActivity : Activity() {
     private lateinit var shareSonic: TextView
     private var rom: Rom? = null
     private var profile: Profile? = null
+    private var listed: Profile? = null
+
+    private enum class Page { HOME, LEVELS, FILES }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pad = Ui.dp(this, 20)
-        play = Ui.button(this, "Play", true) { App.play(this) }
-        playText = Ui.text(this, "", 16f, Ui.dim)
-        visit = Ui.button(this, "Chao Garden") { App.garden(this, thenPlay = false) }
-        visitText = Ui.text(this, "", 16f, Ui.dim)
+        play = Tile(this, R.drawable.shuffle, "Random level", true) { if (profile != null) App.play(this) else show(Page.FILES) }
+        pick = Tile(this, R.drawable.levels, "Pick a level") { if (profile != null) show(Page.LEVELS) else show(Page.FILES) }
+        visit = Tile(this, R.drawable.chao, "Chao Garden") { if (App.disc(this) != null) App.garden(this, thenPlay = false) else show(Page.FILES) }
         tally = Tally(this)
+        levels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sonicText = Ui.text(this, "", 16f, Ui.dim)
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
@@ -54,16 +94,21 @@ class HomeActivity : Activity() {
         shareSonic = Ui.button(this, "Share level results") { share(Report.SONIC) }
         shareGarden = Ui.button(this, "Share garden results") { share(Report.GARDEN) }
 
-        val column = LinearLayout(this).apply {
+        val home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
             below(Ui.spread(context, Ui.text(context, "Emerald Garden", 28f, Ui.ink, true), tally), 0)
-            below(play, 16)
-            below(playText, 4)
-            below(visit, 14)
-            below(visitText, 4)
-
-            below(Ui.text(context, "Your files", 20f, Ui.accent, true), 32)
+            val across = Ui.wide(context)
+            val tiles = listOf(play, pick, visit)
+            if (across) addView(Ui.row(context, *tiles.toTypedArray()).apply {
+                for (tile in tiles) (tile.layoutParams as LinearLayout.LayoutParams).height = LinearLayout.LayoutParams.MATCH_PARENT
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 16) })
+            else tiles.forEach { below(it, 8) }
+            below(Ui.button(context, "Files and settings") { show(Page.FILES) }, if (across) 12 else 8)
+        }
+        val files = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            below(title("Files and settings"), 0)
+            below(Ui.text(context, "Your files", 20f, Ui.accent, true), 16)
             below(Ui.text(context, "Sonic 2", 16f, Ui.ink, true), 12)
             below(sonicText, 2)
             below(Ui.button(context, "Choose game file") { pick(PICK_ROM, false) }, 6)
@@ -81,26 +126,80 @@ class HomeActivity : Activity() {
             below(Ui.row(context, *graphics.map { it.second }.toTypedArray()), 8)
             below(Ui.row(context, shareSonic, shareGarden), 24)
         }
-        setContentView(ScrollView(this).apply {
+        pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.FILES to sheet(files, 560))
+        setContentView(FrameLayout(this).apply {
             setBackgroundColor(Ui.background)
-            isFillViewport = true
-            addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                addView(column, LinearLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels, Ui.dp(context, 560)), LinearLayout.LayoutParams.WRAP_CONTENT))
-            })
+            pages.values.forEach { addView(it) }
             setOnApplyWindowInsetsListener { v, insets ->
                 if (android.os.Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).let { v.setPadding(it.left, it.top, it.right, it.bottom) }
                 insets
             }
         })
+        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: Page.HOME)
         refresh()
         if (App.romFile(this).exists()) work(sonicText, "Could not read the saved game.") { use(App.rom(this)!!) }
     }
 
     override fun onResume() { super.onResume(); refresh() }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("page", page.name)
+    }
+
+    /** [content] in the middle, at most [most] dp wide, scrolling when it is too tall. */
+    private fun sheet(content: View, most: Int) = ScrollView(this).apply {
+        isFillViewport = true
+        val pad = Ui.dp(context, 14)
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(pad, pad, pad, pad)
+            addView(content, LinearLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels - 2 * pad, Ui.dp(context, most)), LinearLayout.LayoutParams.MATCH_PARENT))
+        })
+    }
+
+    private fun title(text: String) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(Ui.button(context, "Back") { show(Page.HOME) })
+        addView(Ui.text(context, text, 24f, Ui.ink, true), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 14) })
+    }
+
+    private fun show(to: Page) {
+        page = to
+        pages.forEach { (p, view) -> view.visibility = if (p == to) View.VISIBLE else View.GONE }
+        // For players who use the pad here. A touch screen shows no selection.
+        if (to == Page.HOME) play.requestFocus() else pages.getValue(to).requestFocus()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (page == Page.HOME) @Suppress("DEPRECATION") super.onBackPressed() else show(Page.HOME) }
+
+    /** Every level of every added game, by game and zone. */
+    private fun listLevels(p: Profile?) {
+        levels.removeAllViews()
+        levels.below(title("Pick a level"), 0)
+        if (p == null) return
+        levels.below(Ui.text(this, p.title, 20f, Ui.accent, true), 16)
+        val zones = p.acts.groupBy { it.zoneName }.map { (zone, acts) ->
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                val pad = Ui.dp(context, 12)
+                setPadding(pad, pad, pad, pad)
+                Ui.paint(this, Ui.card)
+                below(Ui.text(context, zone, 18f, Ui.ink, true), 0)
+                below(Ui.row(context, *acts.map { act ->
+                    Ui.button(context, act.actName) { App.play(this@HomeActivity, act.key) }.apply { Ui.paint(this, Ui.background); contentDescription = act.name }
+                }.toTypedArray()), 8)
+            }
+        }
+        val across = if (Ui.wide(this)) 4 else 2
+        zones.chunked(across).forEach { some ->
+            levels.below(Ui.row(this, *(some + List(across - some.size) { View(this) }).toTypedArray()), 10)
+        }
+    }
+
     private fun use(r: Rom) {
-        profile = requireNotNull(App.profile(assets, r)) { "The app does not know this game: ${r.title}, ${r.version}. It needs Sonic 2." }
+        profile = requireNotNull(App.profile(assets, r)) { "${r.title} (${r.version}) is not supported yet. The app plays Sonic 2 so far." }
         rom = r
     }
 
@@ -169,18 +268,25 @@ class HomeActivity : Activity() {
         val special = journal.special.size
         tally.show(journal.emblems, journal.ringTotal)
         val rings = journal.rings
-        enable(play, p != null)
-        playText.text = when {
-            p == null -> "Add your Sonic 2 below to play."
-            journal.lastCleared == null -> "Your first level is ${p.firstAct.name}."
+        val firstDone = journal.lastCleared != null
+        play.show(if (firstDone || p == null) "Random level" else "Play", when {
+            p == null -> "Add your Sonic 2 to play."
+            !firstDone -> "Your first level is ${p.firstAct.name}."
             else -> "A random act from your games."
-        }
-        enable(visit, disc != null)
-        visitText.text = when {
-            disc == null -> "Add your SA2B disc below to visit."
+        }, p != null)
+        // The very first playthrough has its fixed level.
+        pick.isEnabled = p == null || firstDone
+        pick.show("Pick a level", when {
+            p == null -> "Add your Sonic 2 to play."
+            !firstDone -> "Opens once you clear ${p.firstAct.name}."
+            else -> "All ${p.acts.size} levels, by zone."
+        }, p != null && firstDone)
+        visit.show("Chao Garden", when {
+            disc == null -> "Add your SA2B disc to visit."
             waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
             else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
-        }
+        }, disc != null)
+        if (p !== listed || levels.childCount == 0) { listed = p; listLevels(p) }
         sonicText.text = rom?.let { "${it.title}\n${it.version}" } ?: "None yet. Use your own copy, as .md, .gen, .bin or a ZIP."
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."
         saveText.text = garden.describe()
@@ -190,11 +296,6 @@ class HomeActivity : Activity() {
         graphics.forEach { (id, view) -> Ui.choose(view, id == chosen) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
-    }
-
-    private fun enable(view: TextView, on: Boolean) {
-        view.isEnabled = on
-        view.alpha = if (on) 1f else 0.4f
     }
 
     private fun share(report: String) { Report.last(this, report)?.let { Report.share(this, it) } }

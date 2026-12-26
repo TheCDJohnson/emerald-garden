@@ -1,0 +1,169 @@
+package app.emeraldgarden
+
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
+import app.emeraldgarden.haul.Slot
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val BSS = 0x81350000.toInt()
+
+private class Bytes : GameMemory {
+    val ram = HashMap<Int, Int>()
+    override fun u8(address: Int) = ram[address] ?: 0
+    override fun u16(address: Int) = (u8(address) shl 8) or u8(address + 1)
+    override fun i32(address: Int) = (u16(address) shl 16) or u16(address + 2)
+    override fun write(address: Int, value: Int, size: Int): Boolean {
+        for (i in 0 until size) ram[address + i] = (value ushr (8 * (size - 1 - i))) and 0xFF
+        return true
+    }
+    override fun find(from: Int, to: Int, first: Int, second: Int) = 0
+}
+
+class ChaoTest {
+    private val p = GardenProfile(File("../profiles/sa2b-gamecube-usa.json").readText())
+    private val ram = Bytes().apply { write(p.moduleBss, BSS, 4) }
+    private val reader = ChaoReader(p, ram)
+
+    /** By the offsets in the decompilation's headers: garden info 0x3E80, chao 0xA64, one every 0x800. */
+    private fun record(i: Int, card: Int = 0) = BSS + 0x3E80 + card * 0xCA6C + 0xA64 + i * 0x800
+
+    private fun chao(i: Int, name: String, type: Int = 2, points: Int = 100, card: Int = 0) {
+        val at = record(i, card)
+        name.forEachIndexed { n, c -> ram.write(at + 0x12 + n, c.code - 0x20, 1) }
+        ram.write(at + 0x80, type, 1)
+        ram.write(at + 0x81, 1, 1)
+        ram.write(at + 0x9C, 1000 + i, 4)
+        for (s in 0..4) {
+            ram.write(at + 0x20 + s, 10 * s, 1)
+            ram.write(at + 0x28 + s, s, 1)
+            ram.write(at + 0x30 + s, s + 1, 1)
+            ram.write(at + 0x38 + 2 * s, points + s, 2)
+        }
+    }
+
+    /** Sonic's object holds a task, its work points to a record. */
+    private fun hold(record: Int) {
+        ram.write(0x801E7728.toInt(), 0x80500000.toInt(), 4)
+        ram.write(0x80500094.toInt(), if (record == 0) 0 else 0x80600000.toInt(), 4)
+        ram.write(0x80600034.toInt(), 0x80700000.toInt(), 4)
+        ram.write(0x8070005C.toInt(), record, 4)
+    }
+
+    @Test fun readsNamesAndStats() {
+        chao(0, "Momo")
+        chao(5, "Bo", type = 11, points = 1200)
+        val news = reader.read()
+        assertTrue(news.known)
+        assertEquals(listOf("Momo", "Bo"), news.all.map { it.name })
+        val bo = news.all[1]
+        assertEquals(StatValue(1, 0, 1200, 0), bo.stats[ChaoStat.SWIM])
+        assertEquals(StatValue(2, 10, 1201, 1), bo.stats[ChaoStat.FLY])
+        assertEquals(StatValue(3, 20, 1202, 2), bo.stats[ChaoStat.RUN])
+        assertEquals(StatValue(4, 30, 1203, 3), bo.stats[ChaoStat.POWER])
+        assertEquals(StatValue(5, 40, 1204, 4), bo.stats[ChaoStat.STAMINA])
+        assertEquals("EDCBA", bo.stats.values.joinToString("") { it.letter })
+        assertNull(news.held)
+    }
+
+    @Test fun readsTheCardInSlotB() {
+        ram.write(p.saveCardChannel, 1, 4)
+        chao(0, "A")
+        chao(0, "B", card = 1)
+        assertEquals(listOf("B"), reader.read().all.map { it.name })
+    }
+
+    @Test fun refusesWhatCannotBeAChao() {
+        chao(0, "Momo")
+        ram.write(record(0) + 0x30, 200, 1)
+        assertFalse(reader.read().known)
+        chao(0, "Momo", type = 60)
+        assertFalse(reader.read().known)
+        chao(0, "Momo")
+        assertTrue(reader.read().known)
+    }
+
+    @Test fun findsTheChaoInSonicsHands() {
+        chao(0, "Momo")
+        chao(1, "Bo")
+        hold(record(1))
+        assertEquals("Bo", reader.read().let { n -> n.all.first { it.id == n.held }.name })
+        // A fruit, or nothing at all.
+        hold(0x80123456.toInt())
+        assertNull(reader.read().held)
+        hold(0)
+        assertNull(reader.read().held)
+        ram.write(0x801E7728.toInt(), 7, 4)
+        assertNull(reader.read().held)
+    }
+
+    @Test fun turnsToTheChaoSonicPicksUpAndBackByHand() {
+        chao(0, "Egg", type = 1)
+        chao(1, "Momo")
+        chao(2, "Bo")
+        val focus = ChaoFocus()
+        focus.update(reader.read())
+        assertEquals(2 to "Momo", focus.count to focus.current!!.name)
+        hold(record(2))
+        focus.update(reader.read())
+        assertEquals("Bo", focus.current!!.name)
+        assertTrue(focus.holding)
+        // Turning away stays, though Sonic still holds the other one.
+        focus.turn(1)
+        focus.update(reader.read())
+        assertEquals("Momo", focus.current!!.name)
+        hold(0)
+        focus.update(reader.read())
+        assertEquals("Momo", focus.current!!.name)
+        focus.turn(-1)
+        assertEquals("Bo", focus.current!!.name)
+    }
+
+    @Test fun countsWhatAVisitAdded() {
+        chao(0, "Momo", points = 100)
+        val focus = ChaoFocus()
+        focus.update(reader.read())
+        assertEquals(0, focus.gained(ChaoStat.SWIM))
+        ram.write(record(0) + 0x38, 117, 2)
+        focus.update(reader.read())
+        assertEquals(17, focus.gained(ChaoStat.SWIM))
+        assertEquals(0, focus.gained(ChaoStat.RUN))
+        // It says goodbye, and nothing is left to show.
+        ram.write(record(0) + 0x80, 0, 1)
+        focus.update(reader.read())
+        assertNull(focus.current)
+        focus.turn(1)
+    }
+
+    @Test fun knowsTheGamesLetters() {
+        assertEquals("Chao 1!", ChaoReader.name("Chao 1!".map { if (it == ' ') 0x5F else it.code - 0x20 }))
+        assertEquals("\u00C9t\u00E9", ChaoReader.name(listOf(0xC9 - 0x60, 't'.code - 0x20, 0xE9 - 0x60)))
+        assertEquals("\u30C1\u30E3\u30AA", ChaoReader.name("\u30C1\u30E3\u30AA".map { c ->
+            val b = c.toString().toByteArray(java.nio.charset.Charset.forName("Shift_JIS"))
+            val jis = (b[0].toInt() and 0xFF shl 8) or (b[1].toInt() and 0xFF)
+            if (jis < 0x837F) jis - 0x82A0 else jis - 0x82A1
+        }))
+        assertEquals("", ChaoReader.name(listOf(0, 0x21, 0x22)))
+        assertEquals("A?", ChaoReader.name(listOf(0x21, 0xFF, 0)))
+    }
+}
+
+class SlotChangeTest {
+    private fun slot(serial: Int, banked: Boolean = false) = Slot(Item(ItemType.ANIMAL, "rabbit"), banked, false, serial)
+
+    @Test fun tellsADropFromADeathAndACheckpoint() {
+        val two = listOf(slot(1), slot(2))
+        SlotChange(two, two + slot(3)).let { assertEquals(setOf(2), it.landed); assertEquals(emptySet<Int>(), it.bumped); assertEquals(emptyList<Int>(), it.lost) }
+        // The same kind of item in the same place is still a new drop.
+        SlotChange(two, listOf(slot(1), slot(3))).let { assertEquals(setOf(1), it.landed); assertEquals(setOf(1), it.bumped); assertEquals(emptyList<Int>(), it.lost) }
+        SlotChange(two, listOf(slot(1, true), slot(2, true))).let { assertEquals(setOf(0, 1), it.secured); assertEquals(emptySet<Int>(), it.landed) }
+        // Death: the first was safe, the second was not, and the third had replaced a safe one that comes back.
+        SlotChange(listOf(slot(1, true), slot(5), slot(6)), listOf(slot(1, true), slot(7, true))).let {
+            assertEquals(listOf(1, 2), it.lost); assertEquals(emptySet<Int>(), it.landed); assertEquals(emptySet<Int>(), it.secured)
+        }
+    }
+}

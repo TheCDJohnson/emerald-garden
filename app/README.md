@@ -1,4 +1,4 @@
-# The app (phase 1)
+# The app (phases 1 and 2)
 
 One loop of [the spec](../docs/SPEC.md): play a Sonic 2 act, watch what drops on the second screen, take it to the Chao Garden, go on to
 the next act. Made for the AYN Thor. Uses the handheld's own controls.
@@ -12,7 +12,8 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 
 ## Play
 
-- The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss, and never one of the last 5 you played.
+- The home screen has **Random level**, **Pick a level** and **Chao Garden**. Your files are under **Files and settings**.
+- The first level ever is Emerald Hill Act 1. Once you clear it you can pick any level. A random level is an act without a boss, and never one of the last 5 you played.
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
 - Every enemy drops an item. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
@@ -22,14 +23,15 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
-- The picture is 16:9. **Picture** on the home screen goes back to 4:3.
+- The picture is 16:9. **Picture** under Files and settings goes back to 4:3.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
-- In Chao World, **Save and quit** or the teleporter saves and goes on.
+- The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others.
+- In Chao World, **Next level** saves and starts a level, and **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
-**Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's
+**Share level results** and **Share garden results** under Files and settings give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.
 
-How it works: [levels](../docs/phase1/levels.md), [16:9](../docs/phase1/wide.md), [garden items](../docs/phase0/3-inventory.md).
+How it works: [levels](../docs/phase1/levels.md), [16:9](../docs/phase1/wide.md), [screens and chao stats](../docs/phase2/screens.md), [garden items](../docs/phase0/3-inventory.md).
 
 ## Build it
 

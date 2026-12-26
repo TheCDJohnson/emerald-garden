@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /** Runs the user's SA2B disc in Dolphin and takes Sonic straight to the Chao Garden. */
-class GardenActivity : TwoScreenActivity() {
+class GardenActivity : TwoScreenActivity(), GardenActions {
     override val prefsName = "garden"
     private val main = Handler(Looper.getMainLooper())
     private val files by lazy { GardenFiles(this) }
@@ -30,6 +30,12 @@ class GardenActivity : TwoScreenActivity() {
     private var special = emptyList<Item>()
     private var rings = 0
     private var ringsBefore = 0
+    private lateinit var reader: ChaoReader
+    @Volatile private var chao: ChaoList? = null
+    private var chaoCount = -1
+    private var heldOne = false
+    /** Go on to a level after the garden, else to the home screen. The buttons change it. */
+    private var thenPlay = false
     private var disc: ParcelFileDescriptor? = null
     private var discName = ""
     private var panel: GardenPanel? = null
@@ -65,6 +71,8 @@ class GardenActivity : TwoScreenActivity() {
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, ::log)
+        reader = ChaoReader(profile, Dolphin.memory)
+        thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false)
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
         thread(name = "dolphin", block = ::play)
@@ -90,6 +98,7 @@ class GardenActivity : TwoScreenActivity() {
             Dolphin.fieldListener = {
                 val before = guide.phase
                 guide.onField()
+                if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
                 if (guide.phase != before) main.post(::refresh)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
                 if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
@@ -105,6 +114,15 @@ class GardenActivity : TwoScreenActivity() {
         main.post { if (reason != null) failed(reason) else closed() }
     }
 
+    /** On the game's thread, twice a second. */
+    private fun readChao() {
+        val now = reader.read()
+        if (now.known && now.all.size != chaoCount) { chaoCount = now.all.size; log("chao $chaoCount") }
+        if (!now.known && chao?.known != false) log("the chao are not where the profile says")
+        if (now.held != null && !heldOne) { heldOne = true; log("Sonic holds one of the chao") }
+        chao = now
+    }
+
     /** Dolphin has stopped and the memory card is on the disk. */
     private fun closed() {
         main.removeCallbacksAndMessages(null)
@@ -113,30 +131,41 @@ class GardenActivity : TwoScreenActivity() {
         report()
         val saved = status?.onDisk == true
         when {
-            quitting -> finish()
+            quitting -> goOn()
             saved -> {
                 Toast.makeText(applicationContext, "Your garden is saved", Toast.LENGTH_SHORT).show()
-                if (intent.getBooleanExtra(EXTRA_THEN_PLAY, false)) App.play(this)
-                finish()
+                goOn()
             }
             !guide.visited -> failed("The garden needs an SA2B save, and none was loaded. Choose your save files and try again.")
             else -> failed("The game left Chao World, but the app did not see the save reach the memory card. Please share the results.", "The garden closed")
         }
     }
 
+    /** To the next level or back to the home screen. */
+    private fun goOn() {
+        if (isFinishing) return
+        if (thenPlay) App.play(this)
+        finish()
+    }
+
+    override val nextLevel get() = if (App.romFile(this).exists()) ({ thenPlay = true; end() }) else null
+    override var swapScreens: (() -> Unit)? = null
+    override fun shareResults() = share(report())
+    override fun quit() { thenPlay = false; end() }
+
     override val quitHint get() = if (guide.phase == GardenPhase.CHAO_WORLD) "Press back again to save and quit" else super.quitHint
 
     /** From the garden the game saves first, and then the app closes by itself. Before that there is nothing to save. */
-    override fun quit() {
+    private fun end() {
         if (running && guide.phase == GardenPhase.CHAO_WORLD) { guide.saveAndLeave(); refresh() } else quitNow()
     }
 
     /** Stops Dolphin properly, so a save it is still holding reaches the disk. */
     private fun quitNow() {
-        if (quitting || !running) return finish()
+        if (quitting || !running) return goOn()
         quitting = true
         Dolphin.stop()
-        main.postDelayed(::finish, 5000)
+        main.postDelayed(::goOn, 5000)
     }
 
     private fun tick() {
@@ -160,7 +189,7 @@ class GardenActivity : TwoScreenActivity() {
         if (phase == GardenPhase.CHAO_WORLD && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) emptyList() else items + special, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -211,7 +240,7 @@ class GardenActivity : TwoScreenActivity() {
     private fun askToQuit(problem: String) {
         if (isFinishing) return
         AlertDialog.Builder(this).setTitle("Your garden is not saved").setMessage(problem)
-            .setPositiveButton("Keep playing", null).setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
+            .setPositiveButton("Keep playing") { _, _ -> thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false) }.setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
     }
 
     override fun cover(context: Context) = LoadingCover(context).also { cover = it; it.show(coverText()) }
@@ -241,8 +270,10 @@ class GardenActivity : TwoScreenActivity() {
         })
     }
 
-    override fun panel(context: Context, canSwap: Boolean) =
-        GardenPanel(context, journal.emblems, if (canSwap) ::swap else null, { share(report()) }, ::quit).also { p -> panel = p; status?.let(p::show) }
+    override fun panel(context: Context, canSwap: Boolean): GardenPanel {
+        swapScreens = if (canSwap) ::swap else null
+        return GardenPanel(context, journal.emblems, this).also { p -> panel = p; status?.let(p::show) }
+    }
 
     override fun onSurface(surface: Surface?) {
         hasSurface = surface != null
@@ -307,6 +338,8 @@ class GardenActivity : TwoScreenActivity() {
     }
 
     companion object {
+        /** How many video fields lie between two looks at the chao. */
+        private const val CHAO_FIELDS = 30L
         const val PROFILE = "sa2b-gamecube-usa.json"
         /** Go on to the next level once the garden is saved. */
         const val EXTRA_THEN_PLAY = "then play"
