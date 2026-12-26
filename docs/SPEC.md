@@ -251,6 +251,9 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - If SA2B carries fewer than 20 items at once, deliver the rest in batches as the player uses them. Undelivered items stay in the journal.
 - Before a delivery, move any animals and crystals left on the garden floor back into the journal, then deliver them with the rest. SA2B deletes floor items when Sonic arrives carrying something. A visit with nothing to deliver leaves the floor alone.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
+- Show a loading screen until Sonic can move in the garden. The app skips the intro and the menus by itself.
+- The second screen has a “Save and quit” button that makes SA2B save before the app closes the garden. Leaving through the teleporter saves and closes the same way. The player never reaches SA2B’s main menu.
+- Run the garden at normal speed, 60 fps. Only the hidden loading part may run faster.
 - Keep a dedicated memory card file for the app, with a rolling backup of the last five versions.
 - Always offer “Skip garden”, so a garden failure cannot block the 2D game.
 
@@ -306,10 +309,10 @@ These come from reading the SA2B decompilation and PokeDaisy’s source. None ha
 - **Storage:** carried items are held in memory only. Once dropped in a garden they take one of 10 save slots, written to the card when the player leaves Chao World.
 - **Unused items:** they stay on the garden floor and are saved. The next time Sonic enters Chao World carrying anything, the game deletes all of them. Arriving with nothing deletes nothing.
 - **Main save:** leaving Chao World also writes SA2B’s main save, so the app must load that save before jumping to the garden.
-- **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Its speed inside this app has not been measured yet.
+- **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Inside this app it opened the garden on the AYN Thor in 18 seconds.
 - **PokeDaisy upstream:** its NOTICE file names the [GitLab repository](https://gitlab.com/pokedaisy/pokedaisy) as the source.
 
-**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. It has not been timed on a handheld yet.
+**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. On the AYN Thor it runs at 16 times full speed. The RG DDS has not been timed yet.
 
 **Decision:** the app returns leftover floor items to the journal before a delivery, so the game cannot delete them. How to read them safely is still to be tested in phase 0.
 

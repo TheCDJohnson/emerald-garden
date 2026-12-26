@@ -68,7 +68,8 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
         val a = 0 in pressed; val start = 5 in pressed; val left = 8 in pressed
         pressed.clear()
         when (i32(p.topMode)) {
-            p.modeLogos -> if (start) openMenu()
+            p.modeLogos -> if (start) write(p.topMode, p.modeMovie, 4)
+            p.modeMovie -> if (start) openMenu()
             p.modeMenu -> if (i32(module + p.moduleManager) == returnsOne) {
                 write(p.topMode, if (u8(p.transition) != 0) 13 else i32(p.nextMode), 4)
             } else when (i32(control)) {
@@ -145,7 +146,8 @@ class GardenGuideTest {
     @Test fun neverEntersChaoWorldWithoutALoadedSave() {
         val game = FakeGame(profile, loadsSave = false)
         val guide = play(game)
-        assertEquals(GardenPhase.NO_SAVE, guide.phase)
+        assertEquals(GardenPhase.LEFT, guide.phase)
+        assertFalse(guide.visited)
         assertEquals(profile.modeMenu, game.i32(profile.topMode))
         assertEquals(game.manager, game.i32(game.module + profile.moduleManager))
         assertEquals(0, game.u16(profile.stageNumber))
@@ -178,15 +180,111 @@ class GardenGuideTest {
         assertEquals(atArrival, game.pressesOn.size)
     }
 
-    @Test fun seesTheGardenSaveAndDoesNotGoBackByItself() {
+    /** The order an AYN Thor logged on 2026-12-26, after the player used the lobby's exit. */
+    @Test fun closesOnceBothSavesAreWrittenAndBeforeTheMenu() {
         val game = FakeGame(profile)
+        val busy = game.chaoBss + profile.saveBusy
+        val written = game.chaoBss + profile.saved
         val guide = play(game, fields = 4000) { g, n ->
-            if (n == 3000) { assertFalse(g.saved); game.write(game.chaoBss + profile.saved, 1, 4) }
-            if (n == 3100) game.openMenu()
+            when (n) {
+                3000 -> { game.write(profile.stageStep, 29, 2); game.write(busy, 1, 4) }
+                3100 -> { assertEquals(GardenPhase.GARDEN, g.phase); game.write(written, 1, 4) }
+                3200 -> { assertEquals(GardenPhase.GARDEN, g.phase); assertFalse(g.saved); game.write(busy, 0, 4); game.write(profile.stageStep, 8, 2) }
+                3201 -> { assertEquals(GardenPhase.LEFT, g.phase); assertTrue(g.saved); assertTrue(g.locked) }
+            }
         }
-        assertTrue(guide.saved)
+        assertEquals(profile.modeStage, game.i32(profile.topMode))
+        assertTrue(guide.visited)
+    }
+
+    @Test fun saveAndQuitUsesTheGamesOwnWayOut() {
+        val game = FakeGame(profile)
+        val busy = game.chaoBss + profile.saveBusy
+        val guide = play(game, fields = 4000) { g, n ->
+            when (n) {
+                3000 -> g.saveAndLeave()
+                3002 -> { assertEquals(profile.saveStep, game.u16(profile.stageStep)); assertTrue(g.locked); game.write(busy, 1, 4) }
+                3100 -> { game.write(game.chaoBss + profile.saved, 1, 4); game.write(busy, 0, 4); game.write(profile.stageStep, 21, 2) }
+            }
+        }
         assertEquals(GardenPhase.LEFT, guide.phase)
-        assertEquals(profile.modeMenu, game.i32(profile.topMode))
+        assertTrue(guide.saved)
+        assertNull(guide.saveProblem)
+    }
+
+    @Test fun saveAndQuitWorksFromThePauseMenuAndWaitsForAreaChanges() {
+        val game = FakeGame(profile)
+        play(game, fields = 3300) { g, n ->
+            when (n) {
+                3000 -> { game.write(profile.stageStep, 12, 2); g.saveAndLeave() }
+                3100 -> { assertEquals(12, game.u16(profile.stageStep)); game.write(profile.stageStep, profile.pauseStep, 2) }
+                3102 -> assertEquals(profile.saveStep, game.u16(profile.stageStep))
+            }
+        }
+    }
+
+    @Test fun saveAndQuitRefusesDuringARace() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 3300) { g, n ->
+            if (n == 3000) { game.write(game.chaoModule + profile.currentArea, profile.race, 4); g.saveAndLeave() }
+        }
+        assertTrue(guide.saveProblem!!.contains("race"))
+        assertFalse(guide.locked)
+        assertEquals(profile.playStep, game.u16(profile.stageStep))
+    }
+
+    @Test fun givesTheButtonsBackWhenASaveHangs() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 5000) { g, n -> if (n == 3000) g.saveAndLeave() }
+        assertFalse(guide.saving)
+        assertFalse(guide.locked)
+        assertTrue(guide.saveProblem != null)
+    }
+
+    @Test fun showsTheGameWhenItNeedsThePlayer() {
+        val several = FakeGame(profile, files = 3)
+        assertFalse(play(several).loading)
+        val stuck = FakeGame(profile)
+        val guide = GardenGuide(profile, stuck, emptyList(), { _, _ -> }, {})
+        repeat(1000) { guide.onField() }
+        assertTrue(guide.loading)
+        repeat(1000) { guide.onField() }
+        assertFalse(guide.loading)
+    }
+
+    @Test fun savingADroppedOffChaoDoesNotCloseTheGarden() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 4000) { _, n -> if (n == 3000) game.write(game.chaoBss + profile.saved, 1, 4) }
+        assertEquals(GardenPhase.GARDEN, guide.phase)
+    }
+
+    @Test fun aGardenThatEndsWithoutASaveSaysSo() {
+        val game = FakeGame(profile)
+        val guide = play(game, fields = 3200) { _, n -> if (n == 3000) game.openMenu() }
+        assertEquals(GardenPhase.LEFT, guide.phase)
+        assertFalse(guide.saved)
+    }
+
+    @Test fun hurriesOnlyUntilChaoWorldStarts() {
+        val game = FakeGame(profile)
+        var hurried = false
+        play(game) { g, _ ->
+            if (game.i32(profile.activeModule) == game.chaoModule && game.i32(profile.topMode) == profile.modeStage && g.fields > 0 && game.loadTimer < 29) assertFalse(g.hurry)
+            else hurried = hurried || g.hurry
+        }
+        assertTrue(hurried)
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), { _, _ -> }, {})
+        repeat(18_000) { stuck.onField() }
+        assertFalse(stuck.hurry)
+    }
+
+    @Test fun thePlayerCannotUseTheMainMenu() {
+        val game = FakeGame(profile)
+        play(game) { g, _ ->
+            val menu = game.i32(profile.topMode) == profile.modeMenu && game.i32(game.menuBss + profile.menuControl) == profile.menuMain
+            if (menu && game.i32(game.module + profile.moduleManager) == game.returnsOne) assertTrue(g.locked)
+            if (g.phase == GardenPhase.GARDEN) assertFalse(g.locked)
+        }
     }
 
     @Test fun stopsWhenTheCodeIsNotWhereTheProfileSays() {

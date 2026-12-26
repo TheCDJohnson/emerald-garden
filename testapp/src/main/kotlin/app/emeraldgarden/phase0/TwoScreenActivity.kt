@@ -29,6 +29,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     private var lastBack = 0L
 
     protected abstract fun panel(context: Context, canSwap: Boolean): View
+    /** Something to lie over the game picture, or null. */
+    protected open fun cover(context: Context): View? = null
     protected abstract fun onSurface(surface: Surface?)
     /** The activity left the screen. The process ends right after this when it is finishing. */
     protected abstract fun onHidden()
@@ -52,12 +54,12 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
             setContentView(LinearLayout(this).apply {
                 orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 val part = { weight: Float -> if (wide) LinearLayout.LayoutParams(0, MATCH_PARENT, weight) else LinearLayout.LayoutParams(MATCH_PARENT, 0, weight) }
-                addView(GameView(context, ::onSurface), part(3f))
+                addView(GameView(context, ::onSurface, cover(context)), part(3f))
                 addView(panel(context, false), part(2f))
             })
         } else {
-            val onOther: (Context) -> View = { if (swapped) GameView(it, ::onSurface) else panel(it, true) }
-            setContentView(if (swapped) panel(this, true) else GameView(this, ::onSurface))
+            val onOther: (Context) -> View = { if (swapped) GameView(it, ::onSurface, cover(it)) else panel(it, true) }
+            setContentView(if (swapped) panel(this, true) else GameView(this, ::onSurface, cover(this)))
             second = SecondScreen(this, other, onOther).also {
                 try { it.show() } catch (_: WindowManager.InvalidDisplayException) { second = null }
             }
@@ -75,16 +77,21 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         if (report != null) Report.share(this, report) else Toast.makeText(this, "Nothing to share yet", Toast.LENGTH_SHORT).show()
     }
 
-    protected fun failed(reason: String) {
-        Log.e("emerald-garden", "did not start: $reason")
+    protected fun failed(reason: String, title: String = "The game did not start") {
+        Log.e("emerald-garden", "$title: $reason")
         if (isFinishing) return
-        AlertDialog.Builder(this).setTitle("The game did not start").setMessage(reason)
+        AlertDialog.Builder(this).setTitle(title).setMessage(reason)
             .setPositiveButton("Back") { _, _ -> finish() }.setCancelable(false).show()
     }
 
+    protected open val quitHint = "Press back again to quit"
+
+    /** The player asked to stop. */
+    protected open fun quit() = finish()
+
     protected fun backTwiceToQuit() {
         val now = SystemClock.uptimeMillis()
-        if (now - lastBack < 2500) finish() else Toast.makeText(this, "Press back again to quit", Toast.LENGTH_SHORT).show()
+        if (now - lastBack < 2500) quit() else Toast.makeText(this, quitHint, Toast.LENGTH_SHORT).show()
         lastBack = now
     }
 

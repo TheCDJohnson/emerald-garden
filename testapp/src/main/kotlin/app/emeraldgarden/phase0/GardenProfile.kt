@@ -32,6 +32,7 @@ class GardenProfile(json: String) {
     val codeEnd = memory.hex("codeEnd")
 
     val modeLogos = modes.getInt("logos")
+    val modeMovie = modes.getInt("movie")
     val modeMenu = modes.getInt("menu")
     val modeStageStart = modes.getInt("stageStart")
     val modeStage = modes.getInt("stage")
@@ -54,6 +55,12 @@ class GardenProfile(json: String) {
     val chaoStage = chao.hex("stageNumber")
     val sonic = chao.getInt("sonic")
     val playStep = chao.getInt("playStep")
+    val pauseStep = chao.getInt("pauseStep")
+    /** What the pause menu sets when the player quits Chao World there. */
+    val saveStep = chao.getInt("saveStep")
+    val race = chao.getInt("race")
+    /** The stage steps on the way out, after the game has saved. */
+    val leaveSteps = chao.getJSONArray("leaveSteps").let { a -> (0 until a.length()).map(a::getInt) }
     val previousArea = chao.hex("previousArea")
     val currentArea = chao.hex("currentArea")
     val nextArea = chao.hex("nextArea")

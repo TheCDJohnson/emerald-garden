@@ -20,7 +20,9 @@ class GameActivity : TwoScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        profile = Profile(assets.open(PROFILE).bufferedReader().readText())
+        val profiles = PROFILES.map { Profile(assets.open(it).bufferedReader().readText()) }
+        val version = intent.getStringExtra(EXTRA_VERSION)!!
+        profile = profiles.firstOrNull { version.startsWith(it.headerVersion) } ?: profiles.first()
         val dir = File(cacheDir, "core").apply { mkdirs() }
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
         engine = Engine(profile, { Core.open(library, intent.getStringExtra(EXTRA_ROM)!!, dir.path, Core.ram, Core.times) }, ::onStatus, ::failed)
@@ -33,7 +35,7 @@ class GameActivity : TwoScreenActivity() {
     override fun panel(context: Context, canSwap: Boolean): StatsPanel {
         val version = intent.getStringExtra(EXTRA_VERSION)!!
         val warning = if (version.startsWith(profile.headerVersion)) null else
-            "This is not Sonic 2 revision 01 ($version). Speed is still right, enemy counts may not be."
+            "This is not Sonic 2 revision 00 or 01 ($version). Speed is still right, enemy counts may not be."
         return StatsPanel(context, warning, engine::speedTest, engine::resetTiming, if (canSwap) ::swap else null, { share(report()) }, ::finish)
             .also { p -> panel = p; status?.let(p::show) }
     }
@@ -92,7 +94,7 @@ class GameActivity : TwoScreenActivity() {
 
     companion object {
         const val CORE = "blastem"
-        const val PROFILE = "sonic2-genesis-rev01.json"
+        val PROFILES = listOf("sonic2-genesis-rev01.json", "sonic2-genesis-rev00.json")
         const val EXTRA_ROM = "rom"
         const val EXTRA_TITLE = "title"
         const val EXTRA_VERSION = "version"

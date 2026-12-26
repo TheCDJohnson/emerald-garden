@@ -1,5 +1,6 @@
 package app.emeraldgarden.phase0
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -10,6 +11,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import android.widget.Toast
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -25,16 +27,18 @@ class GardenActivity : TwoScreenActivity() {
     private var discName = ""
     private var panel: GardenPanel? = null
     private var status: GardenStatus? = null
+    private var cover: LoadingCover? = null
+    private var shownProblem: String? = null
     private var problem: String? = null
     private var visible = false
     private var hasSurface = false
     private var started = 0L
     private var gardenAfter: Float? = null
     private var fast = false
+    private var running = false
+    private var quitting = false
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
-    private var latest = emptyMap<String, String>()
-    private var unchangedTicks = 0
     private val now = FloatArray(3)
     private val gardenSpeeds = ArrayList<Float>()
     private var hatX = 0f
@@ -64,38 +68,92 @@ class GardenActivity : TwoScreenActivity() {
             discName = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
             if (!discName.startsWith(profile.discId)) return@runCatching "This is $discName. The test needs the USA version of Sonic Adventure 2 Battle (${profile.discId})."
             cardFiles = files.stamps().size
-            Dolphin.fieldListener = guide::onField
+            Dolphin.fieldListener = {
+                val before = guide.phase
+                guide.onField()
+                if (guide.phase != before) main.post(::refresh)
+                // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
+                if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
+            }
             started = SystemClock.elapsedRealtime()
+            running = true
             fast = true
             Dolphin.setFast(true)
             main.post(::tick)
             if (Dolphin.run() != 0) "Dolphin could not start the disc. ${problem.orEmpty()}" else null
         }.getOrElse { it.message ?: it.toString() }
-        if (reason != null) main.post { failed(reason) }
+        running = false
+        main.post { if (reason != null) failed(reason) else closed() }
     }
 
-    /** Twice a second: speed, progress, and whether the save reached the disk. */
+    /** Dolphin has stopped and the memory card is on the disk. */
+    private fun closed() {
+        main.removeCallbacksAndMessages(null)
+        refresh()
+        report()
+        val saved = status?.onDisk == true
+        when {
+            quitting -> finish()
+            saved -> { Toast.makeText(applicationContext, "Your garden is saved", Toast.LENGTH_SHORT).show(); finish() }
+            !guide.visited -> failed("The garden needs an SA2B save, and none was loaded. Choose your save files and try again.")
+            else -> failed("The game left Chao World, but the app did not see the save reach the memory card. Please share the results.", "The garden closed")
+        }
+    }
+
+    override val quitHint get() = if (guide.phase == GardenPhase.GARDEN) "Press back again to save and quit" else super.quitHint
+
+    /** From the garden the game saves first, and then the app closes by itself. Before that there is nothing to save. */
+    override fun quit() {
+        if (running && guide.phase == GardenPhase.GARDEN) { guide.saveAndLeave(); refresh() } else quitNow()
+    }
+
+    /** Stops Dolphin properly, so a save it is still holding reaches the disk. */
+    private fun quitNow() {
+        if (quitting || !running) return finish()
+        quitting = true
+        Dolphin.stop()
+        main.postDelayed(::finish, 5000)
+    }
+
     private fun tick() {
+        refresh()
+        main.postDelayed(::tick, 500)
+    }
+
+    /** Twice a second and at each new phase: speed, progress, and whether the save reached the disk. */
+    private fun refresh() {
         if (isDestroyed) return
         Dolphin.speed(now)
         val phase = guide.phase
-        // Hurry through the menus, and run at normal speed whenever the user has something to do.
-        val hurry = phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_GARDEN
+        val hurry = guide.hurry
         if (hurry != fast) { fast = hurry; Dolphin.setFast(hurry) }
         if (phase == GardenPhase.GARDEN) {
             if (gardenAfter == null) gardenAfter = (SystemClock.elapsedRealtime() - started) / 1000f
             else if (visible) gardenSpeeds.add(now[2])
         }
-        // Both of the game's save files have to be written, so wait until nothing has changed for three seconds.
         val stamps = files.stamps()
         if (phase == GardenPhase.GARDEN && status?.phase != phase) before = stamps
-        unchangedTicks = if (stamps == latest) unchangedTicks + 1 else 0
-        latest = stamps
-        val onDisk = guide.saved && stamps != before && unchangedTicks >= 6
+        val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], gardenAfter, guide.stock, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
-        main.postDelayed(::tick, 500)
+        status = GardenStatus(phase, now[0], now[2], gardenAfter, guide.stock, guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        cover?.show(coverText())
+        guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
+
+    /** The words over the game picture, or null to show the game: in the garden, or when the game needs the player. */
+    private fun coverText() = when {
+        guide.phase == GardenPhase.LEFT -> if (guide.saved) "Your garden is saved" else "Closing"
+        guide.loading -> "Opening your garden"
+        else -> null
+    }
+
+    private fun askToQuit(problem: String) {
+        if (isFinishing) return
+        AlertDialog.Builder(this).setTitle("Your garden is not saved").setMessage(problem)
+            .setPositiveButton("Keep playing", null).setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
+    }
+
+    override fun cover(context: Context) = LoadingCover(context).also { cover = it; it.show(coverText()) }
 
     private fun report(): String? {
         val s = status ?: return null
@@ -120,7 +178,7 @@ class GardenActivity : TwoScreenActivity() {
     }
 
     override fun panel(context: Context, canSwap: Boolean) =
-        GardenPanel(context, if (canSwap) ::swap else null, { share(report()) }, ::finish).also { p -> panel = p; status?.let(p::show) }
+        GardenPanel(context, if (canSwap) ::swap else null, { share(report()) }, ::quit).also { p -> panel = p; status?.let(p::show) }
 
     override fun onSurface(surface: Surface?) {
         hasSurface = surface != null
@@ -162,13 +220,14 @@ class GardenActivity : TwoScreenActivity() {
             KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) backTwiceToQuit(); return true }
             else -> return super.dispatchKeyEvent(event)
         }
-        if (event.repeatCount == 0) Dolphin.setControl(control, if (event.action == KeyEvent.ACTION_DOWN) 1f else 0f)
+        // Letting go always gets through, so no button stays down.
+        if (event.repeatCount == 0 && (!guide.locked || event.action != KeyEvent.ACTION_DOWN)) Dolphin.setControl(control, if (event.action == KeyEvent.ACTION_DOWN) 1f else 0f)
         return true
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
-        val axis = { which: Int -> event.getAxisValue(which) }
+        val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))
         Dolphin.setControl(15, -axis(MotionEvent.AXIS_Y))
         Dolphin.setControl(16, axis(MotionEvent.AXIS_Z))

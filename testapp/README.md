@@ -12,16 +12,18 @@ It is a measuring tool, not the start of the real app's interface. A gamepad is 
 1. **Choose disc file**: your own USA GameCube copy. It is read where it is, not copied.
 2. **Choose save files**: in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
    The app copies them and only ever writes to its copies.
-3. Press **Open the garden** and leave the controls alone. With one save on the card it goes all the way by itself.
-4. Look around, then pause and leave Chao World. Wait for "The garden was saved".
-5. **Share results**.
-6. Turn on **Bring a rabbit and a green drive** and do it again. Both should drop at Sonic's feet in the garden.
+3. Press **Open the garden**. A loading screen shows until Sonic is in the garden.
+4. Look around for a minute. Check that it runs at normal speed.
+5. Press **Save and quit** on the second screen. The app closes by itself once the game has saved.
+6. Open it again and leave through the teleporter and the lobby instead. The app should close there too, without showing the game's menu.
+7. Turn on **Bring a rabbit and a green drive** and open it again. Both should drop at Sonic's feet.
+8. **Share last results** on the start screen.
 
 If the picture is wrong or slow, try **OpenGL** under Graphics.
 
 ## Sonic 2 test
 
-1. **Choose game file**: your own Sonic 2, revision 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
+1. **Choose game file**: your own Sonic 2, revision 00 or 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
 2. Press **Play Sonic 2** and play Emerald Hill Act 1. Compare the rings, lives and time on the second screen with the game, and the enemy count with what you defeat.
 3. Press **Speed test**. The game pauses for a few seconds, then carries on where it was.
 4. **Share results**.

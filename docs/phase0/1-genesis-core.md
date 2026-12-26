@@ -41,6 +41,23 @@ Use **BlastEm** first: GPLv3 matches the app's license and its save states are f
 
 **The user chose BlastEm on 2026-12-26.** ClownMDEmu is no longer in the repository. Commit `ee9ee8f` still has it.
 
+## Result on the AYN Thor (2026-12-26, BlastEm)
+
+Passed. Snapdragon 8 Gen 2 (QCS8550), Android 13, the user's Sonic 2 revision 00, 7,233 frames of Emerald Hill:
+
+| Measurement | Result | Limit |
+| --- | --- | --- |
+| Work per frame, mean / 99% / longest | 1.44 / 2.25 / 7.61 ms | 16.69 ms |
+| Late frames | 0 | |
+| Memory check, mean / longest | 0.016 / 0.798 ms | |
+| Sound gaps | 0 | |
+| Flat out | 16.4 times full speed | |
+| Save state | 138 KB, 0.5 ms to save, 0.1 ms to load | |
+
+It found nine enemies in Act 1 (Masher, Buzzer and Coconuts), none twice and none off the list. The user has not said whether nine is what they defeated.
+
+The user's ROM is **revision 00**, so it has its own profile. In the disassembly Act 1's objects are the same in both revisions. Act 2's are not.
+
 ## Android build
 
 BlastEm builds with NDK r28c through `tools/build-blastem.sh`. ClownMDEmu built too. Every symbol its ARM64 library needs exists on Android 10.
@@ -58,5 +75,4 @@ BlastEm's makefile leaves two functions out of its x86-64 Android build. The scr
 Follow [the test app's steps](../../testapp/README.md) on the Thor and the RG DDS. Then:
 
 1. Record mean, 99th percentile and speed test results here.
-2. Copy the SHA-1 of the user's ROM into the profile.
-3. Mark the profile's addresses confirmed once rings, lives, time and kills match the game.
+2. Mark the profile's addresses confirmed once rings, lives, time and kills match the game.

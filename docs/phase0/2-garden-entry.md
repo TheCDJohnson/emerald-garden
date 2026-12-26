@@ -1,6 +1,6 @@
 # Test 2: Dolphin opens the garden as Sonic
 
-**Status: built into the [test app](../../testapp/README.md). Not run with the real game yet.** Every address is unverified until seen in the running game.
+**Status: built into the [test app](../../testapp/README.md). Passed with the real game on the AYN Thor on 2026-12-26. Not run on the RG DDS yet.**
 Source: the byte-matching GSNE8P decompilation (urbanizedsquid/sonic-adventure-2-battle, commit 987f9d73). All values are in
 [the profile](../../profiles/sa2b-gamecube-usa.json).
 
@@ -37,6 +37,31 @@ The game's own Stage Map does the same in `StageMapLaunchMission`, `MAP_CHAO` ca
 
 `startupMode` itself is not written. The game moves it from the next mode.
 
+## Result on the AYN Thor (2026-12-26, app 0.2, Vulkan)
+
+The app opened the user's disc and put Sonic in the neutral garden **18.0 seconds** after power-on, 7 of them in the opening movie that 0.3 skips.
+The user walked back to the lobby and left Chao World, and the save reached the memory card. Seen in the log:
+
+- Every address used to get there was right: modes, menu, saved card, module, areas, stage step and save state.
+- **The garden is playable at stage step 16**, not 8 as first read from the source. The app waited for 8, so it never saw the arrival and never ended its fast-forward.
+  That is why the garden ran far too fast. Fixed in 0.3: only the way to Chao World may run fast.
+- On leaving, the game writes the Chao file, then the main save, then clears its busy flag and moves to step 8 and 19. It then goes to its own menu.
+  Version 0.3 stops Dolphin at that step, so the menu never shows. Dolphin writes the memory card out as it stops.
+
+Garden speed was not measured, because of the wrong step. It ran faster than real time without the limit, so there is room to spare.
+
+## Save and quit
+
+Rule from the user: the garden ends with a save, and the app never leaves the player in the rest of SA2B.
+
+- **Leaving Chao World** through the lobby: the app closes once both files are written.
+- **Save and quit** on the second screen sets stage step 29. The game's own pause menu does the same for "quit" in Chao World, and so does its rule that a race
+  (area 4) cannot end this way. The game saves, moves to step 21, and the app closes. Not seen in the real game yet.
+- The player's buttons are off on the main menu and while saving. They come back if the save takes over 20 seconds, in case the game is asking something.
+- A loading screen covers the game until Sonic can move. It lifts early if nothing changes for 30 seconds of game time, so the player can see a question.
+
+The movie skip, loading screen, "Save and quit" and closing on exit have passed unit tests only. They have not run on any device yet.
+
 ## Tested without the real game
 
 `garden/testgame/` builds a small stand-in disc with the same memory layout and the same order of menu and stage steps, written from the decompilation's
@@ -51,4 +76,4 @@ Ten unit tests also cover several saves, no save, a save that did not load, too 
 
 ## To run
 
-Follow the test app's steps on the Thor and the RG DDS, five times each. Record the time to the garden and the speed from the results.
+Follow the test app's steps on the Thor and the RG DDS, five times each, with version 0.3. Record the time to the garden and the speed from the results.

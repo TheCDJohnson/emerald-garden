@@ -18,7 +18,7 @@ enum class GardenPhase(val text: String) {
     NO_SAVE("There is no SA2B save on the card. Add yours, or make one here."),
     LOADING_GARDEN("Loading the garden"),
     GARDEN("In the garden"),
-    LEFT("Left Chao World"),
+    LEFT("Closing the garden"),
 }
 
 /**
@@ -28,6 +28,9 @@ enum class GardenPhase(val text: String) {
  * Up to the main menu it presses the buttons a player would, checking the menu's own state each time, so the game loads
  * the save itself. Then it makes the menu report "start a stage" with Chao World chosen, which is how the menu ends when
  * a player picks it on the Stage Map. The game's own code does all the loading and saving.
+ *
+ * It ends at [GardenPhase.LEFT], when the player has left Chao World and the game has saved. Stop the game there, before
+ * it reaches the menu: this app opens the garden, not the rest of SA2B.
  */
 class GardenGuide(
     private val p: GardenProfile,
@@ -37,27 +40,46 @@ class GardenGuide(
     private val log: (String) -> Unit,
 ) {
     @Volatile var phase = GardenPhase.STARTING; private set
-    /** The Chao file was written since the player last arrived. */
+    /** The game wrote both of its save files on the way out. */
     @Volatile var saved = false; private set
     @Volatile var stock = 0; private set
     @Volatile var fields = 0L; private set
+    /** The player reached the garden at least once. */
+    @Volatile var visited = false; private set
+    /** Only the way to Chao World may run faster than the console, and not for ever if something goes wrong. */
+    val hurry get() = !inChaoWorld && fields < HURRY_FIELDS && loading
+    /** On the way and getting on by itself. False when nothing has changed for a while, so the player can look and help. */
+    val loading get() = fields - lastChange < STALL_FIELDS &&
+        (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_GARDEN)
+    /** The game was asked to save and leave, and has not finished. */
+    @Volatile var saving = false; private set
+    /** Why the last [saveAndLeave] did not work. */
+    @Volatile var saveProblem: String? = null; private set
+    /** On the main menu the player's buttons must do nothing, or they could start the rest of the game. */
+    @Volatile var locked = false; private set
 
     private var held: Int? = null
     private var pressTimer = 0
+    @Volatile private var inChaoWorld = false
+    @Volatile private var lastChange = 0L
+    private var saveFields = 0
     private var menuSettled = 0
+    private var menuWithoutSave = 0
     private var jumped = false
     private var areaSet = false
     private val seen = HashMap<String, Int>()
 
     fun onField() {
+        if (phase == GardenPhase.LEFT) return
         fields++
         releaseWhenDue()
         val mode = watch("mode", memory.i32(p.topMode))
         stock = memory.i32(p.stockCount)
         val module = memory.i32(p.activeModule)
         when {
-            mode == p.modeLogos && !jumped -> tap(START)
-            mode == p.modeMenu && nameIs(module, p.menuName) -> if (jumped) left() else menu(module)
+            // The opening movie plays before the title.
+            (mode == p.modeLogos || mode == p.modeMovie) && !jumped -> tap(START)
+            mode == p.modeMenu && nameIs(module, p.menuName) -> if (inChaoWorld) leave(false) else if (!jumped) menu(module)
             (mode == p.modeStageStart || mode == p.modeStage) && nameIs(module, p.chaoName) -> chaoWorld(module)
         }
     }
@@ -67,12 +89,16 @@ class GardenGuide(
         val screen = watch("menu screen", memory.i32(control))
         val state = memory.i32(control + 4)
         if (screen != p.menuMain) menuSettled = 0
+        locked = screen == p.menuMain
         when (screen) {
             p.menuTitle -> tap(START)
             p.menuFiles -> chooseFile(module, state)
             p.menuMain -> {
                 // Leaving Chao World also writes the main save, so never go there without one loaded.
-                if (memory.i32(p.saveCardChannel) < 0) phase(GardenPhase.NO_SAVE)
+                if (memory.i32(p.saveCardChannel) < 0) {
+                    phase(GardenPhase.NO_SAVE)
+                    if (++menuWithoutSave >= NO_SAVE_FIELDS) leave(false)
+                }
                 else if (++menuSettled >= SETTLE_FIELDS) goToChaoWorld(module)
             }
         }
@@ -121,6 +147,8 @@ class GardenGuide(
     }
 
     private fun chaoWorld(module: Int) {
+        inChaoWorld = true
+        locked = saving
         val current = watch("area", memory.i32(module + p.currentArea))
         val next = memory.i32(module + p.nextArea)
         // The first area is always the lobby. Before it loads, ask for the garden and say Sonic comes from the lobby.
@@ -132,16 +160,51 @@ class GardenGuide(
         }
         val step = watch("stage step", memory.u16(p.stageStep))
         if (current == p.garden && step == p.playStep) {
-            if (phase != GardenPhase.GARDEN) saved = false
+            visited = true
             phase(GardenPhase.GARDEN)
         }
         watch("items carried", stock)
         val bss = memory.i32(p.moduleBss)
-        watch("save busy", memory.i32(bss + p.saveBusy))
-        if (watch("saved", memory.i32(bss + p.saved)) == 1) saved = true
+        val busy = watch("save busy", memory.i32(bss + p.saveBusy))
+        val written = watch("saved", memory.i32(bss + p.saved))
+        // "Saved" is only the Chao file. The game stays busy until the main save is written too, and then leaves.
+        if (jumped && step in p.leaveSteps && busy == 0) leave(written == 1)
+        else if (saving) save(current, step, busy)
     }
 
-    private fun left() = phase(GardenPhase.LEFT)
+    /**
+     * Saves and leaves the way the pause menu's own "quit" does. Call from any thread while [visited]. It ends at
+     * [GardenPhase.LEFT], or with a [saveProblem].
+     */
+    fun saveAndLeave() {
+        if (saving) return
+        saveProblem = null
+        saveFields = 0
+        saving = true
+    }
+
+    private fun save(area: Int, step: Int, busy: Int) {
+        if (area == p.race && step != p.saveStep) return stopSaving("The game cannot save during a race. Finish or leave the race first.")
+        // The player's buttons are off, so the pause menu cannot open in between.
+        if (busy == 0 && (step == p.playStep || step == p.pauseStep)) {
+            if (saveFields == 0) log("asked the game to save and leave")
+            memory.write(p.stageStep, p.saveStep, 2)
+        }
+        if (++saveFields >= SAVE_FIELDS) stopSaving("The game has not finished saving. Check the game screen, it may be asking something.")
+    }
+
+    private fun stopSaving(why: String) {
+        saving = false
+        locked = false
+        log("not saved: $why")
+        saveProblem = why
+    }
+
+    private fun leave(gameSaved: Boolean) {
+        saved = gameSaved
+        locked = true
+        phase(GardenPhase.LEFT)
+    }
 
     private fun nameIs(module: Int, name: String): Boolean {
         if (module ushr 28 != 8) return false
@@ -156,7 +219,10 @@ class GardenGuide(
 
     /** Logs each change of a value, for the report. */
     private fun watch(name: String, value: Int): Int {
-        if (seen.put(name, value) != value) log("$name $value")
+        if (seen.put(name, value) != value) {
+            lastChange = fields
+            log("$name $value")
+        }
         return value
     }
 
@@ -185,6 +251,11 @@ class GardenGuide(
         private const val HOLD_FIELDS = 6
         private const val PAUSE_FIELDS = 24
         private const val SETTLE_FIELDS = 60
+        private const val NO_SAVE_FIELDS = 300
+        /** Five minutes of the console's time. The Thor needed under two. */
+        private const val STALL_FIELDS = 1800
+        private const val SAVE_FIELDS = 1200
+        private const val HURRY_FIELDS = 18_000L
         private const val LI_R3_1 = 0x38600001
         private const val BLR = 0x4E800020
     }

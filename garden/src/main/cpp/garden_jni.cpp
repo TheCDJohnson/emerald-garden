@@ -361,6 +361,11 @@ JNIEXPORT jint JNICALL FN(run)(JNIEnv*, jclass)
   while (Core::IsRunning(Sys()))
   {
     s_host_event.WaitFor(std::chrono::milliseconds(100));
+    if (s_stop)
+    {
+      StopAudio();
+      Core::Stop(Sys());
+    }
     Core::HostDispatchJobs(Sys());
   }
   StopAudio();
@@ -369,12 +374,11 @@ JNIEXPORT jint JNICALL FN(run)(JNIEnv*, jclass)
   return 0;
 }
 
+// Only asks, so it is safe on any thread, onField's too. run() returns once the memory card is on the disk.
 JNIEXPORT void JNICALL FN(stop)(JNIEnv*, jclass)
 {
   s_stop = true;
   s_surface_cv.notify_all();
-  StopAudio();
-  Core::Stop(Sys());
   s_host_event.Set();
 }
 

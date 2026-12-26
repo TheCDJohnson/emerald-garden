@@ -31,7 +31,7 @@ typedef int s32;
 #define XFB 0x80600000u
 
 enum { START = 0x1000, A = 0x0100, LEFT = 0x0001 };
-static u32 held, pressed, frame, color, timer;
+static u32 held, pressed, frame, color, timer, pause_quit;
 
 static void name(u32 at, const char *s) { for (int i = 0; i < 8; i++) U8(at + i) = s[i]; }
 
@@ -68,14 +68,17 @@ static s32 menu_frame(void)
 
 static s32 chao_frame(void)
 {
-    if (timer && --timer == 0) { U32(CHAO + 0x1C) = U32(CHAO + 0x20); U16(STEP) = 8; }
+    if (timer && --timer == 0) { U32(CHAO + 0x1C) = U32(CHAO + 0x20); U16(STEP) = 16; }
     if (timer) { color = 0x10801080; return 0; }
     color = U32(CHAO + 0x1C) == 1 ? 0x90409040 : 0xB0C0B0C0;
     if ((s32)U32(STOCK) > 0 && frame % 16 == 0) U32(STOCK) -= 1;
-    if (pressed & START) { U32(CHAO_BSS + 0x3DD8) = 1; U16(STEP) = 0x1D; }
+    if (pressed & START) U32(CHAO_BSS + 0x3DD8) = 1; /* like the lobby exit, which saves without step 29 */
+    if (U16(STEP) == 19 || U16(STEP) == 21) return -1;
+    if (U16(STEP) == 8) U16(STEP) = 19;
+    if (U16(STEP) == 29) { U32(CHAO_BSS + 0x3DD8) = 1; pause_quit = 1; }
     if (U32(CHAO_BSS + 0x3DD8) && frame % 64 == 0) {
         if (!U32(CHAO_BSS + 0x3DDC)) U32(CHAO_BSS + 0x3DDC) = 1;
-        else { U32(CHAO_BSS + 0x3DD8) = 0; return -1; }
+        else { U32(CHAO_BSS + 0x3DD8) = 0; U16(STEP) = pause_quit ? 21 : 8; }
     }
     return 0;
 }
@@ -96,13 +99,18 @@ static s32 active(void) { return ((s32(*)(void))U32(U32(ACTIVE) + 0x14))(); }
 static void draw(void)
 {
     u32 bar = frame * 4 % 320;
-    for (u32 y = 0; y < 480; y += 1)
+    static u32 drawn;
+    /* The whole picture on a new color, otherwise only a strip, so a slow test computer keeps up. */
+    u32 lines = color != drawn ? 480 : 16;
+    drawn = color;
+    for (u32 y = 0; y < lines; y += 1)
         for (u32 x = 0; x < 320; x += 1)
             U32(XFB + (y * 320 + x) * 4) = x - bar < 8 ? 0xEB80EB80 : color;
 }
 
 void game(void)
 {
+    pause_quit = 0;
     U32(MODE) = 22; U32(CHANNEL) = -1; U32(ACTIVE) = 0; U32(STOCK) = 0; U8(TRANSITION) = 0; U8(ENTRY_MODE) = 0; U16(STAGE) = 0;
     /* 640x480 interlaced NTSC, which the console's own start-up would leave set. */
     U16(0xCC002000) = 240 << 4 | 6;
@@ -118,7 +126,8 @@ void game(void)
         frame++;
         pad();
         switch (U32(MODE)) {
-        case 22: color = 0x80808080; if (pressed & START) open_menu(); break;
+        case 22: color = 0x80808080; if (pressed & START) U32(MODE) = 8; break;
+        case 8: color = 0x20F02040; if (pressed & START) open_menu(); break; /* the opening movie */
         case 14:
             r = active();
             if (r == 1) { U32(MODE) = U8(TRANSITION) ? 13 : U32(NEXT); for (int i = 0; i < 8; i++) U8(MENU + i) = 0; }

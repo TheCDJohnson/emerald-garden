@@ -1,0 +1,28 @@
+{
+  "id": "sonic2-genesis-rev00",
+  "system": "genesis",
+  "headerVersion": "GM 00001051-00",
+  "sha1": "14dd06fc3aa19a59a818ea1f6de150c9061b14d4",
+  "status": "Read from the s2disasm source, where Emerald Hill Act 1 is the same as in revision 01. Enemy detection seen working on an AYN Thor, 2026-12-26. Act 2 has its own object layout in this revision",
+  "memory": {
+    "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "zone": "0xFE10", "act": "0xFE11", "rings": "0xFE20",
+    "timerMinute": "0xFE23", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "levelInactive": "0xFE02",
+    "bonusCountdowns": ["0xF7D2", "0xF7D4", "0xFF92"],
+    "playerX": "0xB008", "playerY": "0xB00C", "playerRoutine": "0xB024"
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": { "start": "0xB400", "end": "0xD000", "stride": "0x40", "id": "0x00", "routine": "0x24", "spawnId": "0x23" },
+    "becomes": "0x27",
+    "enemyIds": ["0x4B", "0x5C", "0x9D"]
+  },
+  "acts": [
+    {
+      "name": "Emerald Hill Act 1",
+      "start": { "zone": 0, "act": 0 },
+      "enemyCount": 32,
+      "progress": { "type": "horizontal", "startX": "0x0060", "endX": "0x2A40" },
+      "checkpoints": ["0x0DF0", "0x18C0", "0x2280"]
+    }
+  ]
+}

@@ -8,17 +8,19 @@ import android.view.Gravity
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.widget.FrameLayout
 
-/** The game picture, 4:3, as large as fits. */
+/** The game picture, 4:3, as large as fits. [cover] lies over it. */
 @SuppressLint("ViewConstructor")
-class GameView(context: Context, private val onSurface: (Surface?) -> Unit) : FrameLayout(context), SurfaceHolder.Callback {
+class GameView(context: Context, private val onSurface: (Surface?) -> Unit, cover: View? = null) : FrameLayout(context), SurfaceHolder.Callback {
     private val surface = SurfaceView(context)
 
     init {
         setBackgroundColor(Color.BLACK)
         surface.holder.addCallback(this)
         addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        if (cover != null) addView(cover, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
