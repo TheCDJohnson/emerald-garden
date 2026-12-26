@@ -9,22 +9,34 @@ import java.io.File
 
 /** The text the tester sends back. It holds device, timing and event data, and nothing from the game file but its name and hash. */
 object Report {
-    private fun file(context: Context) = File(context.filesDir, "last-results.txt")
+    const val SONIC = "last-results.txt"
+    const val GARDEN = "last-garden-results.txt"
 
-    fun last(context: Context): String? = file(context).takeIf { it.exists() }?.readText()
+    fun last(context: Context, name: String): String? = File(context.filesDir, name).takeIf { it.exists() }?.readText()
 
-    fun write(context: Context, core: String, title: String, version: String, sha1: String, profile: Profile, s: Status): String {
-        val t = s.timing
+    /** The device, for the top of every report. */
+    private fun device(context: Context) = buildString {
         val soc = if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
         val screens = context.getSystemService(DisplayManager::class.java).displays.joinToString("; ") {
             "${it.displayId} ${it.name} ${it.mode.physicalWidth}x${it.mode.physicalHeight} @ %.0f Hz".format(it.mode.refreshRate)
         }
         val heat = context.getSystemService(PowerManager::class.java).currentThermalStatus
+        appendLine("Emerald Garden test app ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}")
+        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, $soc, Android ${Build.VERSION.RELEASE}")
+        appendLine("Screens: $screens")
+        appendLine("Heat status: $heat (0 is none)")
+    }
+
+    fun writeGarden(context: Context, body: String): String {
+        val text = device(context) + body
+        File(context.filesDir, GARDEN).writeText(text)
+        return text
+    }
+
+    fun write(context: Context, core: String, title: String, version: String, sha1: String, profile: Profile, s: Status): String {
+        val t = s.timing
         val text = buildString {
-            appendLine("Emerald Garden test app ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}")
-            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, $soc, Android ${Build.VERSION.RELEASE}")
-            appendLine("Screens: $screens")
-            appendLine("Heat status: $heat (0 is none)")
+            append(device(context))
             appendLine("Emulator: $core")
             appendLine("Game: $title, $version")
             appendLine("SHA-1: $sha1")
@@ -45,7 +57,7 @@ object Report {
             if (s.events.isEmpty()) appendLine("none")
             s.events.forEach { appendLine(it) }
         }
-        file(context).writeText(text)
+        File(context.filesDir, SONIC).writeText(text)
         return text
     }
 

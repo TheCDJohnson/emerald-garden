@@ -1,0 +1,5 @@
+add_library(garden SHARED "${CMAKE_CURRENT_LIST_DIR}/src/main/cpp/garden_jni.cpp")
+target_link_libraries(garden PRIVATE core uicommon inputcommon videocommon audiocommon androidcommon android aaudio log)
+target_include_directories(garden PRIVATE "${CMAKE_SOURCE_DIR}/Source/Android")
+target_link_options(garden PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,defs)
+set_target_properties(garden PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)

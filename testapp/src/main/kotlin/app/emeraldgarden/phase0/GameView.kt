@@ -12,7 +12,7 @@ import android.widget.FrameLayout
 
 /** The game picture, 4:3, as large as fits. */
 @SuppressLint("ViewConstructor")
-class GameView(context: Context) : FrameLayout(context), SurfaceHolder.Callback {
+class GameView(context: Context, private val onSurface: (Surface?) -> Unit) : FrameLayout(context), SurfaceHolder.Callback {
     private val surface = SurfaceView(context)
 
     init {
@@ -35,7 +35,7 @@ class GameView(context: Context) : FrameLayout(context), SurfaceHolder.Callback 
         if (current !== holder.surface) {
             current = holder.surface
             if (Build.VERSION.SDK_INT >= 30) runCatching { holder.surface.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) }
-            Core.surface(holder.surface)
+            onSurface(holder.surface)
         }
     }
 
@@ -43,7 +43,7 @@ class GameView(context: Context) : FrameLayout(context), SurfaceHolder.Callback 
         // After a swap the new view's surface may already be in use, so only let go of our own.
         if (current === holder.surface) {
             current = null
-            Core.surface(null)
+            onSurface(null)
         }
     }
 

@@ -37,7 +37,7 @@ static size_t audio_n;
 static int pad;
 static uint8_t *ram_out;
 static int64_t *times;
-static double fps, rate, out_rate;
+static double fps, rate;
 static AAudioStream *stream;
 static void *state;
 static size_t state_n;
@@ -97,33 +97,8 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     frame_new = true;
 }
 
-// ClownMDEmu makes about 223,721 samples a second, more than some devices accept. Average groups of them down to 48,000.
-static void audio_reduce(const int16_t *data, size_t n) {
-    static int64_t left, right;
-    static int held;
-    static double due;
-    for (size_t i = 0; i < n; i++) {
-        left += data[i * 2];
-        right += data[i * 2 + 1];
-        held++;
-        due += out_rate / rate;
-        if (due < 1) continue;
-        due -= 1;
-        if (audio_n < AUDIO_FRAMES) {
-            audio[audio_n * 2] = (int16_t)(left / held);
-            audio[audio_n * 2 + 1] = (int16_t)(right / held);
-            audio_n++;
-        }
-        left = right = held = 0;
-    }
-}
-
 static size_t audio_batch(const int16_t *data, size_t n) {
     if (silent) return n;
-    if (out_rate != rate) {
-        audio_reduce(data, n);
-        return n;
-    }
     size_t take = n < AUDIO_FRAMES - audio_n ? n : AUDIO_FRAMES - audio_n;
     memcpy(audio + audio_n * 2, data, take * 4);
     audio_n += take;
@@ -150,12 +125,12 @@ static void audio_open(void) {
     if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return;
     AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
     AAudioStreamBuilder_setChannelCount(b, 2);
-    AAudioStreamBuilder_setSampleRate(b, (int32_t)(out_rate + 0.5));
-    AAudioStreamBuilder_setBufferCapacityInFrames(b, (int32_t)(out_rate / fps * 8));
+    AAudioStreamBuilder_setSampleRate(b, (int32_t)(rate + 0.5));
+    AAudioStreamBuilder_setBufferCapacityInFrames(b, (int32_t)(rate / fps * 8));
     if (AAudioStreamBuilder_openStream(b, &stream) != AAUDIO_OK) stream = NULL;
     AAudioStreamBuilder_delete(b);
     if (!stream) return;
-    AAudioStream_setBufferSizeInFrames(stream, (int32_t)(out_rate / fps * 4));
+    AAudioStream_setBufferSizeInFrames(stream, (int32_t)(rate / fps * 4));
     if (AAudioStream_requestStart(stream) != AAUDIO_OK) {
         AAudioStream_close(stream);
         stream = NULL;
@@ -269,7 +244,6 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     av_info(&av);
     fps = av.timing.fps;
     rate = av.timing.sample_rate;
-    out_rate = rate > 96000 ? 48000 : rate;
     if (fps < 40 || fps > 70 || rate < 8000) return (*e)->NewStringUTF(e, "The core gave no usable timing");
     return NULL;
 }

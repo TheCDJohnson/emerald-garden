@@ -1,23 +1,34 @@
 # Test app (phase 0)
 
-A small Android app that plays your own Sonic 2 on one screen and shows measurements on the other. It answers two questions
-from [the spec](../docs/SPEC.md): is the emulator fast enough on each handheld, and does the app notice every enemy you defeat?
-It is a measuring tool, not the start of the real app's interface.
+A small Android app with two tests for [the spec](../docs/SPEC.md):
 
-## Use it
+- **Chao Garden:** can the app start your own SA2B in Dolphin and take Sonic straight to the garden, at full speed?
+- **Sonic 2:** is BlastEm fast enough, and does the app notice every enemy you defeat?
 
-1. Install the APK and open **Emerald Garden test**.
-2. **Choose game file**: your own Sonic 2, revision 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
-3. Leave **BlastEm** selected and press **Play**.
-4. Play Emerald Hill Act 1. Compare the rings, lives and time on the second screen with the game, and the enemy count with what you defeat.
-5. Press **Speed test**. The game pauses for a few seconds, then carries on where it was.
-6. Press **Share results** and send the text back. Repeat with **ClownMDEmu**.
+It is a measuring tool, not the start of the real app's interface. A gamepad is needed.
 
-The results hold your device model, timings, the game's name and its SHA-1 hash. They hold nothing else from the game file.
+## Chao Garden test
 
-A gamepad is needed. On an emulator or with a keyboard: arrows, Z and X to jump, Enter for Start.
+1. **Choose disc file**: your own USA GameCube copy. It is read where it is, not copied.
+2. **Choose save files**: in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
+   The app copies them and only ever writes to its copies.
+3. Press **Open the garden** and leave the controls alone. With one save on the card it goes all the way by itself.
+4. Look around, then pause and leave Chao World. Wait for "The garden was saved".
+5. **Share results**.
+6. Turn on **Bring a rabbit and a green drive** and do it again. Both should drop at Sonic's feet in the garden.
 
-## Read the numbers
+If the picture is wrong or slow, try **OpenGL** under Graphics.
+
+## Sonic 2 test
+
+1. **Choose game file**: your own Sonic 2, revision 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
+2. Press **Play Sonic 2** and play Emerald Hill Act 1. Compare the rings, lives and time on the second screen with the game, and the enemy count with what you defeat.
+3. Press **Speed test**. The game pauses for a few seconds, then carries on where it was.
+4. **Share results**.
+
+The results hold your device model, timings, the game's name and, for Sonic 2, its SHA-1 hash. They hold no game data.
+
+## Read the Sonic 2 numbers
 
 - **Work per frame** is emulation plus the memory check. It has to stay under 16.7 ms.
 - **Late frames** went over that limit.
@@ -31,16 +42,21 @@ A gamepad is needed. On an emulator or with a keyboard: arrows, Z and X to jump,
 Needs JDK 17 or later, the Android SDK with platform 35, NDK 28.2.13676358 and CMake 3.31.6.
 
 ```
-git clone --recursive <this repository>
+git clone <this repository>
+git submodule update --init
 export ANDROID_HOME=/path/to/sdk
-tools/build-cores.sh                  # several minutes, once
+tools/build-blastem.sh                # about 20 minutes, once
+tools/build-garden.sh                 # about 30 minutes, once
 ./gradlew :testapp:testReleaseUnitTest :testapp:assembleRelease
 ```
 
 The release build is signed with your own debug key, so an APK built on another computer will not install over it. Uninstall first.
-For the Android emulator: `tools/build-cores.sh x86_64`, then add `-Pabis=x86_64`.
+For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
+
+`garden/testgame/build.sh out.iso` makes a small stand-in disc with SA2B's menu and memory layout and none of its code, to test the garden without the game.
 
 ## Licenses
 
-The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3) and
-[ClownMDEmu](https://github.com/clownacy/clownmdemu-libretro) (AGPLv3), both unmodified and pinned in `third_party/`.
+The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3) and [Dolphin](https://github.com/dolphin-emu/dolphin)
+(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin. The garden module is
+based on PokeDaisy by Lidor Itzhari (GPLv3).

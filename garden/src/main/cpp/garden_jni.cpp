@@ -1,0 +1,451 @@
+// Emerald Garden's front end to Dolphin's core libraries, for app.emeraldgarden.phase0.Dolphin.
+// Adapted from PokeDaisy's wii module (pk_wii_jni.cpp) by Lidor Itzhari, GPLv3: GameCube pad instead of Wii Remote,
+// the disc read through a file descriptor, sound through AAudio, and a hook that runs once per video field.
+//
+// Threads: run() is the host thread and blocks until stop(). onField() is called on the emulated CPU's thread, so the
+// game stands still while it reads and writes memory. The rest may be called from any thread.
+
+#include <jni.h>
+
+#include <aaudio/AAudio.h>
+#include <android/log.h>
+#include <android/native_window_jni.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "AudioCommon/Mixer.h"
+#include "AudioCommon/SoundStream.h"
+#include "Common/CommonTypes.h"
+#include "Common/Event.h"
+#include "Common/FileUtil.h"
+#include "Common/HookableEvent.h"
+#include "Common/MsgHandler.h"
+#include "Common/Swap.h"
+#include "Common/WindowSystemInfo.h"
+#include "Core/Boot/Boot.h"
+#include "Core/BootManager.h"
+#include "Core/Config/GraphicsSettings.h"
+#include "Core/Config/MainSettings.h"
+#include "Core/Core.h"
+#include "Core/DolphinAnalytics.h"
+#include "Core/FreeLookManager.h"
+#include "Core/HW/EXI/EXI_Device.h"
+#include "Core/HW/GBAPad.h"
+#include "Core/HW/GCKeyboard.h"
+#include "Core/HW/GCPad.h"
+#include "Core/HW/Memmap.h"
+#include "Core/HW/SI/SI_Device.h"
+#include "Core/HW/Wiimote.h"
+#include "Core/Host.h"
+#include "Core/HotkeyManager.h"
+#include "Core/System.h"
+#include "DiscIO/Volume.h"
+#include "InputCommon/ControllerInterface/ControllerInterface.h"
+#include "InputCommon/ControllerInterface/Touch/InputOverrider.h"
+#include "UICommon/UICommon.h"
+#include "VideoCommon/PerformanceMetrics.h"
+#include "VideoCommon/Present.h"
+#include "VideoCommon/VideoEvents.h"
+#include "VideoCommon/VideoConfig.h"
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "emerald-garden", __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "emerald-garden", __VA_ARGS__)
+
+extern "C" void EmeraldGarden_IDCacheSetJavaVM(JavaVM* vm);  // dolphin.patch
+
+namespace
+{
+namespace Touch = ciface::Touch;
+
+constexpr const char* DISC = "content://emerald-garden/disc";
+
+JavaVM* s_vm = nullptr;
+jclass s_class = nullptr;
+jmethodID s_on_field = nullptr;
+jmethodID s_on_alert = nullptr;
+
+std::atomic<int> s_disc_fd{-1};
+std::mutex s_surface_lock;
+std::condition_variable s_surface_cv;
+ANativeWindow* s_surface = nullptr;
+Common::Event s_host_event;
+std::atomic<bool> s_stop{false};
+std::atomic<bool> s_booting{false};
+std::atomic<bool> s_muted{false};
+AAudioStream* s_audio = nullptr;
+
+Core::System& Sys() { return Core::System::GetInstance(); }
+
+struct ThreadEnv
+{
+  JNIEnv* env = nullptr;
+  bool attached = false;
+  JNIEnv* Get()
+  {
+    if (!env && s_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+      attached = s_vm->AttachCurrentThread(&env, nullptr) == JNI_OK;
+    return env;
+  }
+  ~ThreadEnv()
+  {
+    if (attached)
+      s_vm->DetachCurrentThread();
+  }
+};
+thread_local ThreadEnv t_env;
+
+bool OnAlert(const char* caption, const char* text, bool yes_no, Common::MsgType)
+{
+  LOGW("%s: %s", caption, text);
+  if (JNIEnv* env = t_env.Get())
+  {
+    jstring j = env->NewStringUTF(text ? text : "");
+    env->CallStaticVoidMethod(s_class, s_on_alert, j);
+    env->ExceptionClear();
+    env->DeleteLocalRef(j);
+  }
+  // Nobody is there to answer. Yes, but never "try again" for ever.
+  static std::string last;
+  static int repeats = 0;
+  const std::string now = text ? text : "";
+  repeats = now == last ? repeats + 1 : 0;
+  last = now;
+  return !(yes_no && (repeats >= 3 || now.find("another attempt") != std::string::npos));
+}
+
+void OnField()
+{
+  JNIEnv* env = t_env.Get();
+  if (!env)
+    return;
+  env->CallStaticVoidMethod(s_class, s_on_field);
+  if (env->ExceptionCheck())
+  {
+    env->ExceptionDescribe();
+    env->ExceptionClear();
+  }
+}
+
+std::string JString(JNIEnv* env, jstring s)
+{
+  const char* chars = env->GetStringUTFChars(s, nullptr);
+  std::string out(chars);
+  env->ReleaseStringUTFChars(s, chars);
+  return out;
+}
+
+// The game's main memory at an address, or null when the whole range is not in it.
+u8* Ram(u32 address, u32 size)
+{
+  auto& memory = Sys().GetMemory();
+  const u32 at = address & 0x3FFFFFFF;
+  if ((address >> 30) != 2 || at >= memory.GetRamSizeReal() || size > memory.GetRamSizeReal() - at)
+    return nullptr;
+  u8* ram = memory.GetRAM();
+  return ram ? ram + at : nullptr;
+}
+
+aaudio_data_callback_result_t OnAudio(AAudioStream*, void*, void* data, int32_t frames)
+{
+  auto* out = static_cast<s16*>(data);
+  auto* stream = Sys().GetSoundStream();
+  size_t got = 0;
+  if (stream && stream->GetMixer())
+    got = stream->GetMixer()->Mix(out, frames);
+  if (s_muted)
+    got = 0;
+  std::fill(out + got * 2, out + frames * 2, s16{0});
+  return AAUDIO_CALLBACK_RESULT_CONTINUE;
+}
+
+void StartAudio()
+{
+  auto* stream = Sys().GetSoundStream();
+  AAudioStreamBuilder* builder = nullptr;
+  if (!stream || !stream->GetMixer() || AAudio_createStreamBuilder(&builder) != AAUDIO_OK)
+    return;
+  AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+  AAudioStreamBuilder_setChannelCount(builder, 2);
+  AAudioStreamBuilder_setSampleRate(builder, static_cast<int32_t>(stream->GetMixer()->GetSampleRate()));
+  AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+  AAudioStreamBuilder_setDataCallback(builder, OnAudio, nullptr);
+  if (AAudioStreamBuilder_openStream(builder, &s_audio) == AAUDIO_OK)
+  {
+    AAudioStream_setBufferSizeInFrames(s_audio, AAudioStream_getFramesPerBurst(s_audio) * 3);
+    AAudioStream_requestStart(s_audio);
+  }
+  else
+  {
+    s_audio = nullptr;
+    LOGW("no sound output");
+  }
+  AAudioStreamBuilder_delete(builder);
+}
+
+void StopAudio()
+{
+  if (s_audio)
+    AAudioStream_close(s_audio);
+  s_audio = nullptr;
+}
+}  // namespace
+
+extern "C" int EmeraldGarden_DiscFd() { return s_disc_fd; }
+
+// ---- what Dolphin's core asks of its front end ----
+
+std::vector<std::string> Host_GetPreferredLocales() { return {}; }
+void Host_PPCSymbolsChanged() {}
+void Host_PPCBreakpointsChanged() {}
+bool Host_UIBlocksControllerState() { return false; }
+void Host_Message(HostMessageID id)
+{
+  if (id == HostMessageID::WMUserJobDispatch || id == HostMessageID::WMUserStop)
+    s_host_event.Set();
+}
+void Host_UpdateTitle(const std::string&) {}
+void Host_UpdateDisasmDialog() {}
+void Host_JitCacheInvalidation() {}
+void Host_JitProfileDataWiped() {}
+void Host_RequestRenderWindowSize(int, int) {}
+bool Host_RendererHasFocus() { return true; }
+bool Host_RendererHasFullFocus() { return true; }
+bool Host_RendererIsFullscreen() { return true; }
+bool Host_TASInputHasFocus() { return false; }
+void Host_YieldToUI() {}
+void Host_TitleChanged() {}
+void Host_UpdateDiscordClientID(const std::string&) {}
+bool Host_UpdateDiscordPresenceRaw(const std::string&, const std::string&, const std::string&, const std::string&,
+                                   const std::string&, const std::string&, const int64_t, const int64_t, const int, const int)
+{
+  return false;
+}
+std::unique_ptr<GBAHostInterface> Host_CreateGBAHost(std::weak_ptr<HW::GBA::Core>) { return nullptr; }
+
+extern "C" {
+
+JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
+{
+  s_vm = vm;
+  EmeraldGarden_IDCacheSetJavaVM(vm);
+  JNIEnv* env = nullptr;
+  if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+    return JNI_ERR;
+  jclass found = env->FindClass("app/emeraldgarden/phase0/Dolphin");
+  if (!found)
+    return JNI_ERR;
+  s_class = static_cast<jclass>(env->NewGlobalRef(found));
+  s_on_field = env->GetStaticMethodID(s_class, "onField", "()V");
+  s_on_alert = env->GetStaticMethodID(s_class, "onAlert", "(Ljava/lang/String;)V");
+  return s_on_field && s_on_alert ? JNI_VERSION_1_6 : JNI_ERR;
+}
+
+#define FN(name) Java_app_emeraldgarden_phase0_Dolphin_##name
+
+// Once per process. card is a folder of .gci files, or a whole card image ending in .raw.
+JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir, jstring card, jstring backend)
+{
+  File::SetSysDirectory(JString(env, sys_dir));
+  UICommon::SetUserDirectory(JString(env, user_dir));
+  UICommon::CreateDirectories();
+  Common::RegisterMsgAlertHandler(&OnAlert);
+  DolphinAnalytics::AndroidSetGetValFunc([](std::string) { return std::string(); });
+  UICommon::Init();
+
+  // Sound leaves through OnAudio.
+  Config::SetBase(Config::MAIN_AUDIO_BACKEND, std::string("No Audio Output"));
+  Config::SetBase(Config::MAIN_DSP_HLE, true);
+  Config::SetBase(Config::MAIN_CPU_THREAD, true);
+  Config::SetBase(Config::MAIN_SKIP_IPL, true);
+  Config::SetBase(Config::MAIN_OSD_MESSAGES, false);
+  Config::SetBase(Config::MAIN_WIIMOTE_CONTINUOUS_SCANNING, false);
+  Config::SetBase(Config::MAIN_GFX_BACKEND, JString(env, backend));
+  Config::SetBase(Config::GFX_EFB_SCALE, 1);
+  Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::AsynchronousUberShaders);
+  Config::SetBase(Config::GetInfoForSIDevice(0), SerialInterface::SIDEVICE_GC_CONTROLLER);
+
+  // Only ever the app's own copy of the memory card.
+  const std::string card_path = JString(env, card);
+  if (card_path.ends_with(".raw"))
+  {
+    Config::SetBase(Config::MAIN_SLOT_A, ExpansionInterface::EXIDeviceType::MemoryCard);
+    Config::SetBase(Config::MAIN_MEMCARD_A_PATH, card_path);
+  }
+  else
+  {
+    Config::SetBase(Config::MAIN_SLOT_A, ExpansionInterface::EXIDeviceType::MemoryCardFolder);
+    Config::SetBase(Config::MAIN_GCI_FOLDER_A_PATH_OVERRIDE, card_path);
+  }
+  Config::SetBase(Config::MAIN_SLOT_B, ExpansionInterface::EXIDeviceType::None);
+
+  // UICommon::InitControllers without the USB GameCube adapter, which needs one of Dolphin's Java classes.
+  g_controller_interface.Initialize(WindowSystemInfo(WindowSystemType::Android, nullptr, nullptr, nullptr));
+  Pad::Initialize();
+  Pad::InitializeGBA();
+  Keyboard::Initialize();
+  Wiimote::Initialize(Wiimote::InitializeMode::DO_NOT_WAIT_FOR_WIIMOTES);
+  HotkeyManagerEmu::Initialize();
+  FreeLook::Initialize();
+  Touch::RegisterGameCubeInputOverrider(0);
+  for (int i = Touch::FIRST_GC_CONTROL; i <= Touch::LAST_GC_CONTROL; ++i)
+    Touch::SetControlState(0, static_cast<Touch::ControlID>(i), 0);
+}
+
+// "GSNE8P 0 title" (id, revision, title) for a disc Dolphin can read, else null. The descriptor stays ours.
+JNIEXPORT jstring JNICALL FN(setDisc)(JNIEnv* env, jclass, jint fd)
+{
+  s_disc_fd = fd;
+  const auto volume = DiscIO::CreateVolume(DISC);
+  if (!volume)
+    return nullptr;
+  const std::string out = volume->GetGameID() + " " + std::to_string(volume->GetRevision().value_or(0)) + " " + volume->GetInternalName();
+  return env->NewStringUTF(out.c_str());
+}
+
+JNIEXPORT void JNICALL FN(setSurface)(JNIEnv* env, jclass, jobject surface)
+{
+  if (!surface)
+  {
+    // The renderer cannot run without a surface.
+    while (s_booting)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    if (Core::GetState(Sys()) == Core::State::Running)
+      Core::SetState(Sys(), Core::State::Paused);
+  }
+  std::lock_guard guard(s_surface_lock);
+  if (s_surface)
+  {
+    if (g_presenter)
+      g_presenter->ChangeSurface(nullptr);
+    ANativeWindow_release(s_surface);
+    s_surface = nullptr;
+  }
+  if (surface)
+  {
+    s_surface = ANativeWindow_fromSurface(env, surface);
+    if (g_presenter)
+      g_presenter->ChangeSurface(s_surface);
+  }
+  s_surface_cv.notify_all();
+}
+
+// Boots the disc and runs it until stop(). 0 after a stop, 1 when it did not boot.
+JNIEXPORT jint JNICALL FN(run)(JNIEnv*, jclass)
+{
+  auto boot = BootParameters::GenerateFromFile(DISC);
+  if (!boot)
+    return 1;
+  const Common::EventHook field = Sys().GetVideoEvents().vi_end_field_event.Register(&OnField);
+  std::unique_lock guard(s_surface_lock);
+  s_surface_cv.wait(guard, [] { return s_surface != nullptr || s_stop.load(); });
+  if (s_stop)
+    return 0;
+  s_booting = true;
+  const WindowSystemInfo wsi(WindowSystemType::Android, nullptr, s_surface, s_surface);
+  const bool booted = BootManager::BootCore(Sys(), std::move(boot), wsi);
+  while (booted && Core::GetState(Sys()) == Core::State::Starting)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  s_booting = false;
+  guard.unlock();
+  if (!booted || !Core::IsRunning(Sys()))
+    return 1;
+  StartAudio();
+  LOGI("game started");
+  while (Core::IsRunning(Sys()))
+  {
+    s_host_event.WaitFor(std::chrono::milliseconds(100));
+    Core::HostDispatchJobs(Sys());
+  }
+  StopAudio();
+  Core::Shutdown(Sys());
+  LOGI("game stopped");
+  return 0;
+}
+
+JNIEXPORT void JNICALL FN(stop)(JNIEnv*, jclass)
+{
+  s_stop = true;
+  s_surface_cv.notify_all();
+  StopAudio();
+  Core::Stop(Sys());
+  s_host_event.Set();
+}
+
+JNIEXPORT void JNICALL FN(setPaused)(JNIEnv*, jclass, jboolean paused)
+{
+  if (Core::IsRunning(Sys()))
+    Core::SetState(Sys(), paused ? Core::State::Paused : Core::State::Running);
+}
+
+// control is Dolphin's GCPAD_ number (Dolphin.Pad). Buttons and triggers 0..1, sticks -1..1.
+JNIEXPORT void JNICALL FN(setControl)(JNIEnv*, jclass, jint control, jfloat value)
+{
+  if (control >= Touch::FIRST_GC_CONTROL && control <= Touch::LAST_GC_CONTROL)
+    Touch::SetControlState(0, static_cast<Touch::ControlID>(control), value);
+}
+
+// As fast as it can, silently, or at the console's speed.
+JNIEXPORT void JNICALL FN(setFast)(JNIEnv*, jclass, jboolean fast)
+{
+  s_muted = fast;
+  Config::SetCurrent(Config::MAIN_EMULATION_SPEED, fast ? 0.0f : 1.0f);
+}
+
+// Frames per second, video fields per second, and percent of the console's speed.
+JNIEXPORT void JNICALL FN(speed)(JNIEnv* env, jclass, jfloatArray out)
+{
+  auto& metrics = Sys().GetPerfMetrics();
+  const jfloat values[3] = {static_cast<float>(metrics.GetFPS()), static_cast<float>(metrics.GetVPS()),
+                            static_cast<float>(metrics.GetSpeed() * 100)};
+  env->SetFloatArrayRegion(out, 0, 3, values);
+}
+
+// Memory, big-endian. Only from onField(). Reads give 0 and writes give false outside the game's memory.
+JNIEXPORT jint JNICALL FN(read32)(JNIEnv*, jclass, jint address)
+{
+  const u8* at = Ram(address, 4);
+  return at ? static_cast<jint>(Common::swap32(at)) : 0;
+}
+
+JNIEXPORT jint JNICALL FN(read16)(JNIEnv*, jclass, jint address)
+{
+  const u8* at = Ram(address, 2);
+  return at ? static_cast<jint>(Common::swap16(at)) : 0;
+}
+
+JNIEXPORT jint JNICALL FN(read8)(JNIEnv*, jclass, jint address)
+{
+  const u8* at = Ram(address, 1);
+  return at ? *at : 0;
+}
+
+JNIEXPORT jboolean JNICALL FN(write)(JNIEnv*, jclass, jint address, jint value, jint size)
+{
+  u8* at = Ram(address, size);
+  if (!at)
+    return JNI_FALSE;
+  for (int i = 0; i < size; ++i)
+    at[i] = static_cast<u8>(value >> (8 * (size - 1 - i)));
+  return JNI_TRUE;
+}
+
+// The first place in [from, to) holding these two words, or 0.
+JNIEXPORT jint JNICALL FN(find)(JNIEnv*, jclass, jint from, jint to, jint first, jint second)
+{
+  const u32 start = from, end = to;
+  if (end <= start || !Ram(start, end - start))
+    return 0;
+  for (u32 at = start; at + 8 <= end; at += 4)
+    if (Common::swap32(Ram(at, 4)) == static_cast<u32>(first) && Common::swap32(Ram(at + 4, 4)) == static_cast<u32>(second))
+      return static_cast<jint>(at);
+  return 0;
+}
+
+}  // extern "C"

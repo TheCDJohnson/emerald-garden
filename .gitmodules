@@ -1,6 +1,6 @@
 [submodule "third_party/blastem"]
 	path = third_party/blastem
 	url = https://github.com/libretro/blastem
-[submodule "third_party/clownmdemu"]
-	path = third_party/clownmdemu
-	url = https://github.com/clownacy/clownmdemu-libretro
+[submodule "third_party/dolphin"]
+	path = third_party/dolphin
+	url = https://github.com/dolphin-emu/dolphin

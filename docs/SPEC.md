@@ -72,7 +72,7 @@ Start from a fork of [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which 
 
 ### Genesis core
 
-Choose the core with a short test in phase 0. It must hold 60 fps on ARM64 with memory reads every frame.
+Use BlastEm. It must hold 60 fps on ARM64 with memory reads every frame.
 
 | Candidate | License | Check first |
 | --- | --- | --- |
@@ -306,10 +306,10 @@ These come from reading the SA2B decompilation and PokeDaisy’s source. None ha
 - **Storage:** carried items are held in memory only. Once dropped in a garden they take one of 10 save slots, written to the card when the player leaves Chao World.
 - **Unused items:** they stay on the garden floor and are saved. The next time Sonic enters Chao World carrying anything, the game deletes all of them. Arriving with nothing deletes nothing.
 - **Main save:** leaving Chao World also writes SA2B’s main save, so the app must load that save before jumping to the garden.
-- **Dolphin:** PokeDaisy already builds Dolphin into an Android app as a library. Its speed on the Thor is not known.
+- **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Its speed inside this app has not been measured yet.
 - **PokeDaisy upstream:** its NOTICE file names the [GitLab repository](https://gitlab.com/pokedaisy/pokedaisy) as the source.
 
-**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the first choice because its GPLv3 license matches the app’s. Neither has been timed on a handheld.
+**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. It has not been timed on a handheld yet.
 
 **Decision:** the app returns leftover floor items to the journal before a delivery, so the game cannot delete them. How to read them safely is still to be tested in phase 0.
 

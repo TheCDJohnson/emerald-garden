@@ -8,8 +8,8 @@ on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.
 | Risk test | Status |
 | --- | --- |
 | [Genesis core on ARM64](docs/phase0/1-genesis-core.md) | Passed on a homebrew test ROM. Test app ready, not timed on a handheld |
-| [Open the garden as Sonic](docs/phase0/2-garden-entry.md) | Designed from source, not run |
-| [Add items to Sonic's inventory](docs/phase0/3-inventory.md) | Designed from source, not run |
+| [Open the garden as Sonic](docs/phase0/2-garden-entry.md) | Test app ready, not run with the real game |
+| [Add items to Sonic's inventory](docs/phase0/3-inventory.md) | Test app ready, not run with the real game |
 
 The full plan is in [docs/SPEC.md](docs/SPEC.md).
 
@@ -18,4 +18,4 @@ none may be committed. Copy `local.properties.example` to `local.properties` and
 
 Unofficial fan project, not affiliated with SEGA. Licensed under GPLv3, see [LICENSE](LICENSE).
 
-The second-screen handling was informed by [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari.
+Based on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari: the Dolphin module and the second-screen handling.

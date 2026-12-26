@@ -37,12 +37,13 @@ Risk for later zones: objects A4, AB and C2 also turn into `0x27` on their own c
 
 ## Recommendation
 
-Use **BlastEm** first: GPLv3 matches the app's license and its save states are far smaller. Keep ClownMDEmu as the fallback behind `core-api`.
-ClownMDEmu was faster here, so swap if BlastEm misses 60 fps on the Thor.
+Use **BlastEm** first: GPLv3 matches the app's license and its save states are far smaller.
+
+**The user chose BlastEm on 2026-12-26.** ClownMDEmu is no longer in the repository. Commit `ee9ee8f` still has it.
 
 ## Android build
 
-Both cores build with NDK r28c through `tools/build-cores.sh`. Every symbol the ARM64 libraries need exists on Android 10.
+BlastEm builds with NDK r28c through `tools/build-blastem.sh`. ClownMDEmu built too. Every symbol its ARM64 library needs exists on Android 10.
 The same ARM64 BlastEm objects, linked into a standalone program and run under QEMU, found 22 of 22 kills and paid for none of the 22 decoys.
 
 The test app was checked on an x86-64 Android 13 emulator with a simulated second screen and the homebrew ROM. On both cores it
@@ -50,14 +51,11 @@ ran the game on one screen and the numbers on the other, and found every kill in
 back exactly where it was (ClownMDEmu). Controls (BlastEm), swapping screens, picking a file and quitting worked.
 That emulator had no hardware acceleration, so its speeds mean nothing.
 
-Two things to know:
-
-- ClownMDEmu makes sound at about 223,721 Hz. The app averages it down to 48,000 Hz.
-- BlastEm's makefile leaves two functions out of its x86-64 Android build. The script links them in. ARM64 is not affected.
+BlastEm's makefile leaves two functions out of its x86-64 Android build. The script links them in. ARM64 is not affected.
 
 ## To finish on the handhelds
 
-Follow [the test app's steps](../../testapp/README.md) on the Thor and the RG DDS, with both cores. Then:
+Follow [the test app's steps](../../testapp/README.md) on the Thor and the RG DDS. Then:
 
 1. Record mean, 99th percentile and speed test results here.
 2. Copy the SHA-1 of the user's ROM into the profile.

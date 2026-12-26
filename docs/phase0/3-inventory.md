@@ -1,6 +1,6 @@
 # Test 3: add one animal and one crystal to Sonic's inventory
 
-**Status: designed from source, not run.** Same source and caveat as test 2.
+**Status: built into the [test app](../../testapp/README.md) as "Bring a rabbit and a green drive". Not run with the real game yet.** Same source and caveat as test 2.
 
 ## What the game does
 

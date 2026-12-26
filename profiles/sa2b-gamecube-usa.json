@@ -1,0 +1,25 @@
+{
+  "id": "sa2b-gamecube-usa",
+  "system": "gamecube",
+  "discId": "GSNE8P",
+  "status": "UNVERIFIED: read from the byte-matching decompilation (urbanizedsquid/sonic-adventure-2-battle, commit 987f9d73), not yet confirmed in a running game",
+  "memory": {
+    "activeModule": "0x803AD804", "moduleBss": "0x803AD80C", "moduleManager": "0x14",
+    "topMode": "0x801CC1E8", "nextMode": "0x801CC1EC", "transition": "0x801CC1C3", "stageEntryMode": "0x801CC1BF",
+    "demoMode": "0x801CC168", "twoPlayer": "0x801CC186", "playMode": "0x801CC188",
+    "stageNumber": "0x803AD820", "playerCharacter": "0x803AD828", "stageStep": "0x803AD81A",
+    "saveCardChannel": "0x803AD420", "codeStart": "0x80003100", "codeEnd": "0x80170000"
+  },
+  "modes": { "logos": 22, "menu": 14, "stageStart": 4, "stage": 5 },
+  "menu": {
+    "name": "ADVERTIZ", "headerInData": "0x560", "controlInBss": "0x62054", "cardPanelPointerInData": "0x9E048",
+    "title": 0, "main": 1, "fileSelect": 9, "chooseCard": 2, "chooseFile": 3, "confirmFile": 5,
+    "fileCount": "0x80C", "newFile": "0x816", "choice": "0x829"
+  },
+  "chaoWorld": {
+    "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 8,
+    "previousArea": "0x18", "currentArea": "0x1C", "nextArea": "0x20", "lobby": 7, "neutralGarden": 1,
+    "saveBusyInBss": "0x3DD8", "savedInBss": "0x3DDC"
+  },
+  "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10, "rabbit": 3, "greenDrive": 22 }
+}
