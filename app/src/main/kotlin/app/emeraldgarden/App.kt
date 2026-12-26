@@ -26,6 +26,10 @@ object App {
     fun profile(assets: AssetManager, rom: Rom): Profile? =
         PROFILES.map { Profile(asset(assets, it)) }.firstOrNull { rom.version.startsWith(it.headerVersion) }
 
+    /** For example "3 items and 1 ring". Leaves out what there is none of. */
+    fun haul(items: Int, rings: Int): String = listOf(items to "item", rings to "ring").filter { it.first > 0 }
+        .joinToString(" and ") { (n, what) -> "%,d %s".format(n, if (n == 1) what else what + "s") }
+
     /** True while a garden visit may still be running in its own process. */
     fun gardenRuns(c: Context) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(":garden") }
 

@@ -27,6 +27,8 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
     val returnsOne = 0x80012340.toInt()
     val pressesOn = ArrayList<String>()
     var loads = 0
+    /** The ring total in the save file. */
+    var savedRings = 1200
     var loadTimer = 0
     var arrivedWith: List<Int>? = null
     /** Item kinds on the garden floor. The game wipes them when Sonic enters an area with something in his hands. */
@@ -89,6 +91,7 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
                             loads++
                             write(p.saveCardChannel, if (loadsSave) 0 else -2, 4)
                             write(p.stockCount, 0, 4)
+                            write(p.ringTotal, savedRings, 4)
                             write(control, p.menuMain, 4)
                         }
                         a -> state = p.filesFile
@@ -122,9 +125,10 @@ class GardenGuideTest {
     private val profile = GardenProfile(File("../profiles/${GardenActivity.PROFILE}").readText())
     private val log = ArrayList<String>()
     private val given = ArrayList<Int>()
+    private val givenRings = ArrayList<Int>()
 
-    private fun play(game: FakeGame, items: List<Int> = emptyList(), fields: Int = 3000, each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
-        val guide = GardenGuide(profile, game, items, { given += it }, game::button) { log += it }
+    private fun play(game: FakeGame, items: List<Int> = emptyList(), rings: Int = 0, fields: Int = 3000, each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
+        val guide = GardenGuide(profile, game, items, rings, { n, r -> if (n > 0) given += n; if (r > 0) givenRings += r }, game::button) { log += it }
         // The game draws a frame every other field in places, so check it at half speed too.
         repeat(fields) { guide.onField(); if (it % 2 == 0) game.frame(); each(guide, it) }
         return guide
@@ -174,6 +178,39 @@ class GardenGuideTest {
             assertEquals(kind == 0x4321, guide.floorUnknown)
         }
         assertEquals(emptyList<Int>(), given)
+    }
+
+    @Test fun addsTheRingsOnceToTheTotalInTheSave() {
+        val game = FakeGame(profile)
+        val guide = play(game, rings = 145, fields = 4000) { _, n ->
+            if (n == 2500) game.write(profile.ringTotal, 1000, 4) // bought something
+            if (n == 3000) game.write(game.chaoModule + profile.currentArea, profile.lobby, 4)
+            if (n == 3200) game.write(game.chaoModule + profile.currentArea, profile.garden, 4)
+        }
+        assertEquals(listOf(145), givenRings)
+        assertTrue(log.contains("added 145 rings to 1200"))
+        assertEquals(1000, game.i32(profile.ringTotal))
+        assertEquals(1000, guide.ringTotal)
+        assertEquals(emptyList<Int>(), game.arrivedWith)
+    }
+
+    @Test fun bringsRingsEvenWhenTheFloorIsFull() {
+        val game = FakeGame(profile)
+        game.floor.fill(4)
+        play(game, listOf(3), rings = 50)
+        assertEquals(1250, game.i32(profile.ringTotal))
+        assertEquals(emptyList<Int>(), given)
+    }
+
+    @Test fun respectsTheGamesRingLimitAndLeavesAnOddTotalAlone() {
+        val rich = FakeGame(profile).also { it.savedRings = profile.ringMax - 10 }
+        play(rich, rings = 50)
+        assertEquals(profile.ringMax, rich.i32(profile.ringTotal))
+        givenRings.clear()
+        val odd = FakeGame(profile).also { it.savedRings = -5 }
+        play(odd, rings = 50)
+        assertEquals(-5, odd.i32(profile.ringTotal))
+        assertEquals(emptyList<Int>(), givenRings)
     }
 
     @Test fun givesTheItemsOnlyOnce() {
@@ -297,7 +334,7 @@ class GardenGuideTest {
         val several = FakeGame(profile, files = 3)
         assertFalse(play(several).loading)
         val stuck = FakeGame(profile)
-        val guide = GardenGuide(profile, stuck, emptyList(), {}, { _, _ -> }, {})
+        val guide = GardenGuide(profile, stuck, emptyList(), 0, { _, _ -> }, { _, _ -> }, {})
         repeat(1000) { guide.onField() }
         assertTrue(guide.loading)
         repeat(1000) { guide.onField() }
@@ -325,7 +362,7 @@ class GardenGuideTest {
             else hurried = hurried || g.hurry
         }
         assertTrue(hurried)
-        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), {}, { _, _ -> }, {})
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), 0, { _, _ -> }, { _, _ -> }, {})
         repeat(18_000) { stuck.onField() }
         assertFalse(stuck.hurry)
     }
@@ -342,7 +379,7 @@ class GardenGuideTest {
     @Test fun stopsWhenTheCodeIsNotWhereTheProfileSays() {
         val real = FakeGame(profile)
         val broken = object : GameMemory by real { override fun find(from: Int, to: Int, first: Int, second: Int) = 0 }
-        val guide = GardenGuide(profile, broken, emptyList(), {}, real::button) { log += it }
+        val guide = GardenGuide(profile, broken, emptyList(), 0, { _, _ -> }, real::button) { log += it }
         repeat(3000) { guide.onField(); real.frame() }
         assertEquals(profile.modeMenu, real.i32(profile.topMode))
         assertEquals(1, log.count { it.startsWith("cannot start") })

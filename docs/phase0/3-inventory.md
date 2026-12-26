@@ -49,7 +49,20 @@ something at the moment the area starts (`MD_STAGE_INIT`). It makes the new area
 - The app hands over at most as many items as there are free slots, because the game does not save an item that has none.
 - If a slot holds anything but -1 or a known kind, the address is wrong. Then nothing is handed over and the items stay in the journal.
 
+## Rings
+
+**Status: from source and unit-tested. Not yet confirmed in the running game.**
+
+The black market takes from the game's total of rings from all stages: `sa2GameState + 0x9C` = `0x801CC204` (s32, at most 9,999,999).
+Stages add to the same number. It is loaded with the main save and written back with it. The app adds the waiting rings once, when Sonic
+enters the garden. If the number there is not between 0 and the maximum, the app adds nothing and keeps the rings.
+
+Rings are in the main save and floor items in the Chao save, and the game writes the Chao save first. So the journal checks the two files
+separately. With a `.raw` card there is only one file: a crash in the moment between the two writes could then lose that visit's rings.
+
 ## Left to check on the Thor
+
+- Note the ring total before a visit, bring rings, and buy something. The total should be right after a restart too.
 
 - Leave two items on the floor, save, and arrive with a third. All three should be there exactly once.
 - Give an animal and a drive to a chao, leave, and compare its stats after a restart.

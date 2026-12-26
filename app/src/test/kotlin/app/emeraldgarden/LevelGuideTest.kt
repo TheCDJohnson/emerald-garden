@@ -112,6 +112,17 @@ class LevelGuideTest {
         assertEquals(listOf("checkpoint"), game.seen)
     }
 
+    @Test fun remembersTheRingsHeldAtTheEnd() {
+        val game = FakeSonic().play(p.firstAct)
+        game.write(p.rings, 120, 2); game.frame()
+        game.write(p.rings, 87, 2); game.frame()
+        game.write(p.rings, 0, 2)
+        game.clear(0, 1)
+        assertEquals(87, game.guide.rings)
+        game.play(p.firstAct)
+        assertEquals(0, game.guide.rings)
+    }
+
     @Test fun countsEnemiesThePlayerBroke() {
         val game = FakeSonic().play(p.firstAct)
         game.beat(3, 0x4B, 7)

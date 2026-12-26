@@ -78,6 +78,10 @@ class GardenProfile(json: String) {
     val stockTimer = stock.getInt("timer")
     val stockMax = stock.getInt("max")
 
+    /** The rings from all stages together, which the black market takes as money. Part of the main save. */
+    val ringTotal = root.getJSONObject("rings").hex("total")
+    val ringMax = root.getJSONObject("rings").getInt("max")
+
     /** The items the game keeps on the garden floor, one record per memory card slot. */
     val floorItems = floor.hex("inBss") + floor.hex("items")
     val floorCard = floor.hex("cardStride")

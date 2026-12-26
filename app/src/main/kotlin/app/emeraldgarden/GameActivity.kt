@@ -82,9 +82,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun checkpoint(act: Act, kept: Snapshot) { disk.execute { journal.saveAttempt(act.key, kept) } }
 
     /** The page with the garden button comes only once the items are on the disk. */
-    override fun cleared(act: Act, items: List<Item>) = disk.execute {
-        val problem = runCatching { journal.actCleared(act.key, items) }.exceptionOrNull()
-        runOnUiThread { if (problem != null) failed("Your items could not be saved. Is the device full?", "Not saved") else show(clearedPage(items.size)) }
+    override fun cleared(act: Act, items: List<Item>, rings: Int) = disk.execute {
+        val problem = runCatching { journal.actCleared(act.key, items, rings) }.exceptionOrNull()
+        runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else show(clearedPage(items.size, rings)) }
     }
 
     private fun onStatus(s: LevelStatus) {
@@ -101,19 +101,16 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         report()
     }
 
-    private fun clearedPage(count: Int): EndPage {
+    private fun clearedPage(count: Int, rings: Int): EndPage {
         val name = status?.act?.name.orEmpty()
         val waiting = journal.pending.size
         val next = "Next level" to ::nextLevel
         val home = "Home screen" to ::home
-        val found = when (count) {
-            0 -> "Nothing dropped this time."
-            1 -> "You found 1 item."
-            else -> "You found $count items."
-        }
+        val allRings = journal.rings
+        val found = if (count + rings == 0) "Nothing to take along this time." else "You got ${App.haul(count, rings)}."
         return if (App.disc(this) == null)
-            EndPage("$name cleared", "$found To take items to the garden, add your SA2B disc on the home screen. They wait for you.", listOf(next, home))
-        else EndPage("$name cleared", found + if (waiting > count) " $waiting are waiting for the garden." else "",
+            EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home))
+        else EndPage("$name cleared", found + if (waiting > count || allRings > rings) " With the levels before: ${App.haul(waiting, allRings)}." else "",
             listOf("Go to the Chao Garden" to ::toGarden, next, home), countdown = true)
     }
 

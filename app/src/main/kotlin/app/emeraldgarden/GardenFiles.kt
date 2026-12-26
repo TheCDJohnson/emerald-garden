@@ -1,6 +1,7 @@
 package app.emeraldgarden
 
 import android.content.Context
+import app.emeraldgarden.haul.CardMark
 import java.io.File
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -52,11 +53,15 @@ class GardenFiles(private val context: Context) {
     /** When and how big each save file is, to see that the game's save reached the disk. */
     fun stamps(): Map<String, String> = saves().associate { it.name to "${it.lastModified()} ${it.length()}" }
 
-    /** Tells one state of the Chao save from another. */
-    fun fingerprint(): String {
-        val all = saves()
+    /** Tells one state of the saves from another. A whole card image cannot be taken apart, so there both marks are the same. */
+    fun mark(): CardMark {
+        val (garden, main) = saves().partition { CHAO_SAVE in it.name }
+        return CardMark(hash(garden.ifEmpty { main }), hash(main.ifEmpty { garden }))
+    }
+
+    private fun hash(files: List<File>): String {
         val hash = MessageDigest.getInstance("SHA-1")
-        all.filter { CHAO_SAVE in it.name }.ifEmpty { all }.forEach { hash.update(it.readBytes()) }
+        files.forEach { hash.update(it.readBytes()) }
         return hash.digest().joinToString("") { "%02x".format(it) }
     }
 

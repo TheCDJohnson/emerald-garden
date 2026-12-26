@@ -16,6 +16,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
+- The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
 - In the garden, **Save and quit** or the teleporter saves and goes on.
 
 **Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's

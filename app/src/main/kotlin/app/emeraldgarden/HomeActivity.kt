@@ -153,10 +153,11 @@ class HomeActivity : Activity() {
 
     private fun refresh() {
         // If the last visit ended in a crash, find out now whether its items arrived.
-        if (journal.visiting && !App.gardenRuns(this)) journal.visitEnded(garden.fingerprint())
+        if (journal.visiting && !App.gardenRuns(this)) journal.visitEnded(garden.mark())
         val disc = App.disc(this)
         val p = profile
         val waiting = journal.pending.size
+        val rings = journal.rings
         enable(play, p != null)
         playText.text = when {
             p == null -> "Add your Sonic 2 below to play."
@@ -166,9 +167,8 @@ class HomeActivity : Activity() {
         enable(visit, disc != null)
         visitText.text = when {
             disc == null -> "Add your SA2B disc below to visit."
-            waiting == 0 -> "Nothing to bring. Just hang out."
-            waiting == 1 -> "Sonic brings 1 item."
-            else -> "Sonic has $waiting items to bring."
+            waiting == 0 && rings == 0 -> "Nothing to bring. Just hang out."
+            else -> "Sonic has ${App.haul(waiting, rings)} to bring."
         }
         sonicText.text = rom?.let { "${it.title}\n${it.version}" } ?: "None yet. Use your own copy, as .md, .gen, .bin or a ZIP."
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."

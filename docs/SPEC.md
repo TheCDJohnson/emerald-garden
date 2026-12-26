@@ -182,7 +182,7 @@ Banking is a snapshot of the slots and the list of defeated enemies.
 | Checkpoint reached | Replace the snapshot with the current state |
 | Player dies | Restore the last snapshot, including any items swapped out since |
 | Game over or quit | Restore the last snapshot and keep it for the next attempt at that act |
-| Act cleared | Bank everything and hand it to the garden |
+| Act cleared | Bank everything, with the rings Sonic still holds, and hand it to the garden |
 
 Store the slots, snapshot and random seed inside each save state, so loading one cannot duplicate items. Disable rewind in version 1.
 
@@ -255,6 +255,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
+- Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit.
 - Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Any others stay in the journal for the next visit.
 - Never lose what is on the garden floor. SA2B deletes floor items when Sonic arrives carrying something, so he arrives with empty hands and gets the items just after. Deliver only as many as the floor has free places for. The rest stay in the journal.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.

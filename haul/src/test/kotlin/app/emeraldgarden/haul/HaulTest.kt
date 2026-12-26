@@ -92,10 +92,41 @@ class HaulTest {
         assertEquals(h.finish(), again.finish())
         assertFalse(again.enemyDefeated(3))
         assertNull(journal.lastCleared)
-        journal.actCleared("ehz1", again.finish())
+        journal.actCleared("ehz1", again.finish(), 0)
         assertEquals("ehz1", journal.lastCleared)
         assertEquals(Snapshot.EMPTY, journal.attempt("ehz1"))
         assertEquals(again.finish(), journal.pending)
+    }
+
+    private fun card(garden: Int, main: Int = garden) = CardMark("garden $garden", "main $main")
+
+    @Test fun ringsAddUpUntilTheMainSaveHasThem() {
+        val file = File(folder.root, "journal")
+        val journal = Journal(file)
+        journal.actCleared("x", items(2), 45)
+        journal.actCleared("y", emptyList(), 100)
+        assertEquals(145, Journal(file).rings)
+        journal.visitStarted(2, 145, card(1))
+        Journal(file).visitEnded(card(1))
+        assertEquals("nothing was saved", 145, journal.rings)
+
+        journal.visitStarted(2, 145, card(1))
+        journal.visitEnded(card(2, main = 1))
+        assertEquals("a crash between the two saves", 145 to 0, journal.rings to journal.pending.size)
+
+        journal.visitStarted(0, 145, card(2, main = 1))
+        journal.visitEnded(card(2))
+        journal.visitEnded(card(3))
+        assertEquals(0, journal.rings)
+    }
+
+    @Test fun readsAJournalFromBeforeRings() {
+        val file = File(folder.root, "journal")
+        file.writeText("""{"pending":["animal:seal"],"attempts":{},"visit":{"count":1,"card":"old"}}""")
+        val journal = Journal(file)
+        assertEquals(0, journal.rings)
+        journal.visitEnded(card(1))
+        assertEquals(0, journal.pending.size)
     }
 
     private fun items(n: Int) = (1..n).map { Item(ItemType.ANIMAL, "a$it") }
@@ -103,26 +134,26 @@ class HaulTest {
     @Test fun itemsLeaveOnlyAfterTheGardenSaved() {
         val file = File(folder.root, "journal")
         val journal = Journal(file)
-        journal.actCleared("x", items(12))
-        journal.visitStarted(10, "card 1")
+        journal.actCleared("x", items(12), 0)
+        journal.visitStarted(10, 0, card(1))
         assertEquals("a crash in the garden loses nothing", 12, Journal(file).pending.size)
-        Journal(file).visitEnded("card 1")
+        Journal(file).visitEnded(card(1))
         assertEquals(12, journal.pending.size)
         assertFalse(journal.visiting)
 
-        journal.visitStarted(10, "card 1")
-        Journal(file).visitEnded("card 2")
+        journal.visitStarted(10, 0, card(1))
+        Journal(file).visitEnded(card(2))
         assertEquals("a crash after the save duplicates nothing", items(12).drop(10), journal.pending)
-        journal.visitEnded("card 3")
+        journal.visitEnded(card(3))
         assertEquals(2, journal.pending.size)
         assertEquals("x", journal.lastCleared)
     }
 
     @Test fun itemsSonicStillCarriedStay() {
         val journal = Journal(File(folder.root, "journal"))
-        journal.actCleared("x", items(5))
-        journal.visitStarted(5, "card 1")
-        journal.visitEnded("card 2", left = 2)
+        journal.actCleared("x", items(5), 0)
+        journal.visitStarted(5, 0, card(1))
+        journal.visitEnded(card(2), left = 2)
         assertEquals(items(5).drop(3), journal.pending)
     }
 }

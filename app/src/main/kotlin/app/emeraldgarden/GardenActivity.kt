@@ -26,6 +26,7 @@ class GardenActivity : TwoScreenActivity() {
     private lateinit var guide: GardenGuide
     private val journal by lazy { App.journal(this) }
     private var items = emptyList<Item>()
+    private var rings = 0
     private var disc: ParcelFileDescriptor? = null
     private var discName = ""
     private var panel: GardenPanel? = null
@@ -51,9 +52,11 @@ class GardenActivity : TwoScreenActivity() {
         super.onCreate(savedInstanceState)
         profile = GardenProfile(assets.open(PROFILE).bufferedReader().readText())
         // A visit that ended in a crash is settled first, so nothing is delivered twice.
-        journal.visitEnded(files.fingerprint())
+        journal.visitEnded(files.mark())
         items = journal.pending
-        guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), { count -> journal.visitStarted(count, files.fingerprint()) },
+        rings = journal.rings
+        guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), rings,
+            { count, ringCount -> journal.visitStarted(count, ringCount, files.mark()) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, ::log)
         arrange()
         thread(name = "dolphin", block = ::play)
@@ -97,7 +100,7 @@ class GardenActivity : TwoScreenActivity() {
     private fun closed() {
         main.removeCallbacksAndMessages(null)
         refresh()
-        journal.visitEnded(files.fingerprint(), guide.stock)
+        journal.visitEnded(files.mark(), guide.stock)
         report()
         val saved = status?.onDisk == true
         when {
@@ -147,7 +150,7 @@ class GardenActivity : TwoScreenActivity() {
         if (phase == GardenPhase.GARDEN && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], itemsText(), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), ringsText()).joinToString("\n"), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -171,6 +174,12 @@ class GardenActivity : TwoScreenActivity() {
         }
     }
 
+    private fun ringsText() = when {
+        !guide.handedOver -> if (rings > 0) "Bringing ${App.haul(0, rings)}" else null
+        guide.ringTotal !in 0..profile.ringMax -> "The app could not find the game's ring total, so your rings stayed safe in the app. Please share the results."
+        else -> (if (guide.deliveredRings > 0) "You brought ${App.haul(0, guide.deliveredRings)}. " else "") + "Rings to spend at the black market: %,d".format(guide.ringTotal)
+    }
+
     private fun count(n: Int) = if (n == 1) "1 item" else "$n items"
 
     private fun askToQuit(problem: String) {
@@ -191,6 +200,7 @@ class GardenActivity : TwoScreenActivity() {
             appendLine("Profile: ${profile.id}")
             appendLine("Memory card: $cardFiles files at the start")
             appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to Sonic, ${guide.stock} still carried, ${journal.pending.size} waiting now")
+            appendLine("Rings: $rings waiting at the start, ${guide.deliveredRings} added, game total ${guide.ringTotal}, ${journal.rings} waiting now")
             appendLine()
             appendLine("Phase: ${s.phase}")
             appendLine("Time to the garden: ${gardenAfter?.let { "%.1f s".format(it) } ?: "not reached"}")

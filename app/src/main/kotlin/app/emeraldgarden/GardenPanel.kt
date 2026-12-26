@@ -10,7 +10,7 @@ import app.emeraldgarden.Ui.below
 /** What the second screen shows during a garden visit. */
 class GardenStatus(
     val phase: GardenPhase, val fps: Float, val speed: Float,
-    val items: String?, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
+    val items: String, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
 )
 
 @SuppressLint("ViewConstructor")
@@ -55,7 +55,7 @@ class GardenPanel(context: Context, onSwap: (() -> Unit)?, onShare: () -> Unit, 
         speed.text = "%.0f fps, %.0f%% speed".format(s.fps, s.speed)
         speed.setTextColor(if (s.phase == GardenPhase.GARDEN && s.speed < 97) Ui.warn else Ui.ink)
         facts.text = listOfNotNull(
-            s.items,
+            s.items.ifEmpty { null },
             when {
                 s.onDisk -> "The garden was saved."
                 s.saved -> "Saving your garden"

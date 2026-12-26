@@ -40,8 +40,10 @@ class GardenGuide(
     private val p: GardenProfile,
     private val memory: GameMemory,
     private val items: List<Int>,
-    /** Sonic is about to get this many of the items, the first ones. When this returns, that is on the disk. */
-    private val onDeliver: (Int) -> Unit,
+    /** Rings to add to the game's total. */
+    private val rings: Int,
+    /** The game is about to get this many of the items, the first ones, and this many rings. When this returns, that is on the disk. */
+    private val onDeliver: (items: Int, rings: Int) -> Unit,
     private val press: (button: Int, down: Boolean) -> Unit,
     private val log: (String) -> Unit,
 ) {
@@ -51,6 +53,11 @@ class GardenGuide(
     @Volatile var stock = 0; private set
     /** How many items Sonic was given. */
     @Volatile var delivered = 0; private set
+    /** How many rings were added, and the game's total now. The total counts only once [handedOver]. */
+    @Volatile var deliveredRings = 0; private set
+    @Volatile var ringTotal = 0; private set
+    /** Sonic is in the garden and got what fits. */
+    @Volatile var handedOver = false; private set
     /** The floor could not be read, so nothing was handed over. */
     @Volatile var floorUnknown = false; private set
     @Volatile var fields = 0L; private set
@@ -77,7 +84,6 @@ class GardenGuide(
     private var menuWithoutSave = 0
     private var jumped = false
     private var areaSet = false
-    private var handedOver = false
     private val seen = HashMap<String, Int>()
 
     fun onField() {
@@ -164,9 +170,11 @@ class GardenGuide(
             log("chose the neutral garden")
         }
         if (areaSet && current == p.garden && !handedOver) {
-            handedOver = true
             handOver()
+            ringTotal = memory.i32(p.ringTotal)
+            handedOver = true
         }
+        if (handedOver) ringTotal = watch("rings", memory.i32(p.ringTotal))
         val step = watch("stage step", memory.u16(p.stageStep))
         if (current == p.garden && step == p.playStep) {
             visited = true
@@ -181,20 +189,21 @@ class GardenGuide(
         else if (saving) save(current, step, busy)
     }
 
+    /** The save is loaded by now, so the total is the player's own. */
     private fun handOver() {
-        if (items.isEmpty()) return
-        val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
-        val floor = memory.i32(p.moduleBss) + p.floorItems + card * p.floorCard
-        val kinds = List(p.floorCount) { memory.u16(floor + it * p.floorStride).toShort().toInt() }
-        log("on the floor $kinds")
-        if (kinds.any { it != p.floorFree && it !in 0..p.maxKind }) {
-            floorUnknown = true
-            log("kept the items: the floor is not where the profile says")
-            return
+        val give = itemsThatFit()
+        val total = memory.i32(p.ringTotal)
+        val sane = total in 0..p.ringMax
+        if (!sane) log("kept the rings: the total $total is not where the profile says")
+        val add = if (sane) rings else 0
+        if (give.isEmpty() && add == 0) return
+        onDeliver(give.size, add)
+        if (add > 0) {
+            memory.write(p.ringTotal, minOf(p.ringMax.toLong(), total.toLong() + add).toInt(), 4)
+            deliveredRings = add
+            log("added $add rings to $total")
         }
-        val give = items.take(minOf(p.stockMax, kinds.count { it == p.floorFree }))
-        if (give.isEmpty()) return log("kept the items: the floor is full")
-        onDeliver(give.size)
+        if (give.isEmpty()) return
         // Items first and the count last.
         give.forEachIndexed { i, kind ->
             memory.write(p.stockFirst + i * p.stockStride, kind, 4)
@@ -204,6 +213,20 @@ class GardenGuide(
         stock = give.size
         delivered = give.size
         log("gave Sonic ${give.size} of ${items.size} items")
+    }
+
+    private fun itemsThatFit(): List<Int> {
+        if (items.isEmpty()) return emptyList()
+        val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
+        val floor = memory.i32(p.moduleBss) + p.floorItems + card * p.floorCard
+        val kinds = List(p.floorCount) { memory.u16(floor + it * p.floorStride).toShort().toInt() }
+        log("on the floor $kinds")
+        if (kinds.any { it != p.floorFree && it !in 0..p.maxKind }) {
+            floorUnknown = true
+            log("kept the items: the floor is not where the profile says")
+            return emptyList()
+        }
+        return items.take(minOf(p.stockMax, kinds.count { it == p.floorFree })).also { if (it.isEmpty()) log("kept the items: the floor is full") }
     }
 
     /**

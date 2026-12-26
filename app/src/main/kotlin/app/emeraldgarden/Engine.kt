@@ -27,7 +27,8 @@ class Timing(
 /** What the engine tells the app, on the emulation thread. */
 interface EngineListener {
     fun checkpoint(act: Act, kept: Snapshot)
-    fun cleared(act: Act, items: List<Item>)
+    /** [rings] is what the player held at the end. */
+    fun cleared(act: Act, items: List<Item>, rings: Int)
 }
 
 /** Runs the 2D game on its own thread, one frame at a time, and keeps the items in step with it. */
@@ -117,7 +118,7 @@ class Engine(
                 if (guide.phase != phase) {
                     // Where "Try again" goes back to.
                     if (phase == LevelPhase.STARTING && guide.phase == LevelPhase.PLAYING) hasStart = Core.save() > 0
-                    if (guide.phase == LevelPhase.CLEARED) listener.cleared(guide.act, haul!!.finish())
+                    if (guide.phase == LevelPhase.CLEARED) listener.cleared(guide.act, haul!!.finish(), guide.rings)
                     skip = WARM_UP
                     next = 0
                 }

@@ -41,6 +41,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     var invincible = false
     val checkpoints get() = lastCheckpoint
     var defeated = 0; private set
+    /** What the player last held while the act ran. The game may clear its own count on the frame that ends the act. */
+    var rings = 0; private set
 
     private val cheat = Invincible(p, ram)
     private val lastId = IntArray(p.slots)
@@ -111,6 +113,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         lastCheckpoint = 0
         dead = false
         defeated = 0
+        rings = 0
         cheat.reset()
     }
 
@@ -121,6 +124,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         // The game picks the next act only once the score has been counted.
         if (!inAct()) return end(LevelPhase.CLEARED)
         if (titleCard()) { primed = false; return }
+        rings = ram.u16(p.rings)
 
         if (invincible && cheat.onFrame()) log("kept alive at x %04X y %04X".format(ram.u16(p.player.x), ram.u16(p.player.y)))
         val routine = ram.u8(p.player.routine)
