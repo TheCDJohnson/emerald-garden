@@ -14,6 +14,7 @@ import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.Snapshot
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.random.Random
 
 /** Plays an act in BlastEm, with the items it drops on the other screen, and offers the garden after it. */
 class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
@@ -31,6 +32,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var status: LevelStatus? = null
     private var end: EndPage? = null
     private var endSince = 0L
+    private var emblems = 0
     private val main = Handler(Looper.getMainLooper())
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
@@ -41,6 +43,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         config = HaulConfig(App.asset(assets, "haul.json"))
+        emblems = journal.emblems
         rom = runCatching { App.rom(this) }.getOrNull()
         profile = rom?.let { App.profile(assets, it) }
         arrange()
@@ -69,22 +72,28 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             LevelPhase.CLEARED -> "${s.act.name} cleared"
             LevelPhase.GAME_OVER -> "Game over"
             LevelPhase.STUCK -> "The level did not start"
+            LevelPhase.BROKEN -> "Sonic 2 stopped working"
         }, working = s == null || s.phase == LevelPhase.STARTING)
     }
 
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {
         swapScreens = if (canSwap) ::swap else null
-        return LevelPanel(context, config.slots, this).also { p -> panel = p; status?.let(p::show); end?.let(p::end) }
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.emblems(emblems); status?.let(p::show); end?.let(p::end) }
     }
 
     // ---- what the engine says ----
 
     override fun checkpoint(act: Act, kept: Snapshot) { disk.execute { journal.saveAttempt(act.key, kept) } }
 
-    /** The page with the garden button comes only once the items are on the disk. */
+    /** The page with the garden button comes only once everything is on the disk, the machine's prize too. */
     override fun cleared(act: Act, items: List<Item>, rings: Int) = disk.execute {
-        val problem = runCatching { journal.actCleared(act.key, items, rings) }.exceptionOrNull()
-        runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else show(clearedPage(items.size, rings)) }
+        val prize = config.special.roll(Random.Default)
+        val problem = runCatching { journal.actCleared(act.key, items, rings, prize) }.exceptionOrNull()
+        runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else {
+            emblems = journal.emblems
+            show(clearedPage(items.size, rings, Reel.of(prize, config.special, SystemClock.uptimeMillis())))
+            panel?.emblems(emblems)
+        } }
     }
 
     private fun onStatus(s: LevelStatus) {
@@ -96,12 +105,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         when (s.phase) {
             LevelPhase.GAME_OVER -> show(gameOverPage(s))
             LevelPhase.STUCK -> show(EndPage("The level did not start", "Please share the results from the home screen.", listOf("Back to the home screen" to ::home)))
+            LevelPhase.BROKEN -> show(brokenPage())
             else -> Unit
         }
         report()
     }
 
-    private fun clearedPage(count: Int, rings: Int): EndPage {
+    private fun clearedPage(count: Int, rings: Int, reel: Reel): EndPage {
         val name = status?.act?.name.orEmpty()
         val waiting = journal.pending.size
         val next = "Next level" to ::nextLevel
@@ -109,13 +119,18 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val allRings = journal.rings
         val found = if (count + rings == 0) "Nothing to take along this time." else "You got ${App.haul(count, rings)}."
         return if (App.disc(this) == null)
-            EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home))
+            EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home), reel = reel)
         else EndPage("$name cleared", found + if (waiting > count || allRings > rings) " With the levels before: ${App.haul(waiting, allRings)}." else "",
-            listOf("Go to the Chao Garden" to ::toGarden, next, home), countdown = true)
+            listOf("Go to the Chao Garden" to ::toGarden, next, home), countdown = true, reel = reel)
     }
 
     private fun gameOverPage(s: LevelStatus) = EndPage(
         "Game over", if (s.slots.isEmpty()) "No items were safe." else "The items from your last checkpoint are safe for your next try at this act.",
+        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+    )
+
+    private fun brokenPage() = EndPage(
+        "Sonic 2 stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",
         listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 

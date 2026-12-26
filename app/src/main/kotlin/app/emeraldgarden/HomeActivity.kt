@@ -26,6 +26,7 @@ class HomeActivity : Activity() {
     private lateinit var sonicText: TextView
     private lateinit var discText: TextView
     private lateinit var saveText: TextView
+    private lateinit var emblems: EmblemTally
     private lateinit var graphics: List<Pair<String, TextView>>
     private lateinit var shareGarden: TextView
     private lateinit var shareSonic: TextView
@@ -39,6 +40,7 @@ class HomeActivity : Activity() {
         playText = Ui.text(this, "", 16f, Ui.dim)
         visit = Ui.button(this, "Chao Garden") { App.garden(this, thenPlay = false) }
         visitText = Ui.text(this, "", 16f, Ui.dim)
+        emblems = EmblemTally(this)
         sonicText = Ui.text(this, "", 16f, Ui.dim)
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
@@ -51,7 +53,7 @@ class HomeActivity : Activity() {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            below(Ui.text(context, "Emerald Garden", 28f, Ui.ink, true), 0)
+            below(Ui.spread(context, Ui.text(context, "Emerald Garden", 28f, Ui.ink, true), emblems), 0)
             below(play, 16)
             below(playText, 4)
             below(visit, 14)
@@ -157,6 +159,8 @@ class HomeActivity : Activity() {
         val disc = App.disc(this)
         val p = profile
         val waiting = journal.pending.size
+        val special = journal.special.size
+        emblems.show(journal.emblems)
         val rings = journal.rings
         enable(play, p != null)
         playText.text = when {
@@ -167,8 +171,8 @@ class HomeActivity : Activity() {
         enable(visit, disc != null)
         visitText.text = when {
             disc == null -> "Add your SA2B disc below to visit."
-            waiting == 0 && rings == 0 -> "Nothing to bring. Just hang out."
-            else -> "Sonic has ${App.haul(waiting, rings)} to bring."
+            waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
+            else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
         }
         sonicText.text = rom?.let { "${it.title}\n${it.version}" } ?: "None yet. Use your own copy, as .md, .gen, .bin or a ZIP."
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."

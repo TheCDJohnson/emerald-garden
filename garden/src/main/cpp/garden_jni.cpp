@@ -80,6 +80,9 @@ std::atomic<bool> s_stop{false};
 std::atomic<bool> s_booting{false};
 std::atomic<bool> s_muted{false};
 AAudioStream* s_audio = nullptr;
+constexpr u32 SAMPLE_RATE = 48000;
+// The loudest sample since speed() last asked, for the report.
+std::atomic<int> s_peak{0};
 
 Core::System& Sys() { return Core::System::GetInstance(); }
 
@@ -162,6 +165,10 @@ aaudio_data_callback_result_t OnAudio(AAudioStream*, void*, void* data, int32_t 
   if (s_muted)
     got = 0;
   std::fill(out + got * 2, out + frames * 2, s16{0});
+  int peak = s_peak.load();
+  for (int32_t i = 0; i < frames * 2; i++)
+    peak = std::max(peak, std::abs(static_cast<int>(out[i])));
+  s_peak = peak;
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
@@ -171,9 +178,11 @@ void StartAudio()
   AAudioStreamBuilder* builder = nullptr;
   if (!stream || !stream->GetMixer() || AAudio_createStreamBuilder(&builder) != AAUDIO_OK)
     return;
+  // "No Audio Output" puts Dolphin's mixer at 0 Hz, and then it throws every sample away.
+  stream->GetMixer()->SetSampleRate(SAMPLE_RATE);
   AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
   AAudioStreamBuilder_setChannelCount(builder, 2);
-  AAudioStreamBuilder_setSampleRate(builder, static_cast<int32_t>(stream->GetMixer()->GetSampleRate()));
+  AAudioStreamBuilder_setSampleRate(builder, static_cast<int32_t>(SAMPLE_RATE));
   AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
   AAudioStreamBuilder_setDataCallback(builder, OnAudio, nullptr);
   if (AAudioStreamBuilder_openStream(builder, &s_audio) == AAUDIO_OK)
@@ -402,13 +411,15 @@ JNIEXPORT void JNICALL FN(setFast)(JNIEnv*, jclass, jboolean fast)
   Config::SetCurrent(Config::MAIN_EMULATION_SPEED, fast ? 0.0f : 1.0f);
 }
 
-// Frames per second, video fields per second, and percent of the console's speed.
+// Frames per second, video fields per second, and percent of the console's speed, and the loudest sound since the
+// last call, 0 to 1. -1 without a sound output.
 JNIEXPORT void JNICALL FN(speed)(JNIEnv* env, jclass, jfloatArray out)
 {
   auto& metrics = Sys().GetPerfMetrics();
-  const jfloat values[3] = {static_cast<float>(metrics.GetFPS()), static_cast<float>(metrics.GetVPS()),
-                            static_cast<float>(metrics.GetSpeed() * 100)};
-  env->SetFloatArrayRegion(out, 0, 3, values);
+  const jfloat values[4] = {static_cast<float>(metrics.GetFPS()), static_cast<float>(metrics.GetVPS()),
+                            static_cast<float>(metrics.GetSpeed() * 100),
+                            s_audio ? static_cast<float>(s_peak.exchange(0)) / 32768.0f : -1.0f};
+  env->SetFloatArrayRegion(out, 0, 4, values);
 }
 
 // Memory, big-endian. Only from onField(). Reads give 0 and writes give false outside the game's memory.

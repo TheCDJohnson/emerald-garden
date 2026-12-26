@@ -33,6 +33,9 @@ enum class GardenPhase(val text: String) {
  * forget everything on the garden floor, so they must not be there sooner. The game then drops them at his feet. The
  * floor has a fixed number of places, and what does not fit is never handed over.
  *
+ * Special items go onto the list of things the player bought at the black market. The game drops those right after the
+ * animals and keeps in its own save what it has not dropped yet.
+ *
  * It ends at [GardenPhase.LEFT], when the player has left Chao World and the game has saved. Stop the game there, before
  * it reaches the menu: this app opens the garden, not the rest of SA2B.
  */
@@ -40,10 +43,14 @@ class GardenGuide(
     private val p: GardenProfile,
     private val memory: GameMemory,
     private val items: List<Int>,
+    private val special: List<MarketItem>,
     /** Rings to add to the game's total. */
     private val rings: Int,
-    /** The game is about to get this many of the items, the first ones, and this many rings. When this returns, that is on the disk. */
-    private val onDeliver: (items: Int, rings: Int) -> Unit,
+    /**
+     * The game is about to get this many of the items, the first ones, this many rings, and the special items at these
+     * places in the list. When this returns, that is on the disk.
+     */
+    private val onDeliver: (items: Int, rings: Int, special: List<Int>) -> Unit,
     private val press: (button: Int, down: Boolean) -> Unit,
     private val log: (String) -> Unit,
 ) {
@@ -53,6 +60,8 @@ class GardenGuide(
     @Volatile var stock = 0; private set
     /** How many items Sonic was given. */
     @Volatile var delivered = 0; private set
+    /** Which special items the game got, by their place in the list. */
+    @Volatile var deliveredSpecial = emptyList<Int>(); private set
     /** How many rings were added, and the game's total now. The total counts only once [handedOver]. */
     @Volatile var deliveredRings = 0; private set
     @Volatile var ringTotal = 0; private set
@@ -196,8 +205,22 @@ class GardenGuide(
         val sane = total in 0..p.ringMax
         if (!sane) log("kept the rings: the total $total is not where the profile says")
         val add = if (sane) rings else 0
-        if (give.isEmpty() && add == 0) return
-        onDeliver(give.size, add)
+        val bought = boughtThatFit()
+        if (give.isEmpty() && add == 0 && bought.isEmpty()) return
+        onDeliver(give.size, add, bought)
+        if (bought.isNotEmpty()) {
+            val b = p.bought
+            val bss = memory.i32(p.moduleBss)
+            val had = memory.i32(bss + b.count)
+            // The list first and the count last.
+            bought.forEachIndexed { i, which ->
+                memory.write(bss + b.list + (had + i) * 2, special[which].category, 1)
+                memory.write(bss + b.list + (had + i) * 2 + 1, special[which].id, 1)
+            }
+            memory.write(bss + b.count, had + bought.size, 4)
+            deliveredSpecial = bought
+            log("gave the game ${bought.size} of ${special.size} special items")
+        }
         if (add > 0) {
             memory.write(p.ringTotal, minOf(p.ringMax.toLong(), total.toLong() + add).toInt(), 4)
             deliveredRings = add
@@ -227,6 +250,47 @@ class GardenGuide(
             return emptyList()
         }
         return items.take(minOf(p.stockMax, kinds.count { it == p.floorFree })).also { if (it.isEmpty()) log("kept the items: the floor is full") }
+    }
+
+    /** The special items there is room for, by the rules the black market follows before it sells something. */
+    private fun boughtThatFit(): List<Int> {
+        if (special.isEmpty()) return emptyList()
+        val b = p.bought
+        val bss = memory.i32(p.moduleBss)
+        val had = memory.i32(bss + b.count)
+        val listed = if (had in 0..b.max) List(had) { memory.u8(bss + b.list + it * 2) } else null
+        if (listed == null || listed.any { it !in b.categories }) {
+            log("kept the special items: the list $had $listed is not where the profile says")
+            return emptyList()
+        }
+        val record = bss + p.saveRecord + (if (memory.i32(p.saveCardChannel) == 1) 1 else 0) * p.floorCard
+        val room = b.categories.mapValues { (number, category) ->
+            (if (number == b.egg) placesForEggs(record) else placesOnFloor(record, number, category)) - listed.count { it == number }
+        }.toMutableMap()
+        log("bought before $listed, room for $room")
+        val give = ArrayList<Int>()
+        special.forEachIndexed { i, item ->
+            val free = room[item.category] ?: 0
+            if (free > 0 && had + give.size < b.max) { give += i; room[item.category] = free - 1 }
+        }
+        return give
+    }
+
+    private fun placesOnFloor(record: Int, number: Int, c: GardenProfile.Category): Int {
+        val kinds = List(c.places) { memory.u16(record + c.floor + it * p.floorStride).toShort().toInt() }
+        if (kinds.any { it != p.floorFree && it !in 0..c.maxId }) {
+            log("kept category $number: its floor items are not where the profile says")
+            return 0
+        }
+        return kinds.count { it == p.floorFree }
+    }
+
+    /** An egg needs a free place among the chao, and the game keeps some free for gardens that are not open yet. */
+    private fun placesForEggs(record: Int): Int {
+        val b = p.bought
+        val chao = (0 until b.chaoCount).count { memory.u8(record + b.chaoType + it * b.chaoStride) != 0 }
+        val flags = memory.i32(record + b.flags)
+        return b.chaoCount - chao - b.gardens.count { flags and it == 0 } * b.closedGarden
     }
 
     /**

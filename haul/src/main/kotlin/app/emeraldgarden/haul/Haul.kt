@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
 
-enum class ItemType { ANIMAL, CRYSTAL }
+/** Animals and crystals drop from enemies. The others are special items, from the machine after a level. */
+enum class ItemType { ANIMAL, CRYSTAL, EMBLEM, FRUIT, SEED, HAT, EGG }
 
 data class Item(val type: ItemType, val name: String) {
     override fun toString() = "${type.name.lowercase()}:$name"
@@ -25,6 +26,7 @@ class HaulConfig(json: String) {
     val gardenCountdownSeconds = root.getDouble("gardenCountdownSeconds")
     val animals = root.getJSONArray("animals").strings()
     val crystals = root.getJSONArray("crystals").strings()
+    val special = SpecialItems(root.getJSONObject("special"))
 
     /** Items to expect from each defeated enemy. */
     fun rate(enemyCount: Int) = if (enemyCount <= 0) 0.0 else minOf(maxItemsPerEnemy, itemsPerAct / enemyCount)

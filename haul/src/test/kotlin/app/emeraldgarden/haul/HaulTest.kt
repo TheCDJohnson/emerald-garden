@@ -124,7 +124,7 @@ class HaulTest {
         val file = File(folder.root, "journal")
         file.writeText("""{"pending":["animal:seal"],"attempts":{},"visit":{"count":1,"card":"old"}}""")
         val journal = Journal(file)
-        assertEquals(0, journal.rings)
+        assertEquals(0 to 0, journal.rings to journal.emblems + journal.special.size)
         journal.visitEnded(card(1))
         assertEquals(0, journal.pending.size)
     }
@@ -155,5 +155,39 @@ class HaulTest {
         journal.visitStarted(5, 0, card(1))
         journal.visitEnded(card(2), left = 2)
         assertEquals(items(5).drop(3), journal.pending)
+    }
+
+    @Test fun theMachineKeepsItsOdds() {
+        val n = 200_000
+        val random = Random(4)
+        val won = List(n) { config.special.roll(random) }
+        fun share(type: ItemType) = won.count { it.type == type } / n.toDouble()
+        assertEquals(0.50, share(ItemType.FRUIT), 0.01)
+        assertEquals(0.35, share(ItemType.EMBLEM), 0.01)
+        for (rare in listOf(ItemType.SEED to 0.06, ItemType.HAT to 0.06, ItemType.EGG to 0.03)) assertEquals(rare.second, share(rare.first), 0.003)
+        val eggs = won.filter { it.type == ItemType.EGG }.groupingBy { config.special.rarity(it) }.eachCount().mapValues { it.value / (n * 0.03) }
+        assertEquals(0.70, eggs.getValue("common"), 0.05)
+        assertEquals(0.07, eggs.getValue("rare"), 0.02)
+        assertTrue(eggs.getValue("legendary") < 0.03)
+        assertEquals("everything can come up", config.special.all.toSet(), won.toSet())
+    }
+
+    @Test fun specialItemsWaitAndEmblemsStay() {
+        val file = File(folder.root, "journal")
+        val journal = Journal(file)
+        val hat = Item(ItemType.HAT, "apple")
+        val egg = Item(ItemType.EGG, "white egg")
+        for (won in listOf(hat, SpecialItems.EMBLEM, egg, hat, SpecialItems.EMBLEM)) journal.actCleared("x", items(1), 0, won)
+        assertEquals(2, Journal(file).emblems)
+        assertEquals(listOf(hat, egg, hat), Journal(file).special)
+
+        journal.visitStarted(0, 0, card(1), listOf(egg, hat))
+        Journal(file).visitEnded(card(1, main = 2))
+        assertEquals("the garden was not saved", 3, journal.special.size)
+        journal.visitStarted(0, 0, card(1), listOf(egg, hat))
+        Journal(file).visitEnded(card(2))
+        assertEquals(listOf(hat), journal.special)
+        assertEquals(2, journal.emblems)
+        assertEquals(5, journal.pending.size)
     }
 }

@@ -14,7 +14,7 @@ class GardenStatus(
 )
 
 @SuppressLint("ViewConstructor")
-class GardenPanel(context: Context, onSwap: (() -> Unit)?, onShare: () -> Unit, onQuit: () -> Unit) : ScrollView(context) {
+class GardenPanel(context: Context, emblems: Int, onSwap: (() -> Unit)?, onShare: () -> Unit, onQuit: () -> Unit) : ScrollView(context) {
     private val phase = Ui.text(context, "Getting Dolphin ready", 26f, Ui.accent, true)
     private val problem = Ui.text(context, "", 15f, Ui.warn, true).apply { visibility = GONE }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
@@ -29,7 +29,7 @@ class GardenPanel(context: Context, onSwap: (() -> Unit)?, onShare: () -> Unit, 
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            below(phase, 0)
+            below(Ui.spread(context, phase, EmblemTally(context).apply { show(emblems) }), 0)
             below(problem, 6)
             below(speed, 10)
             below(facts, 2)

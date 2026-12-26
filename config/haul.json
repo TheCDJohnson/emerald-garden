@@ -5,5 +5,35 @@
   "swapSeconds": 4,
   "gardenCountdownSeconds": 10,
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
-  "crystals": ["green", "yellow", "purple", "red"]
+  "crystals": ["green", "yellow", "purple", "red"],
+  "special": {
+    "chances": {"fruit": 50, "emblem": 35, "seed": 6, "hat": 6, "egg": 3},
+    "rarity": {"common": 60, "uncommon": 28, "rare": 10, "legendary": 2},
+    "eggRarity": {"common": 70, "uncommon": 22, "rare": 7, "legendary": 1},
+    "items": {
+      "fruit": {
+        "common": ["round fruit", "square fruit", "triangle fruit"],
+        "uncommon": ["hero fruit", "dark fruit", "chao fruit"],
+        "rare": ["heart fruit", "mushroom"],
+        "legendary": ["alternate mushroom"]
+      },
+      "seed": {
+        "common": ["tasty seed", "round seed", "square seed", "triangle seed"],
+        "uncommon": ["hero seed", "dark seed"],
+        "rare": ["strong seed"]
+      },
+      "hat": {
+        "common": ["apple", "cardboard box", "pan"],
+        "uncommon": ["paper bag", "empty can", "stump"],
+        "rare": ["flower pot", "bucket", "watermelon", "red beanie"],
+        "legendary": ["blue beanie", "black and white beanie"]
+      },
+      "egg": {
+        "common": ["white egg", "red egg", "yellow egg", "blue egg", "sky blue egg", "pink egg", "orange egg"],
+        "uncommon": ["brown egg", "purple egg", "green egg", "grey egg", "lime green egg", "black egg"],
+        "rare": ["shiny white egg", "shiny red egg", "shiny yellow egg", "shiny blue egg", "shiny sky blue egg", "shiny pink egg", "shiny orange egg", "shiny brown egg", "shiny purple egg", "shiny green egg", "shiny grey egg"],
+        "legendary": ["shiny lime green egg", "shiny black egg", "silver egg", "gold egg", "ruby egg", "sapphire egg", "emerald egg", "amethyst egg"]
+      }
+    }
+  }
 }

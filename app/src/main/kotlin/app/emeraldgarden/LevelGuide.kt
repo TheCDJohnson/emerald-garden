@@ -16,6 +16,8 @@ enum class LevelPhase {
     GAME_OVER,
     /** The act never began. */
     STUCK,
+    /** The game itself crashed: it stands still, or its memory makes no sense any more. */
+    BROKEN,
 }
 
 /** What happens to the player during an act. */
@@ -52,6 +54,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var frames = 0
     private var lastCheckpoint = 0
     private var dead = false
+    private var lastCount = 0
+    private var still = 0
 
     /** Goes to [act], from power-on or from the end of another act. */
     fun start(act: Act) {
@@ -112,6 +116,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         primed = false
         lastCheckpoint = 0
         dead = false
+        still = 0
         defeated = 0
         rings = 0
         cheat.reset()
@@ -122,8 +127,15 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         if (mode == p.specialStageMode) { primed = false; return }
         if (mode != p.levelMode) return end(LevelPhase.GAME_OVER)
         // The game picks the next act only once the score has been counted.
-        if (!inAct()) return end(LevelPhase.CLEARED)
-        if (titleCard()) { primed = false; return }
+        if (!inAct()) {
+            if (ram.u16(p.zone) == act.next) return end(LevelPhase.CLEARED)
+            return broken("the game went to zone %02X act %d".format(ram.u8(p.zone), ram.u8(p.act)))
+        }
+        if (titleCard()) { primed = false; still = 0; return }
+        val count = ram.u16(p.frameCounter)
+        still = if (count == lastCount && ram.u16(p.paused) == 0) still + 1 else 0
+        lastCount = count
+        if (still >= STILL_LIMIT) return broken("the game stands still")
         rings = ram.u16(p.rings)
 
         if (invincible && cheat.onFrame()) log("kept alive at x %04X y %04X".format(ram.u16(p.player.x), ram.u16(p.player.y)))
@@ -143,6 +155,12 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         objects()
     }
 
+    private fun broken(why: String) {
+        log("$why: restart %04X, lives %d, rings %d, frame %04X, player routine %d x %04X y %04X".format(
+            ram.u16(p.restart), ram.u8(p.lives), ram.u16(p.rings), ram.u16(p.frameCounter), ram.u8(p.player.routine), ram.u16(p.player.x), ram.u16(p.player.y)))
+        end(LevelPhase.BROKEN)
+    }
+
     private fun end(how: LevelPhase) {
         phase = how
         log(how.name.lowercase().replace('_', ' '))
@@ -152,7 +170,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         for (i in 0 until p.slots) {
             val at = p.tableStart + i * p.stride
             val id = ram.u8(at + p.idOffset)
-            if (primed && id == p.becomes && lastId[i] != p.becomes && lastId[i] != 0) broken(lastId[i], lastSpawn[i], ram.u8(at + p.statusOffset))
+            if (primed && id == p.becomes && lastId[i] != p.becomes && lastId[i] != 0) exploded(lastId[i], lastSpawn[i], ram.u8(at + p.statusOffset))
             lastId[i] = id
             lastSpawn[i] = if (id != 0) ram.u8(((if (id == p.partId) ram.u16(at + p.parentOffset) else at) + p.spawnOffset) and 0xFFFF) else 0
             for ((unwanted, routine) in p.removeObjects) if (id == unwanted && ram.u8(at + p.routineOffset) == routine) {
@@ -163,7 +181,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         primed = true
     }
 
-    private fun broken(id: Int, spawn: Int, status: Int) {
+    private fun exploded(id: Int, spawn: Int, status: Int) {
         val where = "object %02X spawn %02X x %04X".format(id, spawn, ram.u16(p.player.x))
         when {
             id !in p.enemyIds -> log("not on the list: $where")
@@ -183,6 +201,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         const val START_HELD = 4
         /** One minute of the game's time. */
         const val START_LIMIT = 3600
+        /** Three seconds. The longest a level is busy without running a frame is far shorter. */
+        const val STILL_LIMIT = 180
     }
 }
 

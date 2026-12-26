@@ -66,3 +66,19 @@ separately. With a `.raw` card there is only one file: a crash in the moment bet
 
 - Leave two items on the floor, save, and arrive with a third. All three should be there exactly once.
 - Give an animal and a drive to a chao, leave, and compare its stats after a restart.
+
+## Special items (fruit, seeds, hats and eggs)
+
+**Status: from source, unit-tested against a stand-in, not yet confirmed in the running game.** Numbers are in `profiles/sa2b-gamecube-usa.json` under `bought`.
+
+- The black market puts what the player buys on a list of up to 5 things, each a category and a number. The game loads the list with the
+  Chao save before it opens an area and saves it with the Chao save.
+- As a garden starts, the game notes how long the list is. Once Sonic's animals are out, it drops that many bought things at his feet, last first.
+- The app adds its items to the end of the list at the moment it hands over the animals. If that were too late for this visit, the
+  game keeps them on its own list and drops them the next time, so nothing is lost.
+- **Room:** the garden saves 40 fruits, 12 seeds and 24 hats on the floor. What finds no place is not saved, so the app gives only what fits.
+- **Eggs** need a free place among 24 chao, minus 7 for each of the Hero and Dark gardens that is not open yet. These are the black market's own rules.
+  With 8 chao in the garden, the game keeps the egg on its list until there is room.
+- Prices, and which things the market sells, come from
+  [Chao Island](https://chao-island.com/info-center/kindergarten/black-market.html). The game's numbers come from the names in the decompilation.
+- Gold, silver and jewel eggs were sold only by the Dreamcast version's online market.

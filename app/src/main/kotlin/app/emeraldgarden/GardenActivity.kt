@@ -26,6 +26,7 @@ class GardenActivity : TwoScreenActivity() {
     private lateinit var guide: GardenGuide
     private val journal by lazy { App.journal(this) }
     private var items = emptyList<Item>()
+    private var special = emptyList<Item>()
     private var rings = 0
     private var disc: ParcelFileDescriptor? = null
     private var discName = ""
@@ -43,8 +44,10 @@ class GardenActivity : TwoScreenActivity() {
     private var quitting = false
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
-    private val now = FloatArray(3)
+    private val now = FloatArray(4)
     private val gardenSpeeds = ArrayList<Float>()
+    /** The loudest sound in the garden, 0 to 1, or -1 without a sound output. */
+    private var loudest = -1f
     private var hatX = 0f
     private var hatY = 0f
 
@@ -54,9 +57,10 @@ class GardenActivity : TwoScreenActivity() {
         // A visit that ended in a crash is settled first, so nothing is delivered twice.
         journal.visitEnded(files.mark())
         items = journal.pending
+        special = journal.special
         rings = journal.rings
-        guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), rings,
-            { count, ringCount -> journal.visitStarted(count, ringCount, files.mark()) },
+        guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
+            { count, ringCount, places -> journal.visitStarted(count, ringCount, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, ::log)
         arrange()
         thread(name = "dolphin", block = ::play)
@@ -143,6 +147,7 @@ class GardenActivity : TwoScreenActivity() {
         val hurry = guide.hurry
         if (hurry != fast) { fast = hurry; Dolphin.setFast(hurry) }
         if (phase == GardenPhase.GARDEN) {
+            loudest = maxOf(loudest, now[3])
             if (gardenAfter == null) gardenAfter = (SystemClock.elapsedRealtime() - started) / 1000f
             else if (visible) gardenSpeeds.add(now[2])
         }
@@ -150,7 +155,7 @@ class GardenActivity : TwoScreenActivity() {
         if (phase == GardenPhase.GARDEN && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), ringsText()).joinToString("\n"), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -172,6 +177,18 @@ class GardenActivity : TwoScreenActivity() {
             guide.phase == GardenPhase.GARDEN -> "The garden floor is full. Your ${count(items.size)} will come next time."
             else -> "Sonic is bringing ${count(items.size)}"
         }
+    }
+
+    private fun specialText(): String? {
+        if (special.isEmpty()) return null
+        val names = { list: List<Item> -> list.joinToString { ItemArt.name(it).lowercase() } }
+        if (!guide.handedOver) return "Special items: ${names(special)}"
+        val brought = guide.deliveredSpecial.map(special::get)
+        val waiting = special.filterIndexed { i, _ -> i !in guide.deliveredSpecial }
+        return listOfNotNull(
+            if (brought.isEmpty()) null else "Special items for you: ${names(brought)}.",
+            if (waiting.isEmpty()) null else "No room for them now, so they wait for a later visit: ${names(waiting)}.",
+        ).joinToString("\n")
     }
 
     private fun ringsText() = when {
@@ -200,12 +217,14 @@ class GardenActivity : TwoScreenActivity() {
             appendLine("Profile: ${profile.id}")
             appendLine("Memory card: $cardFiles files at the start")
             appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to Sonic, ${guide.stock} still carried, ${journal.pending.size} waiting now")
+            appendLine("Special items: ${special.joinToString().ifEmpty { "none" }} waiting at the start, ${guide.deliveredSpecial.size} given to the game, ${journal.special.size} waiting now")
             appendLine("Rings: $rings waiting at the start, ${guide.deliveredRings} added, game total ${guide.ringTotal}, ${journal.rings} waiting now")
             appendLine()
             appendLine("Phase: ${s.phase}")
             appendLine("Time to the garden: ${gardenAfter?.let { "%.1f s".format(it) } ?: "not reached"}")
             appendLine("Garden speed: " + if (speeds.isEmpty()) "not measured" else
                 "mean %.1f%%, lowest %.1f%%, slowest tenth under %.1f%% (%d samples)".format(speeds.average(), speeds.first(), speeds[speeds.size / 10], speeds.size))
+            appendLine("Sound: " + if (loudest < 0) "no output" else "loudest %.3f of 1".format(loudest))
             appendLine("Saved: ${s.saved}, on disk: ${s.onDisk}")
             appendLine("Events, in seconds:")
             events.forEach { appendLine(it) }
@@ -213,7 +232,7 @@ class GardenActivity : TwoScreenActivity() {
     }
 
     override fun panel(context: Context, canSwap: Boolean) =
-        GardenPanel(context, if (canSwap) ::swap else null, { share(report()) }, ::quit).also { p -> panel = p; status?.let(p::show) }
+        GardenPanel(context, journal.emblems, if (canSwap) ::swap else null, { share(report()) }, ::quit).also { p -> panel = p; status?.let(p::show) }
 
     override fun onSurface(surface: Surface?) {
         hasSurface = surface != null

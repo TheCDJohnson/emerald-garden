@@ -27,7 +27,7 @@ object Dolphin {
     @JvmStatic external fun setControl(control: Int, value: Float)
     /** As fast as it can and silent, or at the console's speed. */
     @JvmStatic external fun setFast(fast: Boolean)
-    /** Fills in frames per second, fields per second and percent of the console's speed. */
+    /** Fills in frames per second, fields per second and percent of the console's speed, and the loudest sound since the last call. */
     @JvmStatic external fun speed(out: FloatArray)
 
     @JvmStatic private external fun read32(address: Int): Int

@@ -70,6 +70,13 @@ object Ui {
         }
     }
 
+    /** [first] takes the room that [last] leaves. */
+    fun spread(c: Context, first: View, vararg last: View) = LinearLayout(c).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        for (v in last) addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(c, 10) })
+    }
+
     fun LinearLayout.below(v: View, gap: Int) =
         addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, gap) })
 }

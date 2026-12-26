@@ -1,7 +1,11 @@
 package app.emeraldgarden
 
 import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
 import org.json.JSONObject
+
+/** Something from the black market, by the game's own numbers. */
+data class MarketItem(val category: Int, val id: Int)
 
 /** Everything the app knows about one version of SA2B, as read from /profiles. */
 class GardenProfile(json: String) {
@@ -89,6 +93,37 @@ class GardenProfile(json: String) {
     val floorCount = floor.getInt("count")
     val floorFree = floor.getInt("free")
     val maxKind = floor.getInt("maxKind")
+
+    /** What the player bought at the black market and the game has not dropped yet. */
+    val bought = Bought(root.getJSONObject("bought"))
+
+    /** Offsets are in the garden save record, except the first two. */
+    inner class Bought(o: JSONObject) {
+        val count = o.hex("countInBss")
+        val list = o.hex("listInBss")
+        val max = o.getInt("max")
+        val flags = o.hex("flags")
+        val gardens = listOf(o.hex("heroOpen"), o.hex("darkOpen"))
+        /** The places for chao the game keeps free for each garden that is not open yet. */
+        val closedGarden = o.getInt("closedGarden")
+        val chaoType = o.hex("chao") + o.hex("chaoType")
+        val chaoStride = o.hex("chaoStride")
+        val chaoCount = o.getInt("chaoCount")
+        val egg = o.getJSONObject("categories").getJSONObject("egg").getInt("number")
+        /** By category number. [places] is 0 for eggs, which do not lie on the floor. */
+        val categories: Map<Int, Category> = o.getJSONObject("categories").let { all ->
+            all.keys().asSequence().map(all::getJSONObject).associate {
+                it.getInt("number") to Category(it.getInt("maxId"), if (it.has("floor")) it.hex("floor") else 0, it.optInt("places"))
+            }
+        }
+        private val numbers = o.getJSONObject("categories").let { all -> all.keys().asSequence().associate { ItemType.valueOf(it.uppercase()) to all.getJSONObject(it).getInt("number") } }
+        private val ids = o.getJSONObject("ids")
+        fun item(item: Item) = MarketItem(numbers.getValue(item.type), ids.getInt(item.toString()))
+    }
+    class Category(val maxId: Int, val floor: Int, val places: Int)
+
+    /** Where the garden's save records begin, one per memory card slot. */
+    val saveRecord = floor.hex("inBss")
 
     /** The game's number for an item. */
     fun kind(item: Item): Int = kinds.getInt(item.toString())

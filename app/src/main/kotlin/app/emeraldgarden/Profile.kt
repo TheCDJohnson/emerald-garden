@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** One act the app can start. Profiles list only acts without a boss, because any of them can come up at random. */
-class Act(val key: String, val name: String, val zone: Int, val act: Int, val enemyCount: Int, val startX: Int, val endX: Int, val checkpoints: List<Int>) {
+class Act(val key: String, val name: String, val zone: Int, val act: Int, /** The zone and act the game goes to once this one is cleared, in one word. */ val next: Int, val enemyCount: Int, val startX: Int, val endX: Int, val checkpoints: List<Int>) {
     /** How far along [x] is, from 0 to 1. */
     fun progress(x: Int) = ((x - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
 }
@@ -28,6 +28,9 @@ class Profile(json: String) {
     val act = memory.hex("act")
     /** Not 0 makes the game load the level in [zone] and [act]. This is how it goes to the next act itself. */
     val restart = memory.hex("restart")
+    /** Goes up by one each frame a level runs, except while [paused] is not 0. */
+    val frameCounter = memory.hex("frameCounter")
+    val paused = memory.hex("paused")
     val lives = memory.hex("lives")
     val lastCheckpoint = memory.hex("lastCheckpoint")
     val rings = memory.hex("rings")
@@ -60,7 +63,7 @@ class Profile(json: String) {
         val zone = it.hex("zone")
         val act = it.getInt("act")
         Act(
-            "${root.getString("game")}:$zone:$act", it.getString("name"), zone, act, it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
+            "${root.getString("game")}:$zone:$act", it.getString("name"), zone, act, it.hex("next"), it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
             it.getJSONArray("checkpoints").let { a -> (0 until a.length()).map { i -> parseHex(a.getString(i)) } },
         )
     }

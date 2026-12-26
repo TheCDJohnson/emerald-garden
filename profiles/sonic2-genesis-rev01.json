@@ -7,7 +7,7 @@
   "status": "UNVERIFIED: read from the s2disasm source and its object layouts, not yet confirmed in a running game",
   "memory": {
     "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x10",
-    "zone": "0xFE10", "act": "0xFE11", "restart": "0xFE02", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "rings": "0xFE20",
+    "zone": "0xFE10", "act": "0xFE11", "restart": "0xFE02", "frameCounter": "0xFE04", "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "rings": "0xFE20",
     "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xEEBE"
   },
   "player": {
@@ -28,14 +28,14 @@
   "firstAct": { "zone": "0x00", "act": 0 },
   "startLives": 3,
   "acts": [
-    { "name": "Emerald Hill Act 1", "zone": "0x00", "act": 0, "enemyCount": 32, "startX": "0x0060", "endX": "0x2A40", "checkpoints": ["0x0DF0", "0x18C0", "0x2280"] },
-    { "name": "Chemical Plant Act 1", "zone": "0x0D", "act": 0, "enemyCount": 13, "startX": "0x0060", "endX": "0x2840", "checkpoints": ["0x10B0", "0x17D8", "0x1F00"] },
-    { "name": "Aquatic Ruin Act 1", "zone": "0x0F", "act": 0, "enemyCount": 38, "startX": "0x0060", "endX": "0x298C", "checkpoints": ["0x0BB8", "0x15D0", "0x1750"] },
-    { "name": "Casino Night Act 1", "zone": "0x0C", "act": 0, "enemyCount": 2, "startX": "0x0060", "endX": "0x2840", "checkpoints": ["0x1738", "0x1740"] },
-    { "name": "Hill Top Act 1", "zone": "0x07", "act": 0, "enemyCount": 9, "startX": "0x0060", "endX": "0x2900", "checkpoints": ["0x1040", "0x2500"] },
-    { "name": "Mystic Cave Act 1", "zone": "0x0B", "act": 0, "enemyCount": 18, "startX": "0x0060", "endX": "0x2450", "checkpoints": ["0x0578", "0x0950", "0x1800"] },
-    { "name": "Oil Ocean Act 1", "zone": "0x0A", "act": 0, "enemyCount": 22, "startX": "0x0060", "endX": "0x3040", "checkpoints": ["0x1C20", "0x2BD8"] },
-    { "name": "Metropolis Act 1", "zone": "0x04", "act": 0, "enemyCount": 34, "startX": "0x0060", "endX": "0x2300", "checkpoints": ["0x0E50", "0x1340", "0x17C0", "0x1AC0", "0x1E40"] },
-    { "name": "Metropolis Act 2", "zone": "0x04", "act": 1, "enemyCount": 31, "startX": "0x0060", "endX": "0x1F40", "checkpoints": ["0x0B40", "0x10C0", "0x1748"] }
+    { "name": "Emerald Hill Act 1", "zone": "0x00", "act": 0, "next": "0x0001", "enemyCount": 32, "startX": "0x0060", "endX": "0x2A40", "checkpoints": ["0x0DF0", "0x18C0", "0x2280"] },
+    { "name": "Chemical Plant Act 1", "zone": "0x0D", "act": 0, "next": "0x0D01", "enemyCount": 13, "startX": "0x0060", "endX": "0x2840", "checkpoints": ["0x10B0", "0x17D8", "0x1F00"] },
+    { "name": "Aquatic Ruin Act 1", "zone": "0x0F", "act": 0, "next": "0x0F01", "enemyCount": 38, "startX": "0x0060", "endX": "0x298C", "checkpoints": ["0x0BB8", "0x15D0", "0x1750"] },
+    { "name": "Casino Night Act 1", "zone": "0x0C", "act": 0, "next": "0x0C01", "enemyCount": 2, "startX": "0x0060", "endX": "0x2840", "checkpoints": ["0x1738", "0x1740"] },
+    { "name": "Hill Top Act 1", "zone": "0x07", "act": 0, "next": "0x0701", "enemyCount": 9, "startX": "0x0060", "endX": "0x2900", "checkpoints": ["0x1040", "0x2500"] },
+    { "name": "Mystic Cave Act 1", "zone": "0x0B", "act": 0, "next": "0x0B01", "enemyCount": 18, "startX": "0x0060", "endX": "0x2450", "checkpoints": ["0x0578", "0x0950", "0x1800"] },
+    { "name": "Oil Ocean Act 1", "zone": "0x0A", "act": 0, "next": "0x0A01", "enemyCount": 22, "startX": "0x0060", "endX": "0x3040", "checkpoints": ["0x1C20", "0x2BD8"] },
+    { "name": "Metropolis Act 1", "zone": "0x04", "act": 0, "next": "0x0401", "enemyCount": 34, "startX": "0x0060", "endX": "0x2300", "checkpoints": ["0x0E50", "0x1340", "0x17C0", "0x1AC0", "0x1E40"] },
+    { "name": "Metropolis Act 2", "zone": "0x04", "act": 1, "next": "0x0500", "enemyCount": 31, "startX": "0x0060", "endX": "0x1F40", "checkpoints": ["0x0B40", "0x10C0", "0x1748"] }
   ]
 }

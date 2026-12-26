@@ -2,12 +2,14 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.emeraldgarden.Ui.below
+import app.emeraldgarden.haul.SpecialItems
 
 /** What the player can do on the second screen during and after a level. */
 interface LevelActions {
@@ -20,9 +22,11 @@ interface LevelActions {
 
 /**
  * The page after a level: what to say, and the choices, the first one on A and the second on B. With [countdown] the
- * first choice happens by itself after a while.
+ * first choice happens by itself after a while. [reel] is the special item machine, after a cleared level.
  */
-class EndPage(val title: String, val text: String, val choices: List<Pair<String, () -> Unit>>, val countdown: Boolean = false)
+class EndPage(
+    val title: String, val text: String, val choices: List<Pair<String, () -> Unit>>, val countdown: Boolean = false, val reel: Reel? = null,
+)
 
 /** The second screen during a level: how far the player has come and what they carry, plus a cheats menu. */
 @SuppressLint("ViewConstructor")
@@ -43,7 +47,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         visibility = View.INVISIBLE
     }
     /** Gives way to [waitingRow] while an item waits, so the slots never move under a finger. */
-    private val facts = spread(count, numbers)
+    private val facts = Ui.spread(context, count, numbers)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
     private val level = page()
     private val cheats = page()
@@ -51,6 +55,17 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val endTitle = Ui.text(context, "", 26f, Ui.accent, true)
     private val endText = Ui.text(context, "", 17f, Ui.dim)
     private val endSlots = SlotsView(context, slotCount) {}
+    private val machine = MachineWindow(context, ::prize)
+    private val prizeText = Ui.text(context, "", 13f, Ui.ink, true).apply { gravity = Gravity.CENTER; setLines(2) }
+    private val special = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        below(Ui.text(context, "Special items", 14f, Ui.accent, true).apply { gravity = Gravity.CENTER }, 0)
+        addView(machine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 2) })
+        below(prizeText, 2)
+    }
+    private val tallies = List(2) { EmblemTally(context) }
+    private var reel: Reel? = null
+    private var emblems = 0
     private var counting: Pair<TextView, (Float) -> Unit>? = null
     private var countingLabel = ""
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -58,7 +73,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     init {
         setBackgroundColor(Ui.background)
         level.apply {
-            below(spread(name, cheating), 0)
+            below(Ui.spread(context, name, cheating, tallies[0]), 0)
             addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 36)).apply { topMargin = Ui.dp(context, 4) })
             addView(FrameLayout(context).apply { addView(facts); addView(waitingRow) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 48)).apply { topMargin = Ui.dp(context, 4) })
@@ -76,9 +91,12 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(Ui.button(context, "Back to the level", true) { show(level) }, 12)
         }
         end.apply {
-            below(endTitle, 0)
+            below(Ui.spread(context, endTitle, tallies[1]), 0)
             below(endText, 4)
-            addView(endSlots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+            addView(LinearLayout(context).apply {
+                addView(endSlots, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                addView(special, LinearLayout.LayoutParams(Ui.dp(context, 128), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
             below(endChoices, 8)
         }
         show(level)
@@ -90,12 +108,6 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         val pad = Ui.dp(context, 14)
         setPadding(pad, pad, pad, pad)
         this@LevelPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-    }
-
-    private fun spread(first: View, last: View) = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(last)
     }
 
     private fun show(page: View) { for (p in listOf(level, cheats, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
@@ -129,8 +141,29 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         if (button.text != text) button.text = text
     }
 
+    /** The number of emblems, for the corner. One that the machine is about to show counts only when its reel stops. */
+    fun emblems(count: Int) { emblems = count; tally() }
+
+    private fun tally() {
+        val coming = reel?.let { it.prize == SpecialItems.EMBLEM && !it.done(SystemClock.uptimeMillis()) } == true
+        tallies.forEach { it.show(emblems - if (coming) 1 else 0) }
+    }
+
+    /** The reel has stopped. */
+    private fun prize() {
+        val r = reel ?: return
+        prizeText.text = listOfNotNull(r.rarity?.replaceFirstChar(Char::uppercase), ItemArt.name(r.prize)).joinToString("\n")
+        prizeText.setTextColor(MachineWindow.color(r.rarity))
+        tally()
+    }
+
     /** Shows the page after a level, or the level again when [page] is null. */
     fun end(page: EndPage?) {
+        reel = page?.reel
+        machine.show(reel)
+        special.visibility = if (reel != null) View.VISIBLE else View.GONE
+        prizeText.text = ""
+        tally()
         if (page == null) return show(level)
         endTitle.text = page.title
         endText.text = page.text

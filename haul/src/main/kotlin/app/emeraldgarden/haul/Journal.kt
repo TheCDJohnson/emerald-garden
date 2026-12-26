@@ -9,7 +9,8 @@ import java.io.FileOutputStream
 data class CardMark(val garden: String, val main: String)
 
 /**
- * What the app must not forget: items and rings on their way to the garden, and what checkpoints kept in acts not finished yet.
+ * What the app must not forget: items and rings on their way to the garden, the emblems, and what checkpoints kept in
+ * acts not finished yet.
  *
  * Items and rings leave the journal only after SA2B has saved them. Each change is on the disk before the call
  * returns, and a crash leaves either the old file or the new one.
@@ -17,14 +18,18 @@ data class CardMark(val garden: String, val main: String)
 class Journal(private val file: File) {
     private data class State(
         val pending: List<Item> = emptyList(), val rings: Int = 0, val attempts: Map<String, Snapshot> = emptyMap(),
-        val visit: Visit? = null, val lastCleared: String? = null,
+        val visit: Visit? = null, val lastCleared: String? = null, val special: List<Item> = emptyList(), val emblems: Int = 0,
     )
-    private class Visit(val count: Int, val rings: Int, val card: CardMark)
+    private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>)
 
     /** Items waiting for the garden, oldest first. */
     val pending: List<Item> get() = read().pending
     /** Rings waiting to join the total in SA2B, which its black market takes as money. */
     val rings: Int get() = read().rings
+    /** Fruit, seeds, hats and eggs waiting for the garden, oldest first. */
+    val special: List<Item> get() = read().special
+    /** How many emblems the player has won. They stay in the app. */
+    val emblems: Int get() = read().emblems
     /** A garden visit began and nobody noted how it ended. */
     val visiting: Boolean get() = read().visit != null
 
@@ -36,23 +41,38 @@ class Journal(private val file: File) {
 
     fun saveAttempt(act: String, snapshot: Snapshot) = change { it.copy(attempts = it.attempts + (act to snapshot)) }
 
-    fun actCleared(act: String, items: List<Item>, rings: Int) =
-        change { it.copy(pending = it.pending + items, rings = it.rings + rings, attempts = it.attempts - act, lastCleared = act) }
+    /** [won] is what the machine gave for this act. */
+    fun actCleared(act: String, items: List<Item>, rings: Int, won: Item? = null) = change {
+        val emblem = won?.type == ItemType.EMBLEM
+        it.copy(
+            pending = it.pending + items, rings = it.rings + rings, attempts = it.attempts - act, lastCleared = act,
+            special = if (won == null || emblem) it.special else it.special + won, emblems = it.emblems + if (emblem) 1 else 0,
+        )
+    }
 
-    /** The game is about to get the [count] oldest items and [rings] rings. [card] describes the memory card as it is now. */
-    fun visitStarted(count: Int, rings: Int, card: CardMark) =
-        change { it.copy(visit = Visit(minOf(count, it.pending.size), minOf(rings, it.rings), card)) }
+    /**
+     * The game is about to get the [count] oldest items, [rings] rings and these [special] items. [card] describes the
+     * memory card as it is now.
+     */
+    fun visitStarted(count: Int, rings: Int, card: CardMark, special: List<Item> = emptyList()) =
+        change { it.copy(visit = Visit(minOf(count, it.pending.size), minOf(rings, it.rings), card, special)) }
 
     /**
      * The visit is over. The game keeps items and rings in two saves and writes them one after the other. Each was
      * delivered if its save has changed since the handover, except for the [left] newest items, which Sonic still
-     * carried. After a crash, call this before the next visit.
+     * carried. Special items the game has not dropped yet are in its own save, so they count as delivered too. After a
+     * crash, call this before the next visit.
      */
     fun visitEnded(card: CardMark, left: Int = 0) {
         val visit = read().visit ?: return
-        val items = if (card.garden != visit.card.garden) (visit.count - left).coerceAtLeast(0) else 0
+        val gardenSaved = card.garden != visit.card.garden
+        val items = if (gardenSaved) (visit.count - left).coerceAtLeast(0) else 0
         val rings = if (card.main != visit.card.main) visit.rings else 0
-        change { it.copy(pending = it.pending.drop(items), rings = it.rings - rings, visit = null) }
+        change {
+            val special = it.special.toMutableList()
+            if (gardenSaved) visit.special.forEach(special::remove)
+            it.copy(pending = it.pending.drop(items), rings = it.rings - rings, special = special, visit = null)
+        }
     }
 
     private fun read(): State {
@@ -64,18 +84,25 @@ class Journal(private val file: File) {
             // The rings are missing in a journal from version 0.5 or older.
             root.optInt("rings"),
             attempts.keys().asSequence().toList().associateWith { Snapshot.fromJson(attempts.getJSONObject(it)) },
-            root.optJSONObject("visit")?.let { Visit(it.getInt("count"), it.optInt("rings"), CardMark(it.getString("card"), it.optString("mainCard"))) },
+            root.optJSONObject("visit")?.let { Visit(it.getInt("count"), it.optInt("rings"), CardMark(it.getString("card"), it.optString("mainCard")), it.items("special")) },
             root.optString("lastCleared").ifEmpty { null },
+            // These two are missing in a journal from version 0.6 or older.
+            root.items("special"), root.optInt("emblems"),
         )
     }
+
+    private fun JSONObject.items(key: String) = optJSONArray(key)?.strings().orEmpty().map(Item::parse)
 
     @Synchronized private fun change(edit: (State) -> State) {
         val s = edit(read())
         val root = JSONObject()
             .put("pending", JSONArray(s.pending.map(Item::toString)))
             .put("rings", s.rings)
+            .put("special", JSONArray(s.special.map(Item::toString)))
+            .put("emblems", s.emblems)
             .put("attempts", JSONObject(s.attempts.mapValues { it.value.toJson() }))
-        s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)) }
+        s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)
+            .put("special", JSONArray(it.special.map(Item::toString)))) }
         s.lastCleared?.let { root.put("lastCleared", it) }
         val fresh = File(file.path + ".new")
         FileOutputStream(fresh).use { it.write(root.toString().toByteArray()); it.fd.sync() }

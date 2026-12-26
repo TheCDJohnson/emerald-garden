@@ -7,7 +7,7 @@ import android.graphics.Path
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.ItemType
 
-/** Draws an item. Animals are the device's own emoji and crystals are drawn here, each color with its own mark. */
+/** Draws an item. Animals and some hats are the device's own emoji. The rest is drawn here, crystals each with their own mark. */
 object ItemArt {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -24,15 +24,33 @@ object ItemArt {
     )
     private val stats = mapOf("green" to "Run", "yellow" to "Swim", "purple" to "Fly", "red" to "Power")
 
+    private val emoji = mapOf(
+        "mushroom" to "\uD83C\uDF44", "alternate mushroom" to "\uD83C\uDF44", "apple" to "\uD83C\uDF4E", "cardboard box" to "\uD83D\uDCE6", "pan" to "\uD83C\uDF73",
+        "paper bag" to "\uD83D\uDECD", "empty can" to "\uD83E\uDD6B", "stump" to "\uD83E\uDEB5", "flower pot" to "\uD83E\uDEB4", "bucket" to "\uD83E\uDEA3", "watermelon" to "\uD83C\uDF49",
+    )
+    /** Older Androids do not have every emoji. */
+    private const val SOME_HAT = "\uD83C\uDFA9"
+    private val colors = mapOf(
+        "yellow" to 0xF5D547, "white" to 0xF4F4F0, "brown" to 0x96683F, "sky blue" to 0x8FD6F7, "pink" to 0xF7A3C4, "blue" to 0x3F6FE0, "grey" to 0x9AA0A6,
+        "green" to 0x3FAE5A, "red" to 0xE0483F, "lime green" to 0xA8E04B, "purple" to 0x9A5BD6, "orange" to 0xF59A3C, "black" to 0x34343C,
+        "gold" to 0xE8B923, "silver" to 0xC9D1D9, "ruby" to 0xD61A4B, "sapphire" to 0x1F4FC4, "emerald" to 0x12A56B, "amethyst" to 0x9966CC,
+        "round" to 0xF28B4B, "square" to 0x6FB7E8, "triangle" to 0x7CC95B, "heart" to 0xEF5D86, "chao" to 0x59D0D8, "hero" to 0xE4F1FF, "dark" to 0x6B4A8C, "strong" to 0xE0483F, "tasty" to 0xF5D547,
+    )
+
     fun name(item: Item) = item.name.replaceFirstChar(Char::uppercase) + if (item.type == ItemType.CRYSTAL) " crystal (${stats[item.name]})" else ""
 
     fun draw(c: Canvas, item: Item, x: Float, y: Float, size: Float) {
-        if (item.type == ItemType.ANIMAL) {
-            text.textSize = size * 0.8f
-            c.drawText(animals[item.name] ?: "?", x, y - (text.ascent() + text.descent()) / 2, text)
-            return
-        }
         val r = size / 2
+        when (item.type) {
+            ItemType.ANIMAL -> return emoji(c, animals[item.name] ?: "?", x, y, size)
+            ItemType.EMBLEM -> return emblem(c, x, y, r)
+            ItemType.EGG -> return egg(c, item.name.removeSuffix(" egg"), x, y, r)
+            ItemType.FRUIT -> emoji[item.name].let { return if (it != null) emoji(c, it, x, y, size) else fruit(c, item.name.removeSuffix(" fruit"), x, y, r) }
+            ItemType.SEED -> return seed(c, item.name.removeSuffix(" seed"), x, y, r)
+            ItemType.HAT -> return if (item.name.endsWith("beanie")) beanie(c, item.name.removeSuffix(" beanie"), x, y, r)
+                else emoji(c, emoji[item.name]?.takeIf(text::hasGlyph) ?: SOME_HAT, x, y, size)
+            ItemType.CRYSTAL -> Unit
+        }
         fill.color = crystals[item.name] ?: Color.GRAY
         path.rewind()
         path.moveTo(x, y - r); path.lineTo(x + r * 0.72f, y); path.lineTo(x, y + r); path.lineTo(x - r * 0.72f, y); path.close()
@@ -49,4 +67,116 @@ object ItemArt {
         }
         c.drawPath(path, line)
     }
+
+    private fun emoji(c: Canvas, s: String, x: Float, y: Float, size: Float) {
+        text.textSize = size * 0.8f
+        c.drawText(s, x, y - (text.ascent() + text.descent()) / 2, text)
+    }
+
+    private fun color(name: String) = Color.BLACK or (colors[name] ?: 0x9AA0A6)
+
+    /** Fills [path], with a dark edge so it shows on any background. */
+    private fun shape(c: Canvas, color: Int, r: Float) {
+        fill.color = color
+        c.drawPath(path, fill)
+        line.color = Color.argb(150, 12, 20, 18)
+        line.strokeWidth = r * 0.09f
+        c.drawPath(path, line)
+    }
+
+    /** A gold medal with a star. */
+    private fun emblem(c: Canvas, x: Float, y: Float, r: Float) {
+        path.rewind(); path.addCircle(x, y, r * 0.94f, Path.Direction.CW)
+        shape(c, Color.rgb(240, 200, 64), r)
+        line.color = Color.rgb(196, 146, 30)
+        c.drawCircle(x, y, r * 0.76f, line)
+        star(x, y, r * 0.62f, 5, 0.45f)
+        fill.color = Color.rgb(48, 96, 200)
+        c.drawPath(path, fill)
+    }
+
+    private fun star(x: Float, y: Float, r: Float, points: Int, inner: Float) {
+        path.rewind()
+        for (i in 0 until points * 2) {
+            val far = if (i % 2 == 0) r else r * inner
+            val at = Math.PI * i / points - Math.PI / 2
+            val px = x + far * Math.cos(at).toFloat()
+            val py = y + far * Math.sin(at).toFloat()
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        path.close()
+    }
+
+    private fun sparkle(c: Canvas, x: Float, y: Float, r: Float) {
+        star(x, y, r, 4, 0.3f)
+        fill.color = Color.WHITE
+        c.drawPath(path, fill)
+    }
+
+    private fun egg(c: Canvas, name: String, x: Float, y: Float, r: Float) {
+        val plain = name.removePrefix("shiny ")
+        path.rewind()
+        path.moveTo(x, y - r)
+        path.cubicTo(x + r * 0.55f, y - r, x + r * 0.78f, y - r * 0.1f, x + r * 0.78f, y + r * 0.28f)
+        path.cubicTo(x + r * 0.78f, y + r * 0.75f, x + r * 0.42f, y + r, x, y + r)
+        path.cubicTo(x - r * 0.42f, y + r, x - r * 0.78f, y + r * 0.75f, x - r * 0.78f, y + r * 0.28f)
+        path.cubicTo(x - r * 0.78f, y - r * 0.1f, x - r * 0.55f, y - r, x, y - r)
+        path.close()
+        shape(c, color(plain), r)
+        fill.color = Color.argb(110, 255, 255, 255)
+        for ((dx, dy, size) in listOf(Triple(-0.3f, 0.35f, 0.2f), Triple(0.35f, 0.1f, 0.16f), Triple(0.1f, 0.68f, 0.14f))) c.drawCircle(x + dx * r, y + dy * r, size * r, fill)
+        // Shiny ones and the metals and jewels sparkle.
+        if (plain != name || plain in JEWELS) { sparkle(c, x - r * 0.25f, y - r * 0.3f, r * 0.4f); sparkle(c, x + r * 0.62f, y - r * 0.62f, r * 0.28f) }
+    }
+
+    private fun fruit(c: Canvas, name: String, x: Float, y: Float, r: Float) {
+        val top = y - r * 0.5f
+        path.rewind()
+        when (name) {
+            "square" -> path.addRoundRect(x - r * 0.72f, top, x + r * 0.72f, y + r * 0.92f, r * 0.2f, r * 0.2f, Path.Direction.CW)
+            "triangle" -> { path.moveTo(x, top - r * 0.1f); path.lineTo(x + r * 0.86f, y + r * 0.9f); path.lineTo(x - r * 0.86f, y + r * 0.9f); path.close() }
+            "heart" -> {
+                path.moveTo(x, y + r * 0.95f)
+                path.cubicTo(x - r * 1.3f, y + r * 0.1f, x - r * 0.7f, y - r * 0.9f, x, y - r * 0.2f)
+                path.cubicTo(x + r * 0.7f, y - r * 0.9f, x + r * 1.3f, y + r * 0.1f, x, y + r * 0.95f)
+                path.close()
+            }
+            else -> path.addCircle(x, y + r * 0.2f, r * 0.74f, Path.Direction.CW)
+        }
+        shape(c, color(name), r)
+        if (name == "chao") { fill.color = Color.rgb(245, 213, 71); c.drawCircle(x, y + r * 0.2f, r * 0.3f, fill) }
+        leaf(c, x, y - r * 0.4f, r)
+    }
+
+    private fun leaf(c: Canvas, x: Float, y: Float, r: Float) {
+        path.rewind()
+        path.moveTo(x, y); path.quadTo(x + r * 0.1f, y - r * 0.55f, x + r * 0.6f, y - r * 0.5f); path.quadTo(x + r * 0.5f, y, x, y); path.close()
+        shape(c, Color.rgb(86, 180, 90), r)
+    }
+
+    private fun seed(c: Canvas, name: String, x: Float, y: Float, r: Float) {
+        path.rewind(); path.addOval(x - r * 0.55f, y - r * 0.35f, x + r * 0.55f, y + r * 0.95f, Path.Direction.CW)
+        shape(c, Color.rgb(150, 104, 63), r)
+        path.rewind(); path.addCircle(x, y + r * 0.32f, r * 0.28f, Path.Direction.CW)
+        shape(c, color(name), r)
+        leaf(c, x, y - r * 0.32f, r)
+    }
+
+    private fun beanie(c: Canvas, name: String, x: Float, y: Float, r: Float) {
+        val main = if (name.startsWith("black")) color("black") else color(name)
+        path.rewind()
+        path.moveTo(x - r * 0.8f, y + r * 0.5f)
+        path.cubicTo(x - r * 0.8f, y - r * 0.95f, x + r * 0.8f, y - r * 0.95f, x + r * 0.8f, y + r * 0.5f)
+        path.close()
+        shape(c, main, r)
+        path.rewind(); path.addRoundRect(x - r * 0.92f, y + r * 0.35f, x + r * 0.92f, y + r * 0.8f, r * 0.18f, r * 0.18f, Path.Direction.CW)
+        shape(c, Color.WHITE, r)
+        path.rewind(); path.addRect(x - r * 0.68f, y - r * 0.2f, x + r * 0.68f, y + r * 0.02f, Path.Direction.CW)
+        fill.color = Color.WHITE
+        c.drawPath(path, fill)
+        path.rewind(); path.addCircle(x, y - r * 0.68f, r * 0.24f, Path.Direction.CW)
+        shape(c, Color.WHITE, r)
+    }
+
+    private val JEWELS = setOf("gold", "silver", "ruby", "sapphire", "emerald", "amethyst")
 }

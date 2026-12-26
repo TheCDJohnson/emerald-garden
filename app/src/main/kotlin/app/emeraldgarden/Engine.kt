@@ -53,6 +53,8 @@ class Engine(
     private var haul: Haul? = null
     private lateinit var act: Act
     private var hasStart = false
+    /** The memory one frame ago, to see what a crash of the game changed. */
+    private val before = ByteArray(Core.ram.capacity())
 
     private val guide: LevelGuide = LevelGuide(profile, Core.memory, object : LevelEvents {
         override fun enemyDefeated(spawnId: Int) { haul!!.enemyDefeated(spawnId) }
@@ -110,18 +112,20 @@ class Engine(
                 guide.invincible = invincible
                 val paced = Core.frame(if (hidden) (if (guide.pressStart) START_BUTTON else 0) else buttons, hidden) != 0
                 frameNumber++
-                val before = System.nanoTime()
+                val since = System.nanoTime()
                 guide.onFrame()
                 if (guide.phase == LevelPhase.PLAYING) haul!!.tick(1 / fps)
-                val detect = System.nanoTime() - before
+                val detect = System.nanoTime() - since
 
                 if (guide.phase != phase) {
                     // Where "Try again" goes back to.
                     if (phase == LevelPhase.STARTING && guide.phase == LevelPhase.PLAYING) hasStart = Core.save() > 0
+                    if (guide.phase == LevelPhase.BROKEN) log(changes())
                     if (guide.phase == LevelPhase.CLEARED) listener.cleared(guide.act, haul!!.finish(), guide.rings)
                     skip = WARM_UP
                     next = 0
                 }
+                if (guide.phase == LevelPhase.PLAYING) Core.ram.duplicate().get(before)
                 if (!hidden && skip-- <= 0) {
                     val read = Core.times.getLong(8) + detect
                     work.add(Core.times.getLong(0) + read)
@@ -153,6 +157,16 @@ class Engine(
             }
             if (!(going && running) && commands.isEmpty()) LockSupport.parkNanos(200_000_000)
         }
+    }
+
+    /** Where the memory changed in the last frame, for the report. Only the places, not what is in them. */
+    private fun changes(): String {
+        val spans = ArrayList<IntArray>()
+        for (at in before.indices) if (Core.ram.get(at) != before[at]) {
+            val last = spans.lastOrNull()
+            if (last != null && at - last[1] <= 16) last[1] = at else spans += intArrayOf(at, at)
+        }
+        return "memory changed in the last frame: " + spans.sortedByDescending { it[1] - it[0] }.take(12).sortedBy { it[0] }.joinToString(" ") { "%04X-%04X".format(it[0], it[1]) }
     }
 
     private fun status(timing: Timing): LevelStatus {

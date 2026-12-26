@@ -24,6 +24,34 @@
   },
   "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10 },
   "rings": { "total": "0x801CC204", "max": 9999999, "status": "UNVERIFIED: from source. sa2GameState + 0x9C, the number the black market takes from" },
+  "bought": {
+    "status": "UNVERIFIED: from source. The black market's list of things the player bought, which the game drops at Sonic's feet after his animals. Items start with 'none'",
+    "countInBss": "0x1D39C", "listInBss": "0x1D3A0", "max": 5,
+    "flags": "0x0C", "heroOpen": "0x10", "darkOpen": "0x40", "closedGarden": 7,
+    "chao": "0xA64", "chaoStride": "0x800", "chaoCount": 24, "chaoType": "0x80",
+    "categories": {
+      "egg": { "number": 1, "maxId": 68 },
+      "fruit": { "number": 3, "maxId": 23, "floor": "0x0C8", "places": 40 },
+      "seed": { "number": 7, "maxId": 6, "floor": "0x3E8", "places": 12 },
+      "hat": { "number": 9, "maxId": 84, "floor": "0x4D8", "places": 24 }
+    },
+    "ids": {
+      "fruit:round fruit": 7, "fruit:triangle fruit": 8, "fruit:square fruit": 9, "fruit:heart fruit": 10, "fruit:chao fruit": 11,
+      "fruit:hero fruit": 5, "fruit:dark fruit": 6, "fruit:mushroom": 20, "fruit:alternate mushroom": 21,
+      "seed:strong seed": 0, "seed:tasty seed": 1, "seed:hero seed": 2, "seed:dark seed": 3, "seed:round seed": 4,
+      "seed:triangle seed": 5, "seed:square seed": 6,
+      "hat:apple": 3, "hat:bucket": 4, "hat:empty can": 5, "hat:cardboard box": 6, "hat:flower pot": 7,
+      "hat:paper bag": 8, "hat:pan": 9, "hat:stump": 10, "hat:watermelon": 11, "hat:red beanie": 12,
+      "hat:blue beanie": 13, "hat:black and white beanie": 14,
+      "egg:yellow egg": 1, "egg:white egg": 2, "egg:brown egg": 3, "egg:sky blue egg": 4, "egg:pink egg": 5,
+      "egg:blue egg": 6, "egg:grey egg": 7, "egg:green egg": 8, "egg:red egg": 9, "egg:lime green egg": 10,
+      "egg:purple egg": 11, "egg:orange egg": 12, "egg:black egg": 13, "egg:shiny yellow egg": 28, "egg:shiny white egg": 29,
+      "egg:shiny brown egg": 30, "egg:shiny sky blue egg": 31, "egg:shiny pink egg": 32, "egg:shiny blue egg": 33, "egg:shiny grey egg": 34,
+      "egg:shiny green egg": 35, "egg:shiny red egg": 36, "egg:shiny lime green egg": 37, "egg:shiny purple egg": 38, "egg:shiny orange egg": 39,
+      "egg:shiny black egg": 40, "egg:gold egg": 54, "egg:silver egg": 55, "egg:ruby egg": 56, "egg:sapphire egg": 57,
+      "egg:emerald egg": 58, "egg:amethyst egg": 59
+    }
+  },
   "kinds": {
     "animal:penguin": 0, "animal:seal": 1, "animal:otter": 2, "animal:rabbit": 3, "animal:cheetah": 4, "animal:warthog": 5, "animal:bear": 6,
     "animal:tiger": 7, "animal:gorilla": 8, "animal:peacock": 9, "animal:parrot": 10, "animal:condor": 11, "animal:skunk": 12, "animal:sheep": 13,

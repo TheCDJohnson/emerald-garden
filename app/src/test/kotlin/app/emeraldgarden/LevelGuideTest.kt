@@ -23,6 +23,7 @@ class LevelGuideTest {
         var loading = 0
         var loads = 0
         var clock = 0
+        var frozen = false
 
         override fun u8(address: Int) = bytes.get(address).toInt() and 0xFF
         override fun u16(address: Int) = bytes.getShort(address).toInt() and 0xFFFF
@@ -51,7 +52,7 @@ class LevelGuideTest {
                     write(o.routine, o.playing, 1)
                 }
                 mode == p.levelMode && u16(p.restart) != 0 -> load()
-                mode == p.levelMode -> u16(o.safeTime).let { if (it > 0) write(o.safeTime, it - 1, 2) }
+                mode == p.levelMode && u16(p.paused) == 0 && !frozen -> u16(o.safeTime).let { write(p.frameCounter, u16(p.frameCounter) + 1, 2); if (it > 0) write(o.safeTime, it - 1, 2) }
             }
             guide.onFrame()
         }
@@ -110,6 +111,31 @@ class LevelGuideTest {
         assertEquals("Emerald Hill Act 2 never loads", 2, game.loads)
         assertEquals(0, game.guide.checkpoints)
         assertEquals(listOf("checkpoint"), game.seen)
+    }
+
+    /** From a report of 2026-12-26: at 23% of Aquatic Ruin the game's own memory was overwritten. */
+    @Test fun aGameThatWentWrongIsNotACleared() {
+        for (act in p.acts) {
+            val good = FakeSonic().play(act)
+            good.clear(act.next shr 8, act.next and 0xFF)
+            assertEquals(act.name, LevelPhase.CLEARED, good.guide.phase)
+            val bad = FakeSonic().play(act)
+            bad.write(p.zone, 0x9D, 1); bad.guide.onFrame()
+            assertEquals(act.name, LevelPhase.BROKEN, bad.guide.phase)
+        }
+    }
+
+    @Test fun noticesAFrozenGameButNotAPause() {
+        val game = FakeSonic().play(p.firstAct)
+        game.write(p.paused, 1, 2); game.frames(2000)
+        assertEquals(LevelPhase.PLAYING, game.guide.phase)
+        game.write(p.paused, 0, 2); game.frozen = true; game.frames(150)
+        assertEquals(LevelPhase.PLAYING, game.guide.phase)
+        game.frames(60)
+        assertEquals(LevelPhase.BROKEN, game.guide.phase)
+        game.frozen = false
+        game.guide.restarted(); game.frames(400)
+        assertEquals("a new try works", LevelPhase.PLAYING, game.guide.phase)
     }
 
     @Test fun remembersTheRingsHeldAtTheEnd() {

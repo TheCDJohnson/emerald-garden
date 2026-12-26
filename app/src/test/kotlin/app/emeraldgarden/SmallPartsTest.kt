@@ -1,9 +1,11 @@
 package app.emeraldgarden
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.*
 import org.junit.Test
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.SpecialItems
+import java.io.File
+import kotlin.random.Random
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -52,5 +54,27 @@ class SmallPartsTest {
 
     @Test fun `other files are refused`() {
         assertThrows(IllegalArgumentException::class.java) { Rom.read(ByteArray(5000).inputStream()) }
+    }
+
+    @Test fun theReelStopsOnThePrizeAndNeverRunsBack() {
+        val items = HaulConfig(File("../config/haul.json").readText()).special
+        for (seed in 1..300) {
+            val prize = items.roll(Random(seed))
+            val reel = Reel.of(prize, items, 5000, Random(seed))
+            assertEquals(prize, reel.strip.last())
+            assertTrue("never the same thing twice in a row", reel.strip.zipWithNext().none { it.first == it.second })
+            val places = (5000L..9000L step 16).map(reel::position)
+            assertEquals(places.sorted(), places)
+            assertEquals(0f, places.first(), 0f)
+            assertEquals((reel.strip.size - 1).toFloat(), places.last(), 0f)
+            assertFalse(reel.done(8400)); assertTrue(reel.done(8500))
+            assertEquals(prize == SpecialItems.EMBLEM, reel.rarity == null)
+        }
+    }
+
+    @Test fun saysWhatSonicBrings() {
+        assertEquals("1 item and 2 special items", App.haul(1, 0, 2))
+        assertEquals("3 items, 1 special item and 1,200 rings", App.haul(3, 1200, 1))
+        assertEquals("1 ring", App.haul(0, 1))
     }
 }

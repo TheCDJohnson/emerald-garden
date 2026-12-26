@@ -136,6 +136,10 @@ Each act’s `start` value tells the app how to begin that act directly, which t
 
 The bar never moves backward within an attempt.
 
+### When the game itself crashes
+
+An act counts as cleared only when the game moves on to the act that really comes next. If its memory changes in any other way, or a level stands still for 3 seconds without a pause, the app says that the game stopped working and offers a new try with the items from the last checkpoint.
+
 ### Game order
 
 1. Sonic 2 (Genesis), as the prototype.
@@ -186,6 +190,23 @@ Banking is a snapshot of the slots and the list of defeated enemies.
 
 Store the slots, snapshot and random seed inside each save state, so loading one cannot duplicate items. Disable rewind in version 1.
 
+### Special items
+
+The page after a cleared act has a “Special items” section: a slot machine in a square that spins and stops on one prize. The prize is chosen and saved together with the haul, so closing the app cannot lose it or roll again.
+
+| Prize | Chance | What happens to it |
+| --- | --- | --- |
+| Fruit | 50% | Goes to the garden on the next visit |
+| Emblem | 35% | Adds 1 to the emblem tally, shown in the top corner of the app |
+| Seed | 6% | Goes to the garden on the next visit |
+| Hat | 6% | Goes to the garden on the next visit |
+| Chao egg | 3% | Goes to the garden on the next visit |
+
+- Fruit, seeds and hats are the ones SA2B’s black market sells. Common ones come up 60% of the time, uncommon 28%, rare 10% and legendary 2%, going by [their price](https://chao-island.com/info-center/kindergarten/black-market.html).
+- Eggs have rarities of their own: common 70%, uncommon 22%, rare 7% (shiny) and legendary 1% (the rarest shiny ones, and gold, silver and jewel eggs).
+- The emblem tally belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
+- SA2B gets special items through its own list of things bought at the black market, which holds 5. An item with no room, such as an egg when there is no place for another chao, waits for a later visit.
+
 ### Cheats
 
 The bottom screen has a Cheats menu during a level. Its first cheat is **Invincible Sonic**, and every supported game gets it. Nothing hurts Sonic, air and time never run out, and a fall into a pit puts him back where he last stood. Items still drop. The app remembers the setting.
@@ -204,6 +225,7 @@ Circle: animal. Diamond: crystal.
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
 - **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
+- **Emblem tally:** always in the top corner, here and on the other screens of the app.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
 - **Touch:** only the slots respond during play, and only while a swap is waiting.
@@ -256,7 +278,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
 - Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit.
-- Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Any others stay in the journal for the next visit.
+- Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Special items come on top of these. Any others stay in the journal for the next visit.
 - Never lose what is on the garden floor. SA2B deletes floor items when Sonic arrives carrying something, so he arrives with empty hands and gets the items just after. Deliver only as many as the floor has free places for. The rest stay in the journal.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
 - Show a loading screen until Sonic can move in the garden. The app skips the intro and the menus by itself.
