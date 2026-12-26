@@ -18,3 +18,8 @@ local.properties
 *.sha1.local
 build/
 .gradle/
+
+# Built by tools/build-cores.sh
+/testapp/src/main/jniLibs/
+.cxx/
+*.apk

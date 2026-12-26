@@ -1,0 +1,57 @@
+package app.emeraldgarden.phase0
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** The few view helpers both screens share. */
+object Ui {
+    val background = Color.rgb(12, 20, 18)
+    val card = Color.rgb(24, 38, 34)
+    val ink = Color.rgb(236, 244, 240)
+    val dim = Color.rgb(158, 180, 170)
+    val accent = Color.rgb(76, 214, 148)
+    val warn = Color.rgb(255, 176, 92)
+
+    fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density + 0.5f).toInt()
+
+    fun text(c: Context, s: String, sp: Float, color: Int = ink, bold: Boolean = false) = TextView(c).apply {
+        text = s
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    fun button(c: Context, label: String, primary: Boolean = false, onClick: () -> Unit) =
+        text(c, label, 16f, if (primary) background else ink, true).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(c, 48)
+            setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8))
+            paint(this, if (primary) accent else card)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+
+    fun paint(v: View, color: Int) {
+        val shape = GradientDrawable().apply { setColor(color); cornerRadius = dp(v.context, 10).toFloat() }
+        v.background = RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), shape, null)
+    }
+
+    fun row(c: Context, vararg views: View) = LinearLayout(c).apply {
+        views.forEachIndexed { i, v ->
+            addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(c, 8) })
+        }
+    }
+
+    fun LinearLayout.below(v: View, gap: Int) =
+        addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(context, gap) })
+}

@@ -1,10 +1,11 @@
 {
   "id": "sonic2-genesis-rev01",
   "system": "genesis",
+  "headerVersion": "GM 00001051-01",
   "sha1": "TODO: from the user's verified ROM",
   "status": "UNVERIFIED: read from the s2disasm source (gameRevision 1), not yet confirmed in a running game",
   "memory": {
-    "gameMode": "0xF600", "zone": "0xFE10", "act": "0xFE11", "rings": "0xFE20",
+    "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "zone": "0xFE10", "act": "0xFE11", "rings": "0xFE20",
     "timerMinute": "0xFE23", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "levelInactive": "0xFE02",
     "bonusCountdowns": ["0xF7D2", "0xF7D4", "0xFF92"],
     "playerX": "0xB008", "playerY": "0xB00C", "playerRoutine": "0xB024"
