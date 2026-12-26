@@ -13,12 +13,36 @@ class HaulTest {
     private fun haul(enemies: Int, seed: Int = 1, start: Snapshot = Snapshot.EMPTY) = Haul(config, enemies, Random(seed), start)
 
     @Test fun dropsMatchTheRate() {
-        fun mean(enemies: Int, beaten: Int) = (1..4000).map { seed -> haul(enemies, seed).also { h -> repeat(beaten, h::enemyDefeated) }.slots.size }.average()
-        assertEquals(4.5, mean(32, 16), 0.15)
-        assertEquals(1.0, mean(9, 1), 0.0)
-        assertEquals(2.0, mean(2, 1), 0.0)
-        assertEquals(0.0, mean(0, 5), 0.0)
-        assertEquals(1.5, mean(6, 1), 0.04)
+        fun items(enemies: Int, beaten: Int) = haul(enemies).also { h -> repeat(beaten, h::enemyDefeated) }.slots.size
+        for (enemies in 5..60) for (beaten in 0..enemies)
+            assertEquals("$beaten of $enemies", config.rate(enemies) * beaten, items(enemies, beaten).toDouble(), 0.5 + 1e-9)
+        for (enemies in 5..60) assertEquals("all $enemies", 9, items(enemies, enemies))
+        assertEquals(2, items(2, 1))
+        assertEquals(0, items(0, 5))
+    }
+
+    /** The act of the report of 2026-12-26, where 7 defeated enemies gave nothing. */
+    @Test fun dropsComeAtEvenStepsWhateverTheLuck() {
+        for (seed in 1..50) {
+            val h = haul(38, seed)
+            val drops = (1..38).filter { val had = h.slots.size; h.enemyDefeated(it); h.slots.size > had }
+            assertEquals(3, drops.first())
+            assertTrue("$drops", drops.zipWithNext { a, b -> b - a }.all { it in 4..5 })
+        }
+    }
+
+    @Test fun theRunningTotalSurvivesACheckpointAndADeath() {
+        val h = haul(38)
+        repeat(6, h::enemyDefeated)
+        h.checkpoint()
+        assertEquals(1, h.slots.size)
+        repeat(3) { // the seventh enemy is due an item on every try, also after a restart
+            h.enemyDefeated(100); assertEquals(2, h.slots.size)
+            h.death(); assertEquals(1, h.slots.size)
+        }
+        val later = haul(38, 9, Snapshot.fromJson(h.banked.toJson()))
+        later.enemyDefeated(100)
+        assertEquals(2, later.slots.size)
     }
 
     @Test fun dropsEveryKindAndRepeatsWithTheSameSeed() {

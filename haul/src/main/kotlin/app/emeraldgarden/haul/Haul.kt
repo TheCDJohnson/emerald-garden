@@ -66,12 +66,18 @@ class Haul(private val config: HaulConfig, enemyCount: Int, private val random: 
 
     /** An enemy was defeated. [id] tells it from every other enemy in the act. False when it already paid out. */
     fun enemyDefeated(id: Int): Boolean {
+        val before = earned()
         if (!defeated.add(id)) return false
-        var count = rate.toInt()
-        if (random.nextDouble() < rate - count) count++
-        repeat(count) { add(roll()) }
+        repeat(earned() - before) { add(roll()) }
         return true
     }
+
+    /**
+     * The items that all defeated enemies together are worth. Each adds the rate to a running total that starts half
+     * full, so items come at even steps and a full clear gives what the rate promises. The total follows from
+     * [defeated], so a checkpoint keeps it and a death brings it back.
+     */
+    private fun earned() = (defeated.size * rate + 0.5).toInt()
 
     private fun roll(): Item =
         if (random.nextBoolean()) Item(ItemType.ANIMAL, config.animals.random(random)) else Item(ItemType.CRYSTAL, config.crystals.random(random))

@@ -157,7 +157,7 @@ The player can hold 10 items per act, animals and crystals together in any mix. 
 
 The expected number of items per defeated enemy is `rate = min(2.0, 9 / enemyCount)`.
 
-- Give the whole-number part every time, and roll for the fraction. A rate of 1.4 gives one item plus a 40% chance of another.
+- Drops are predictable. Each defeated enemy adds the rate to a running total that starts half full, and every time the total passes a whole number, an item drops. At a rate of 0.24, items come from the 3rd, 7th and 11th enemy, and so on. Checkpoints keep the total, and a death sets it back to the last checkpoint.
 - Each item has an equal chance of being an animal or a crystal.
 - Crystal color is random across the four types.
 - Animal species is random across the ordinary SA2B animals. Leave out the rare special animals in version 1.
