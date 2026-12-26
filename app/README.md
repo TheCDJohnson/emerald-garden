@@ -18,7 +18,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
-- The **Special items** machine on that page gives one prize per cleared act: usually fruit, rarely a seed, a hat or a chao egg.
+- The **Special items** machine on that page gives one prize per cleared act: usually fruit, sometimes a seed, a hat or a chao egg.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.

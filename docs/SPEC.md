@@ -195,10 +195,10 @@ The page after a cleared act has a “Special items” section: a slot machine i
 
 | Prize | Chance | What happens to it |
 | --- | --- | --- |
-| Fruit | 85% | Goes to the garden on the next visit |
-| Seed | 6% | Goes to the garden on the next visit |
-| Hat | 6% | Goes to the garden on the next visit |
-| Chao egg | 3% | Goes to the garden on the next visit |
+| Fruit | 75% | Goes to the garden on the next visit |
+| Seed | 10% | Goes to the garden on the next visit |
+| Hat | 10% | Goes to the garden on the next visit |
+| Chao egg | 5% | Goes to the garden on the next visit |
 
 - Fruit, seeds and hats are the ones SA2B’s black market sells. Common ones come up 60% of the time, uncommon 28%, rare 10% and legendary 2%, going by [their price](https://chao-island.com/info-center/kindergarten/black-market.html).
 - Eggs have rarities of their own: common 70%, uncommon 22%, rare 7% (shiny) and legendary 1% (the rarest shiny ones, and gold, silver and jewel eggs).

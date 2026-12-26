@@ -184,9 +184,9 @@ class HaulTest {
         val random = Random(4)
         val won = List(n) { config.special.roll(random) }
         fun share(type: ItemType) = won.count { it.type == type } / n.toDouble()
-        assertEquals(0.85, share(ItemType.FRUIT), 0.01)
-        for (rare in listOf(ItemType.SEED to 0.06, ItemType.HAT to 0.06, ItemType.EGG to 0.03)) assertEquals(rare.second, share(rare.first), 0.003)
-        val eggs = won.filter { it.type == ItemType.EGG }.groupingBy { config.special.rarity(it) }.eachCount().mapValues { it.value / (n * 0.03) }
+        assertEquals(0.75, share(ItemType.FRUIT), 0.01)
+        for (rare in listOf(ItemType.SEED to 0.10, ItemType.HAT to 0.10, ItemType.EGG to 0.05)) assertEquals(rare.second, share(rare.first), 0.003)
+        val eggs = won.filter { it.type == ItemType.EGG }.groupingBy { config.special.rarity(it) }.eachCount().mapValues { it.value / (n * 0.05) }
         assertEquals(0.70, eggs.getValue("common"), 0.05)
         assertEquals(0.07, eggs.getValue("rare"), 0.02)
         assertTrue(eggs.getValue("legendary") < 0.03)
