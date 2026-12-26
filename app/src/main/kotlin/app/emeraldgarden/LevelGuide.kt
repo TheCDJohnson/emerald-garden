@@ -60,11 +60,13 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     /** Goes to [act], from power-on or from the end of another act. */
     fun start(act: Act) {
         this.act = act
+        val wasPlaying = phase == LevelPhase.PLAYING
         phase = LevelPhase.STARTING
         asked = false
         frames = 0
         // After an act the game is about to load its own next one. Ask before it gets there.
-        if (mode() == p.levelMode) ask()
+        // An act given up while its title card is still up is different: the game is loading it and would forget the request, so it waits.
+        if (mode() == p.levelMode && !(titleCard() && wasPlaying)) ask()
     }
 
     /** The app put the game back to the start of the act. */
@@ -90,6 +92,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         pressStart = false
         when {
             mode() != p.levelMode -> pressStart = frames % START_EVERY < START_HELD
+            // A paused game does not look at the request until it goes on.
+            !titleCard() && asked && ram.u16(p.paused) != 0 -> pressStart = frames % START_EVERY < START_HELD
             titleCard() && inAct() -> {
                 ram.write(p.lives, p.startLives, 1)
                 phase = LevelPhase.PLAYING

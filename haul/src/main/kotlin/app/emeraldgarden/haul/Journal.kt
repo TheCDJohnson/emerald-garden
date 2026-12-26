@@ -19,7 +19,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
     private data class State(
         val pending: List<Item> = emptyList(), val rings: Int = 0, val attempts: Map<String, Snapshot> = emptyMap(),
         val visit: Visit? = null, val lastCleared: String? = null, val special: List<Item> = emptyList(), val emblems: Int = 0,
-        val bank: Int = 0,
+        val bank: Int = 0, val recent: List<String> = emptyList(),
     )
     private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>)
 
@@ -38,6 +38,13 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
 
     /** The act cleared last, or null when nobody has cleared one yet. */
     val lastCleared: String? get() = read().lastCleared
+
+    /** The acts played, the latest last, each once. */
+    val recent: List<String> get() = read().recent
+
+    fun levelStarted(act: String) = change { it.copy(recent = (it.recent - act + act).takeLast(RECENT)) }
+    /** The player did not want [act] and hardly played it, so it does not count. */
+    fun levelSkipped(act: String) = change { it.copy(recent = it.recent - act) }
 
     /** What checkpoints kept the last time this act was left unfinished. */
     fun attempt(act: String): Snapshot = read().attempts[act] ?: Snapshot.EMPTY
@@ -93,8 +100,9 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             root.optString("lastCleared").ifEmpty { null },
             // These two are missing in a journal from version 0.6 or older.
             root.items("special"), root.optInt("emblems"),
-            // Missing in a journal from version 0.8 or older.
+            // These two are missing in a journal from version 0.8 or older.
             root.optInt("bank"),
+            root.optJSONArray("recent")?.strings() ?: listOfNotNull(root.optString("lastCleared").ifEmpty { null }),
         )
     }
 
@@ -108,6 +116,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             .put("special", JSONArray(s.special.map(Item::toString)))
             .put("emblems", s.emblems)
             .put("bank", s.bank)
+            .put("recent", JSONArray(s.recent))
             .put("attempts", JSONObject(s.attempts.mapValues { it.value.toJson() }))
         s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)
             .put("special", JSONArray(it.special.map(Item::toString)))) }
@@ -115,5 +124,10 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         val fresh = File(file.path + ".new")
         FileOutputStream(fresh).use { it.write(root.toString().toByteArray()); it.fd.sync() }
         check(fresh.renameTo(file)) { "Could not save the journal." }
+    }
+
+    private companion object {
+        /** More than is needed to keep levels from coming back, so a skipped one leaves enough of the others. */
+        const val RECENT = 30
     }
 }

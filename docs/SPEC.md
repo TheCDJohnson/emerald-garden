@@ -255,6 +255,8 @@ The app opens on a home screen with three ways to play: pick a level, play a ran
 
 - **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Random never picks a boss act, a bonus stage or a special stage.
+- Random never picks one of the last 5 levels played.
+- A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
 - A picked or random level starts at its beginning with empty slots, and follows the same drop, checkpoint and garden rules as any other level.
 - A level started from here never overwrites the player’s progress in that game’s normal playthrough.

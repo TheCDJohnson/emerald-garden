@@ -15,6 +15,11 @@ interface LevelActions {
     var invincible: Boolean
     /** Locks the item in a slot, or lets it go again. */
     fun lockItem(slot: Int)
+    /** Gives up this level for another random one. */
+    fun reroll()
+    val canReroll: Boolean
+    /** There is something to lose in this level. */
+    val playing: Boolean
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
     fun home()
@@ -39,6 +44,10 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val slots = SlotsView(context, slotCount, actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
+    private val reroll = Ui.button(context, REROLL, onClick = ::askReroll)
+    private val calmDown = Runnable { sure(false) }
+    private var sure = false
+    private var actName = ""
     private val level = page()
     private val cheats = page()
     private val end = page()
@@ -71,7 +80,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(hint, 2)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(Ui.row(context, *listOfNotNull(
-                Ui.button(context, "Cheats") { show(cheats) }, actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) },
+                Ui.button(context, "Cheats") { show(cheats) }, if (actions.canReroll) reroll else null,
+                actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) },
                 Ui.button(context, "Quit", onClick = actions::home),
             ).toTypedArray()), 6)
         }
@@ -111,7 +121,26 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         cheating.visibility = if (on) View.VISIBLE else View.GONE
     }
 
+    /** One tap at the start of a level, and a second one to confirm when there is something to lose. */
+    private fun askReroll() {
+        if (actions.playing && !sure) return sure(true)
+        sure(false)
+        actions.reroll()
+    }
+
+    private fun sure(on: Boolean) {
+        sure = on
+        reroll.text = if (on) "Sure?" else REROLL
+        Ui.choose(reroll, on)
+        removeCallbacks(calmDown)
+        if (on) postDelayed(calmDown, SURE_MS)
+    }
+
     fun show(s: LevelStatus) {
+        // A tap meant for one level must not give up the next.
+        if (s.act.name != actName) { actName = s.act.name; sure(false) }
+        reroll.isEnabled = s.phase == LevelPhase.PLAYING
+        reroll.alpha = if (reroll.isEnabled) 1f else 0.4f
         name.text = s.act.name
         numbers.text = if (s.phase == LevelPhase.STARTING) "Loading" else "%d:%02d   Rings %d   Lives %d".format(s.minutes, s.seconds, s.rings, s.lives)
         track.show(s.act, if (s.phase == LevelPhase.STARTING) 0f else s.progress, s.checkpoints)
@@ -168,5 +197,10 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         endChoices.below(buttons.first(), 0)
         if (buttons.size > 1) endChoices.below(Ui.row(context, *buttons.drop(1).toTypedArray()), 8)
         show(end)
+    }
+
+    private companion object {
+        const val REROLL = "Reroll"
+        const val SURE_MS = 3000L
     }
 }

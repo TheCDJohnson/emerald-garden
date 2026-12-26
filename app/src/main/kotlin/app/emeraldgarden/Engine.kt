@@ -65,6 +65,8 @@ class Engine(
     fun start(act: Act, kept: Snapshot) { prepare(act, kept); thread.start() }
     /** After an act or a game over: goes to [act]. */
     fun next(act: Act, kept: Snapshot) = command { prepare(act, kept) }
+    /** In the middle of an act: gives it up for [act]. Too late once the act has ended. */
+    fun reroll(act: Act, kept: Snapshot) = command { if (guide.phase == LevelPhase.PLAYING) { log("gave up ${this.act.name}"); prepare(act, kept) } }
     /** After a game over: the same act from its start, with what the last checkpoint kept. */
     fun retry() = command {
         if (hasStart && Core.load()) { haul!!.death(); guide.restarted(); log("trying again") }

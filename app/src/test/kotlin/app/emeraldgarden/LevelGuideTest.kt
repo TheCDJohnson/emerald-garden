@@ -51,7 +51,9 @@ class LevelGuideTest {
                     write(p.gameMode, p.levelMode, 1)
                     write(o.routine, o.playing, 1)
                 }
-                mode == p.levelMode && u16(p.restart) != 0 -> load()
+                // A paused game looks at nothing but the Start button.
+                mode == p.levelMode && u16(p.paused) != 0 && guide.pressStart -> write(p.paused, 0, 2)
+                mode == p.levelMode && u16(p.paused) == 0 && u16(p.restart) != 0 -> load()
                 mode == p.levelMode && u16(p.paused) == 0 && !frozen -> u16(o.safeTime).let { write(p.frameCounter, u16(p.frameCounter) + 1, 2); if (it > 0) write(o.safeTime, it - 1, 2) }
             }
             guide.onFrame()
@@ -241,9 +243,54 @@ class LevelGuideTest {
     }
 
     @Test fun onlyTheVeryFirstLevelIsFixed() {
-        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, null, Random(it))) }
-        val first = (1..500).map { LevelPicker.next(p, true, null, Random(it)).key }.toSet()
+        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, emptyList(), 5, random = Random(it))) }
+        val first = (1..500).map { LevelPicker.next(p, true, emptyList(), 5, random = Random(it)).key }.toSet()
         assertEquals(p.acts.map { it.key }.toSet(), first)
-        assertTrue((1..500).none { LevelPicker.next(p, true, p.firstAct.key, Random(it)) == p.firstAct })
+    }
+
+    @Test fun noLevelComesBackWithinFive() {
+        val random = Random(3)
+        val played = mutableListOf<String>()
+        repeat(2000) { played += LevelPicker.next(p, true, played, 5, random = random).key }
+        assertTrue(played.windowed(6).all { it.toSet().size == 6 })
+        assertEquals("all of them still come up", p.acts.size, played.toSet().size)
+    }
+
+    @Test fun rerollsGoThroughWhatIsLeftBeforeAnythingComesBack() {
+        val keys = p.acts.map { it.key }
+        val recent = keys.take(5)
+        for (seed in 1..100) {
+            val random = Random(seed)
+            val skipped = mutableListOf<String>()
+            repeat(keys.size - 5) { skipped += LevelPicker.next(p, true, recent, 5, skipped, random).key }
+            assertEquals("each of the others once", keys.drop(5).toSet(), skipped.toSet())
+            val again = LevelPicker.next(p, true, recent, 5, skipped, random).key
+            assertTrue("still none of the last five, and not the one just turned down", again !in recent && again != skipped.last())
+        }
+        // More levels to keep apart than there are.
+        assertEquals(keys.first(), LevelPicker.next(p, true, keys, 50).key)
+    }
+
+    @Test fun anotherLevelCanStartInTheMiddleOfOne() {
+        for (paused in listOf(false, true)) {
+            val game = FakeSonic().play(p.firstAct)
+            if (paused) game.write(p.paused, 1, 2)
+            val other = act("Hill Top Act 1")
+            game.play(other)
+            assertEquals(other, game.guide.act)
+            assertEquals("the first level and the new one", 2, game.loads)
+            assertEquals(other.zone, game.u8(p.zone))
+        }
+    }
+
+    @Test fun aRequestDuringATitleCardIsNotLost() {
+        val game = FakeSonic()
+        game.guide.start(p.firstAct)
+        while (game.guide.phase == LevelPhase.STARTING) game.frame()
+        assertTrue("the title card is up", game.u8(p.gameMode) != p.levelMode)
+        val other = act("Hill Top Act 1")
+        game.play(other)
+        assertEquals(other.zone, game.u8(p.zone))
+        assertFalse(game.guide.phase == LevelPhase.BROKEN)
     }
 }

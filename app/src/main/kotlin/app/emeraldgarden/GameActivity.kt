@@ -38,6 +38,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
     private var hidden = true
+    /** The acts the player turned down since the last one they played. */
+    private val skipped = ArrayList<String>()
     private var keys = 0
     private var stick = 0
 
@@ -73,7 +75,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         return if (wide) copy else own
     }
 
-    private fun pick(p: Profile) = journal.lastCleared.let { LevelPicker.next(p, it != null, it) }
+    /** Chooses the next act and notes it as played. */
+    private fun pick(p: Profile): Act =
+        LevelPicker.next(p, journal.lastCleared != null, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
 
     override fun onSurface(surface: Surface?) = Core.surface(surface)
 
@@ -174,8 +178,23 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun nextLevel() {
         show(null)
+        skipped.clear()
         val act = pick(profile ?: return)
         engine?.next(act, journal.attempt(act.key))
+    }
+
+    /** The very first playthrough has its fixed level. */
+    override val canReroll get() = journal.lastCleared != null
+    /** True once the current act is more than a glance, so giving it up should not happen by accident. */
+    override val playing get() = status?.let { it.phase == LevelPhase.PLAYING && (it.minutes * 60 + it.seconds >= config.playedAfterSeconds || it.slots.any { s -> !s.banked }) } == true
+
+    override fun reroll() {
+        val s = status ?: return
+        if (s.phase != LevelPhase.PLAYING) return
+        if (!playing) journal.levelSkipped(s.act.key)
+        skipped += s.act.key
+        val act = pick(profile ?: return)
+        engine?.reroll(act, journal.attempt(act.key))
     }
 
     private fun retry() { show(null); engine?.retry() }

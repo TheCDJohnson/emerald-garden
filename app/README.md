@@ -12,7 +12,8 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 
 ## Play
 
-- The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss.
+- The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss, and never one of the last 5 you played.
+- **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
 - Every enemy drops an item. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.

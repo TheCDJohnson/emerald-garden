@@ -3,6 +3,8 @@
   "maxRings": 99999,
   "maxEmblems": 250,
   "gardenCountdownSeconds": 10,
+  "levelsBeforeRepeat": 5,
+  "playedAfterSeconds": 10,
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
   "crystals": ["green", "yellow", "purple", "red"],
   "special": {

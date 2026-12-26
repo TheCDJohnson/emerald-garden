@@ -8,6 +8,9 @@ enemy detection in Emerald Hill Act 1, seen on the AYN Thor on 2026-12-26. Addre
 Press Start until the game begins a level. Then write zone and act, clear the last checkpoint and set the "level inactive" flag. The
 game loads that act by itself. This is what its own score screen does to go from act to act. The app runs this part unpaced behind a cover.
 
+**Reroll** does the same in the middle of an act. A paused game does not look at the flag, so the app presses Start until it goes on. While a
+title card is up the game clears the flag as it loads, so the app waits for the level to begin and asks then.
+
 ## Follow it
 
 - **Cleared:** the zone and act change to the ones that come next in the game's level order. The game does that only after the score is counted. The app stops the game on that frame.

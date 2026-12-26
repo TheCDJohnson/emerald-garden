@@ -237,4 +237,15 @@ class HaulTest {
         journal.visitEnded(card(3)) // a crash after the save: nobody read the total
         assertEquals(4650 to 0, journal.ringTotal to journal.rings)
     }
+
+    @Test fun remembersTheLevelsPlayed() {
+        val file = File(folder.root, "journal")
+        file.writeText("""{"pending":[],"attempts":{},"lastCleared":"a"}""")
+        val journal = Journal(file)
+        assertEquals("from an older version", listOf("a"), journal.recent)
+        for (act in listOf("b", "c", "a", "d")) journal.levelStarted(act)
+        assertEquals(listOf("b", "c", "a", "d"), Journal(file).recent)
+        journal.levelSkipped("d")
+        assertEquals(listOf("b", "c", "a"), Journal(file).recent)
+    }
 }
