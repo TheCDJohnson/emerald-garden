@@ -35,12 +35,12 @@ Target time from the end of the act’s score tally to a controllable garden: 10
 
 ## Devices and user files
 
-The AYN Thor is the primary test device; the other two must work before release.
+The AYN Thor is the only test device.
 
 | Device | Priority | Notes |
 | --- | --- | --- |
 | AYN Thor | Primary | All milestones are tested here first |
-| Retroid Pocket Duo | Required | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
+| Retroid Pocket Duo | Not tested | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
 | Anbernic RG DDS | Not tested | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
 | Retroid Pocket Duo Lite | Not supported | One [preview](https://heldgames.com/guides/retroid-pocket-duo-preview) rules out GameCube emulation on it |
 

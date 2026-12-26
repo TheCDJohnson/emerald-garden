@@ -7,8 +7,8 @@ on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.
 
 | Risk test | Status |
 | --- | --- |
-| [Genesis core on ARM64](docs/phase0/1-genesis-core.md) | Passed on the AYN Thor. |
-| [Open the garden as Sonic](docs/phase0/2-garden-entry.md) | Passed on the AYN Thor. |
+| [Genesis core on ARM64](docs/phase0/1-genesis-core.md) | Passed on the AYN Thor |
+| [Open the garden as Sonic](docs/phase0/2-garden-entry.md) | Passed on the AYN Thor |
 | [Add items to Sonic's inventory](docs/phase0/3-inventory.md) | Test app ready, not run with the real game |
 
 The full plan is in [docs/SPEC.md](docs/SPEC.md).
