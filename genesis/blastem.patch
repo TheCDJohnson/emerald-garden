@@ -14,3 +14,80 @@
  	//This function is kind of gross because of the need to deal with vertical border busting via mode changes
  	uint16_t lines_max = context->inactive_start + context->border_bot + context->border_top;
  	uint32_t output_line = context->vcounter;
+--- a/genesis.c
++++ b/genesis.c
+@@ -627,35 +627,6 @@
+ 				exit_after -= elapsed;
+ 			}
+ 		}
+-		if (context->cycles > MAX_NO_ADJUST || (gen->mars && gen->mars->main->cycles > MAX_NO_ADJUST)) {
+-			uint32_t deduction = mclks - ADJUST_BUFFER;
+-			vdp_adjust_cycles(v_context, deduction);
+-			io_adjust_cycles(gen->io.ports, context->cycles, deduction);
+-			io_adjust_cycles(gen->io.ports+1, context->cycles, deduction);
+-			io_adjust_cycles(gen->io.ports+2, context->cycles, deduction);
+-			if (gen->mapper_type == MAPPER_JCART) {
+-				jcart_adjust_cycles(gen, deduction);
+-			}
+-			context->cycles -= deduction;
+-			z80_adjust_cycles(z_context, deduction);
+-			ym_adjust_cycles(gen->ym, deduction);
+-			if (gen->ym->vgm) {
+-				vgm_adjust_cycles(gen->ym->vgm, deduction);
+-			}
+-			gen->psg->cycles -= deduction;
+-			if (gen->reset_cycle != CYCLE_NEVER) {
+-				gen->reset_cycle -= deduction;
+-			}
+-			event_cycle_adjust(mclks, deduction);
+-			if (gen->expansion) {
+-				scd_adjust_cycle(gen->expansion, deduction);
+-			}
+-			if (gen->mars) {
+-				s32x_adjust_cycles(gen->mars, deduction);
+-			}
+-			gen->last_flush_cycle -= deduction;
+-			gen->last_sync_cycle -= deduction;
+-		}
+ 		if (gen->header.frame_advance) {
+ 			gen->header.frame_advance = 0;
+ 			gen->header.paused = 1;
+@@ -665,6 +636,38 @@
+ 		event_soft_flush(mclks);
+ 		gen->last_flush_cycle = mclks;
+ 	}
++	//Emerald Garden: wind the counters back only when called from the resume loop (address set), never from inside m68k_execute.
++	//That function compares the counter with its own copy of the target, so winding back in there made it run on until the
++	//counter had gone all the way round again: about 80 seconds of the game in a single frame.
++	if (address && (context->cycles > MAX_NO_ADJUST || (gen->mars && gen->mars->main->cycles > MAX_NO_ADJUST))) {
++		uint32_t deduction = mclks - ADJUST_BUFFER;
++		vdp_adjust_cycles(v_context, deduction);
++		io_adjust_cycles(gen->io.ports, context->cycles, deduction);
++		io_adjust_cycles(gen->io.ports+1, context->cycles, deduction);
++		io_adjust_cycles(gen->io.ports+2, context->cycles, deduction);
++		if (gen->mapper_type == MAPPER_JCART) {
++			jcart_adjust_cycles(gen, deduction);
++		}
++		context->cycles -= deduction;
++		z80_adjust_cycles(z_context, deduction);
++		ym_adjust_cycles(gen->ym, deduction);
++		if (gen->ym->vgm) {
++			vgm_adjust_cycles(gen->ym->vgm, deduction);
++		}
++		gen->psg->cycles -= deduction;
++		if (gen->reset_cycle != CYCLE_NEVER) {
++			gen->reset_cycle -= deduction;
++		}
++		event_cycle_adjust(mclks, deduction);
++		if (gen->expansion) {
++			scd_adjust_cycle(gen->expansion, deduction);
++		}
++		if (gen->mars) {
++			s32x_adjust_cycles(gen->mars, deduction);
++		}
++		gen->last_flush_cycle -= deduction;
++		gen->last_sync_cycle -= deduction;
++	}
+ 	gen->frame_end = vdp_cycles_to_frame_end(v_context);
+ 	context->sync_cycle = gen->frame_end;
+ 	//printf("Set sync cycle to: %d @ %d, vcounter: %d, hslot: %d\n", context->sync_cycle, context->cycles, v_context->vcounter, v_context->hslot);

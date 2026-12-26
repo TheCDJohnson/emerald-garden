@@ -132,7 +132,6 @@ Each act’s `start` value tells the app how to begin that act directly, which t
 
 - **Horizontal acts:** player position between the start and the signpost.
 - **Vertical, looping or multi-path acts:** hand-placed waypoints; progress is the furthest one reached.
-- **Boss acts:** boss hits landed, or a simple “Boss” state if hits are not readable.
 
 The bar never moves backward within an attempt.
 
@@ -253,7 +252,7 @@ The app opens on a home screen with three ways to play: pick a level, play a ran
 | Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
 
 - **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
-- Random never picks a boss act, a bonus stage or a special stage.
+- The app only offers normal stages, both in the level list and at random. Boss acts, bonus stages and special stages are left out of every game.
 - Random never picks one of the last 5 levels played.
 - A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
@@ -305,7 +304,7 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
 | 1. One loop | Sonic 2’s nine acts without a boss, plain slots, checkpoint banking, cheats menu, garden trip and return | Every item in the first milestone passes on the Thor |
 | 2. Companion screen | Home screen (pick a level, random, Chao Garden), final layout, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
-| 3. Full Sonic 2 and Sonic Advance 2 | Every act profiled, including bosses and special stages | Both games can be finished with no missed or false drops in a recorded run |
+| 3. Full Sonic 2 and Sonic Advance 2 | Every normal stage profiled, without boss acts, bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
 | 4. Remaining four games | Sonic 1, Sonic 3, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
 | 5. Release | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
 

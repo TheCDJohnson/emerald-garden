@@ -14,9 +14,9 @@ out=$root/app/src/main/jniLibs/$abi; mkdir -p "$out"
 # BlastEm builds inside its own folder, so work on a copy and keep the submodule clean.
 b=$root/build/cores/blastem-$abi; mkdir -p "$b"
 cp -ru third_party/blastem/. "$b/"; rm -f "$b/.git"
-# Our 16:9 picture. Only touches the files when something changed, so make does not start over.
-cp third_party/blastem/vdp.c "$b/vdp.c.new"; patch -s "$b/vdp.c.new" genesis/blastem.patch
-cmp -s "$b/vdp.c.new" "$b/vdp.c" || cp "$b/vdp.c.new" "$b/vdp.c"; rm "$b/vdp.c.new"
+# Our 16:9 picture and the clock fix. Only touches the files when something changed, so make does not start over.
+n=$b.new; rm -rf "$n"; mkdir "$n"; cp third_party/blastem/{vdp,genesis}.c "$n/"; patch -s -p1 -d "$n" < genesis/blastem.patch
+for f in vdp.c genesis.c; do cmp -s "$n/$f" "$b/$f" || cp "$n/$f" "$b/$f"; done; rm -r "$n"
 for f in wide.c wide.h; do cmp -s genesis/$f "$b/$f" || { cp genesis/$f "$b/$f"; touch "$b/vdp.c"; }; done
 # The linker script hides everything but libretro's functions.
 if ! grep -q 'wide_' "$b/link.T"; then sed -i 's/global: retro_\*;/global: retro_*; wide_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi

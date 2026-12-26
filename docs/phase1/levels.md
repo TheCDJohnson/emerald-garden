@@ -17,13 +17,25 @@ title card is up the game clears the flag as it loads, so the app waits for the 
 - **Checkpoint:** the last checkpoint number goes up.
 - **Death:** the player object's routine becomes 6 or more. The app then restores the slots from the last checkpoint.
 - **Game over:** the game leaves level mode.
-- **Broken:** the zone or act changes to anything else, or the frame counter stands still for 180 frames without a pause. Seen once, in
-  Aquatic Ruin Act 1 on the Thor on 2026-12-26 with version 0.4: zone, lives and position changed at once and the game froze. The game's own code
-  does not do that there, so something overwrote its memory. **The cause is not known yet.** The report now lists which parts of memory changed.
+- **Broken:** the zone or act changes to anything else, or the frame counter stands still for 180 frames without a pause. The report then lists
+  which parts of memory changed.
 - **Defeated enemy:** a slot turns from an enemy into the explosion, with status bit 7 set. Asteron explodes by itself without that bit.
 - **Rexon** is killed at its front head, which has no spawn ID, so the app uses its body's.
 
 The special stage stars are removed as they appear, so an act never leads to a special stage.
+
+## The Aquatic Ruin freeze
+
+Seen on the Thor on 2026-12-26 with versions 0.4 and 0.12, both times in Aquatic Ruin Act 1. Fixed in 0.13, not yet confirmed on the device.
+
+- BlastEm counts time in a 32-bit number that runs out after about 80 seconds of play, so it winds all its counters back shortly before that.
+- `m68k_execute` compares the counter with its own copy of the time to stop at. When the winding back happened while that function was running,
+  its copy stayed high, so it ran the game until the counter had gone all the way round: about 80 seconds of the game in one frame, without
+  buttons, and without the app's invincibility, which works once per frame. Sonic lost a life and was back at the start.
+- This only happens when the picture ends while the processor is busy, as in a slow frame. In most rounds nothing went wrong.
+- The 0.12 report fits: one frame of 10,625 ms, about 4,784 frames of 2.2 ms each. The 0.4 report has the same lost life and jump in position but
+  no long frame, so there it is only likely.
+- `genesis/blastem.patch` now winds back only between two runs of the processor. A frame of a second or more is listed in the level report.
 
 ## Invincible Sonic
 

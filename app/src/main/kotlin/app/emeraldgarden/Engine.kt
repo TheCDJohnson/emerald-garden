@@ -118,6 +118,8 @@ class Engine(
                 guide.onFrame()
                 val detect = System.nanoTime() - since
 
+                val frameMs = Core.times.getLong(0) / 1_000_000
+                if (!hidden && frameMs >= 1000) log("one frame took $frameMs ms")
                 if (guide.phase != phase) {
                     // Where "Try again" goes back to.
                     if (phase == LevelPhase.STARTING && guide.phase == LevelPhase.PLAYING) hasStart = Core.save() > 0
