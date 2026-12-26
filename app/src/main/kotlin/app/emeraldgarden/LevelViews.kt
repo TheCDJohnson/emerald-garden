@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import app.emeraldgarden.haul.Slot
+import app.emeraldgarden.haul.nextOut
 
 /** The way from the start to the signpost, with a mark for each checkpoint. */
 @SuppressLint("ViewConstructor")
@@ -48,24 +49,23 @@ class ProgressTrack(context: Context) : View(context) {
     }
 }
 
-/** The item slots, in one row where they fit at a size a finger can hit, else in two rows. */
+/** The item slots. A lock marks a locked one, and orange the one that the next drop replaces. They sit in one row where they fit at a size a finger can hit, else in two rows. */
 @SuppressLint("ViewConstructor")
-class SlotsView(context: Context, private val count: Int, private val onSlot: (Int) -> Unit) : View(context) {
+class SlotsView(context: Context, private val count: Int, private val onSlot: ((Int) -> Unit)?) : View(context) {
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * density }
+    private val shackle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ink }
     private val dashed = Paint(solid).apply { pathEffect = DashPathEffect(floatArrayOf(6 * density, 5 * density), 0f) }
     private val box = RectF()
     private var slots = emptyList<Slot>()
-    private var choosing = false
 
     init { minimumHeight = (112 * density).toInt() }
 
-    fun show(slots: List<Slot>, choosing: Boolean) {
-        if (slots == this.slots && choosing == this.choosing) return
+    fun show(slots: List<Slot>) {
+        if (slots == this.slots) return
         this.slots = slots
-        this.choosing = choosing
-        contentDescription = if (slots.isEmpty()) "No items yet" else slots.joinToString { ItemArt.name(it.item) + if (it.banked) ", safe" else "" }
+        contentDescription = if (slots.isEmpty()) "No items yet" else slots.joinToString { ItemArt.name(it.item) + (if (it.banked) ", safe" else "") + if (it.locked) ", locked" else "" }
         invalidate()
     }
 
@@ -85,43 +85,37 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: (I
 
     override fun onDraw(c: Canvas) {
         val round = 10 * density
+        val out = if (onSlot != null) slots.nextOut(count) else null
         for (i in 0 until count) {
             place(i)
             box.inset(2 * density, 2 * density)
             val slot = slots.getOrNull(i)
             fill.color = if (slot?.banked == true) Ui.card else Ui.background
             c.drawRoundRect(box, round, round, fill)
-            val line = if (slot?.banked == true) solid else dashed
-            line.color = if (choosing) Ui.warn else if (slot != null) Ui.accent else Ui.card
+            val line = if (slot?.banked == true || slot?.locked == true) solid else dashed
+            line.color = if (i == out) Ui.warn else if (slot?.locked == true) Ui.ink else if (slot != null) Ui.accent else Ui.card
             c.drawRoundRect(box, round, round, line)
             slot?.let { ItemArt.draw(c, it.item, box.centerX(), box.centerY(), box.width() * 0.68f) }
+            if (slot?.locked == true) padlock(c, box.right - box.width() * 0.17f, box.top + box.width() * 0.19f, box.width() * 0.13f)
         }
+    }
+
+    private fun padlock(c: Canvas, x: Float, y: Float, r: Float) {
+        fill.color = Ui.background
+        c.drawCircle(x, y, r * 1.55f, fill)
+        shackle.strokeWidth = r * 0.36f
+        c.drawArc(x - r * 0.55f, y - r * 1.05f, x + r * 0.55f, y + r * 0.35f, 180f, 180f, false, shackle)
+        fill.color = Ui.ink
+        c.drawRoundRect(x - r * 0.85f, y - r * 0.3f, x + r * 0.85f, y + r * 0.95f, r * 0.25f, r * 0.25f, fill)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!choosing) return false
-        if (event.action == MotionEvent.ACTION_DOWN) for (i in 0 until count) {
+        val tap = onSlot ?: return false
+        if (event.action == MotionEvent.ACTION_DOWN) for (i in slots.indices) {
             place(i)
-            if (box.contains(event.x, event.y)) onSlot(i)
+            if (box.contains(event.x, event.y)) tap(i)
         }
         return true
-    }
-}
-
-/** One item, for the "slots are full" line. [left] is the share of its time that remains. */
-@SuppressLint("ViewConstructor")
-class WaitingItem(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4 * resources.displayMetrics.density; color = Ui.warn }
-    private var item: app.emeraldgarden.haul.Item? = null
-    private var left = 0f
-
-    fun show(item: app.emeraldgarden.haul.Item?, left: Float) { this.item = item; this.left = left; invalidate() }
-
-    override fun onDraw(c: Canvas) {
-        val it = item ?: return
-        val inset = paint.strokeWidth
-        c.drawArc(inset, inset, width - inset, height - inset, -90f, 360 * left, false, paint)
-        ItemArt.draw(c, it, width / 2f, height / 2f, width * 0.6f)
     }
 }

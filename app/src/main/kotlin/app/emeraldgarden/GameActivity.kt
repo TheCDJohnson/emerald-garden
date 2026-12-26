@@ -33,6 +33,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var end: EndPage? = null
     private var endSince = 0L
     private var emblems = 0
+    private var picture = "4:3"
     private val main = Handler(Looper.getMainLooper())
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
@@ -42,19 +43,34 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        config = HaulConfig(App.asset(assets, "haul.json"))
+        config = App.config(assets)
         emblems = journal.emblems
         rom = runCatching { App.rom(this) }.getOrNull()
         profile = rom?.let { App.profile(assets, it) }
+        val game = widen()
         arrange()
         val p = profile ?: return failed("Choose your Sonic 2 file again on the home screen.")
         val dir = File(cacheDir, "core").apply { mkdirs() }
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, App.romFile(this).path, dir.path, Core.ram, Core.times) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, game.path, dir.path, Core.ram, Core.times, if (wide) p.wide.numbers else null) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             val act = pick(p)
             it.start(act, journal.attempt(act.key))
         }
+    }
+
+    /** Sets [wide], and gives the game file to play: for 16:9 a changed copy in the cache. */
+    private fun widen(): File {
+        val own = App.romFile(this)
+        val r = rom
+        val p = profile
+        if (r == null || p == null) return own
+        if (!intent.getBooleanExtra(EXTRA_WIDE, true)) return own
+        val copy = File(cacheDir, "wide.md")
+        val problem = runCatching { copy.writeBytes(p.wide.apply(r.bytes)) }.exceptionOrNull()
+        wide = problem == null
+        picture = if (wide) "16:9" else "4:3, because of ${problem?.message}"
+        return if (wide) copy else own
     }
 
     private fun pick(p: Profile) = journal.lastCleared.let { LevelPicker.next(p, it != null, it) }
@@ -78,7 +94,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {
         swapScreens = if (canSwap) ::swap else null
-        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.emblems(emblems); status?.let(p::show); end?.let(p::end) }
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, emblems, journal.ringTotal); status?.let(p::show); end?.let(p::end) }
     }
 
     // ---- what the engine says ----
@@ -90,9 +106,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val prize = config.special.roll(Random.Default)
         val problem = runCatching { journal.actCleared(act.key, items, rings, prize) }.exceptionOrNull()
         runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else {
+            val had = emblems
             emblems = journal.emblems
-            show(clearedPage(items.size, rings, Reel.of(prize, config.special, SystemClock.uptimeMillis())))
-            panel?.emblems(emblems)
+            show(clearedPage(items.size, rings, emblems > had, Reel.of(prize, config.special, SystemClock.uptimeMillis())))
+            panel?.tally(emblems, minOf(had + 1, config.maxEmblems), journal.ringTotal)
         } }
     }
 
@@ -111,13 +128,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         report()
     }
 
-    private fun clearedPage(count: Int, rings: Int, reel: Reel): EndPage {
+    private fun clearedPage(count: Int, rings: Int, emblem: Boolean, reel: Reel): EndPage {
         val name = status?.act?.name.orEmpty()
         val waiting = journal.pending.size
         val next = "Next level" to ::nextLevel
         val home = "Home screen" to ::home
         val allRings = journal.rings
-        val found = if (count + rings == 0) "Nothing to take along this time." else "You got ${App.haul(count, rings)}."
+        val found = "You got " + listOfNotNull(App.haul(count, rings).ifEmpty { null }, if (emblem) "an emblem for clearing it" else null).joinToString(", and ").ifEmpty { "nothing this time" } + "."
         return if (App.disc(this) == null)
             EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home), reel = reel)
         else EndPage("$name cleared", found + if (waiting > count || allRings > rings) " With the levels before: ${App.haul(waiting, allRings)}." else "",
@@ -176,13 +193,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override var invincible: Boolean
         get() = prefs.getBoolean("invincible", false)
         set(on) { prefs.edit().putBoolean("invincible", on).apply(); engine?.invincible = on }
-    override fun swapItem(slot: Int) { engine?.swap(slot) }
+    override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
     override fun home() { countdown = null; finish() }
 
     private fun report() {
         val s = status ?: return
-        Report.write(this, CORE, rom ?: return, profile ?: return, invincible, s)
+        Report.write(this, CORE, picture, rom ?: return, profile ?: return, invincible, s)
     }
 
     override fun onStart() {
@@ -244,20 +261,22 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         return true
     }
 
-    private companion object {
-        const val CORE = "blastem"
-        const val END_WAIT_MS = 800L
+    companion object {
+        /** Show the picture 16:9. */
+        const val EXTRA_WIDE = "wide"
+        private const val CORE = "blastem"
+        private const val END_WAIT_MS = 800L
 
         // Bits are libretro's joypad button numbers.
-        const val PAD_SOUTH = 1 shl 0
-        const val PAD_WEST = 1 shl 1
-        const val PAD_SELECT = 1 shl 2
-        const val PAD_START = 1 shl 3
-        const val PAD_UP = 1 shl 4
-        const val PAD_DOWN = 1 shl 5
-        const val PAD_LEFT = 1 shl 6
-        const val PAD_RIGHT = 1 shl 7
-        const val PAD_EAST = 1 shl 8
-        const val PAD_NORTH = 1 shl 9
+        private const val PAD_SOUTH = 1 shl 0
+        private const val PAD_WEST = 1 shl 1
+        private const val PAD_SELECT = 1 shl 2
+        private const val PAD_START = 1 shl 3
+        private const val PAD_UP = 1 shl 4
+        private const val PAD_DOWN = 1 shl 5
+        private const val PAD_LEFT = 1 shl 6
+        private const val PAD_RIGHT = 1 shl 7
+        private const val PAD_EAST = 1 shl 8
+        private const val PAD_NORTH = 1 shl 9
     }
 }

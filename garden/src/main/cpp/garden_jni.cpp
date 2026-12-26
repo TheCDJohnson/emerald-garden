@@ -259,7 +259,9 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 #define FN(name) Java_app_emeraldgarden_Dolphin_##name
 
 // Once per process. card is a folder of .gci files, or a whole card image ending in .raw.
-JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir, jstring card, jstring backend)
+// wide shows the picture 16:9 and switches on the codes in the user folder's GameSettings.
+JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir, jstring card, jstring backend,
+                              jboolean wide)
 {
   File::SetSysDirectory(JString(env, sys_dir));
   UICommon::SetUserDirectory(JString(env, user_dir));
@@ -277,6 +279,8 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   Config::SetBase(Config::MAIN_WIIMOTE_CONTINUOUS_SCANNING, false);
   Config::SetBase(Config::MAIN_GFX_BACKEND, JString(env, backend));
   Config::SetBase(Config::GFX_EFB_SCALE, 1);
+  Config::SetBase(Config::GFX_ASPECT_RATIO, wide ? AspectMode::ForceWide : AspectMode::Auto);
+  Config::SetBase(Config::MAIN_ENABLE_CHEATS, static_cast<bool>(wide));
   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::AsynchronousUberShaders);
   Config::SetBase(Config::GetInfoForSIDevice(0), SerialInterface::SIDEVICE_GC_CONTROLLER);
 

@@ -8,30 +8,43 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import app.emeraldgarden.haul.SpecialItems
 
-/** The player's emblems, for the corner of a screen. */
+/** The corner of a screen: the player's rings, and their emblems on the ribbon of an emblem. */
 @SuppressLint("ViewConstructor")
-class EmblemTally(context: Context) : LinearLayout(context) {
-    private val count: TextView = Ui.text(context, "", 18f, Ui.ink, true)
+class Tally(context: Context) : LinearLayout(context) {
+    private val rings: TextView = Ui.text(context, "0", 18f, Ui.ink, true)
+    private var emblems = 0
+    private val number = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val badge = object : View(context) {
+        override fun onDraw(c: Canvas) {
+            ItemArt.emblem(c, width / 2f, height / 2f, width.toFloat())
+            number.textSize = width * 0.17f
+            c.drawText("$emblems", width / 2f, height * EmblemPixels.RIBBON - (number.ascent() + number.descent()) / 2, number)
+        }
+    }
 
     init {
         gravity = Gravity.CENTER_VERTICAL
-        val size = Ui.dp(context, 24)
+        val size = Ui.dp(context, 20)
         addView(object : View(context) {
-            override fun onDraw(c: Canvas) = ItemArt.draw(c, SpecialItems.EMBLEM, width / 2f, height / 2f, width.toFloat())
+            override fun onDraw(c: Canvas) = ItemArt.ring(c, width / 2f, height / 2f, width / 2f)
         }, LayoutParams(size, size))
-        addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6) })
+        addView(rings, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 5); marginEnd = Ui.dp(context, 10) })
+        val wide = Ui.dp(context, 76)
+        addView(badge, LayoutParams(wide, wide * EmblemPixels.HEIGHT / EmblemPixels.WIDTH))
     }
 
-    fun show(emblems: Int) {
-        count.text = "%,d".format(emblems)
-        contentDescription = if (emblems == 1) "1 emblem" else "$emblems emblems"
+    fun show(emblems: Int, rings: Int) {
+        this.rings.text = "%,d".format(rings)
+        this.emblems = emblems
+        badge.invalidate()
+        contentDescription = "${App.haul(0, rings).ifEmpty { "No rings" }}, " + if (emblems == 1) "1 emblem" else "$emblems emblems"
     }
 }
 

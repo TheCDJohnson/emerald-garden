@@ -1,0 +1,22 @@
+// A 16:9 picture from a console that draws 320 pixels a line. See wide.c.
+#ifndef EG_WIDE_H
+#define EG_WIDE_H
+#include <stdint.h>
+
+#define WIDE_W 400
+#define WIDE_H 224
+
+struct wide_config {
+    const uint16_t *ram;           // the console's work RAM, each word in the host's order. NULL turns this off
+    uint16_t mode_at, mode;        // where the game keeps its mode, and the mode in a running level
+    uint16_t zone_at;
+    uint16_t camera_x, camera_y;   // of the level
+    uint16_t back_x, back_y, back2_x;  // of the background, and of its second layer
+    uint16_t layout, blocks;
+    uint32_t back_follows;         // one bit per zone whose background is drawn a column at a time
+};
+
+void wide_setup(const struct wide_config *config);
+// The last frame, WIDE_W x WIDE_H, or NULL when it was not a level.
+const uint32_t *wide_frame(void);
+#endif

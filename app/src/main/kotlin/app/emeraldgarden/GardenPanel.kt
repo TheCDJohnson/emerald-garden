@@ -10,11 +10,12 @@ import app.emeraldgarden.Ui.below
 /** What the second screen shows during a garden visit. */
 class GardenStatus(
     val phase: GardenPhase, val fps: Float, val speed: Float,
-    val items: String, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
+    val items: String, val rings: Int, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
 )
 
 @SuppressLint("ViewConstructor")
-class GardenPanel(context: Context, emblems: Int, onSwap: (() -> Unit)?, onShare: () -> Unit, onQuit: () -> Unit) : ScrollView(context) {
+class GardenPanel(context: Context, private val emblems: Int, onSwap: (() -> Unit)?, onShare: () -> Unit, onQuit: () -> Unit) : ScrollView(context) {
+    private val tally = Tally(context)
     private val phase = Ui.text(context, "Getting Dolphin ready", 26f, Ui.accent, true)
     private val problem = Ui.text(context, "", 15f, Ui.warn, true).apply { visibility = GONE }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
@@ -29,7 +30,7 @@ class GardenPanel(context: Context, emblems: Int, onSwap: (() -> Unit)?, onShare
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            below(Ui.spread(context, phase, EmblemTally(context).apply { show(emblems) }), 0)
+            below(Ui.spread(context, phase, tally), 0)
             below(problem, 6)
             below(speed, 10)
             below(facts, 2)
@@ -42,6 +43,7 @@ class GardenPanel(context: Context, emblems: Int, onSwap: (() -> Unit)?, onShare
     }
 
     fun show(s: GardenStatus) {
+        tally.show(emblems, s.rings)
         phase.text = if (s.saving) "Saving your garden" else s.phase.text
         quit.text = when {
             s.saving -> "Saving"

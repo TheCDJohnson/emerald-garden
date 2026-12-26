@@ -82,6 +82,13 @@ class GardenProfile(json: String) {
     val stockTimer = stock.getInt("timer")
     val stockMax = stock.getInt("max")
 
+    /** Dolphin's settings file for this game, with the code for a 16:9 picture switched on. */
+    val wideSettings: String = root.getJSONObject("wide").let { w ->
+        val name = "$" + w.getString("name")
+        val lines = w.getJSONArray("code").let { a -> (0 until a.length()).map(a::getString) }
+        (listOf("[Gecko]", name) + lines + listOf("[Gecko_Enabled]", name)).joinToString("\n", postfix = "\n")
+    }
+
     /** The rings from all stages together, which the black market takes as money. Part of the main save. */
     val ringTotal = root.getJSONObject("rings").hex("total")
     val ringMax = root.getJSONObject("rings").getInt("max")

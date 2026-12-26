@@ -9,12 +9,12 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.emeraldgarden.Ui.below
-import app.emeraldgarden.haul.SpecialItems
 
 /** What the player can do on the second screen during and after a level. */
 interface LevelActions {
     var invincible: Boolean
-    fun swapItem(slot: Int)
+    /** Locks the item in a slot, or lets it go again. */
+    fun lockItem(slot: Int)
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
     fun home()
@@ -36,25 +36,15 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val track = ProgressTrack(context)
     private val count = Ui.text(context, "", 16f, Ui.dim)
     private val cheating = Ui.text(context, "Invincible", 16f, Ui.warn, true)
-    private val slots = SlotsView(context, slotCount, actions::swapItem)
-    private val waiting = WaitingItem(context)
-    private val waitingText = Ui.text(context, "", 16f, Ui.warn, true)
-    private val waitingRow = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        val size = Ui.dp(context, 48)
-        addView(waiting, LinearLayout.LayoutParams(size, size))
-        addView(waitingText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 10) })
-        visibility = View.INVISIBLE
-    }
-    /** Gives way to [waitingRow] while an item waits, so the slots never move under a finger. */
-    private val facts = Ui.spread(context, count, numbers)
+    private val slots = SlotsView(context, slotCount, actions::lockItem)
+    private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
     private val level = page()
     private val cheats = page()
     private val end = page()
     private val endTitle = Ui.text(context, "", 26f, Ui.accent, true)
     private val endText = Ui.text(context, "", 17f, Ui.dim)
-    private val endSlots = SlotsView(context, slotCount) {}
+    private val endSlots = SlotsView(context, slotCount, null)
     private val machine = MachineWindow(context, ::prize)
     private val prizeText = Ui.text(context, "", 13f, Ui.ink, true).apply { gravity = Gravity.CENTER; setLines(2) }
     private val special = LinearLayout(context).apply {
@@ -63,9 +53,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         addView(machine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 2) })
         below(prizeText, 2)
     }
-    private val tallies = List(2) { EmblemTally(context) }
+    private val tallies = List(2) { Tally(context) }
     private var reel: Reel? = null
     private var emblems = 0
+    private var emblemsSoFar = 0
+    private var rings = 0
     private var counting: Pair<TextView, (Float) -> Unit>? = null
     private var countingLabel = ""
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -75,8 +67,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         level.apply {
             below(Ui.spread(context, name, cheating, tallies[0]), 0)
             addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 36)).apply { topMargin = Ui.dp(context, 4) })
-            addView(FrameLayout(context).apply { addView(facts); addView(waitingRow) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 48)).apply { topMargin = Ui.dp(context, 4) })
+            below(Ui.spread(context, count, numbers), 2)
+            below(hint, 2)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(Ui.row(context, *listOfNotNull(
                 Ui.button(context, "Cheats") { show(cheats) }, actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) },
@@ -124,13 +116,15 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         numbers.text = if (s.phase == LevelPhase.STARTING) "Loading" else "%d:%02d   Rings %d   Lives %d".format(s.minutes, s.seconds, s.rings, s.lives)
         track.show(s.act, if (s.phase == LevelPhase.STARTING) 0f else s.progress, s.checkpoints)
         val safe = s.slots.count { it.banked }
-        count.text = "Items ${s.slots.size} of $slotCount" + if (safe > 0) ", $safe safe" else ""
-        slots.show(s.slots, s.waiting != null)
-        waiting.show(s.waiting, s.waitingLeft)
-        waitingRow.visibility = if (s.waiting != null) View.VISIBLE else View.INVISIBLE
-        facts.visibility = if (s.waiting != null) View.INVISIBLE else View.VISIBLE
-        s.waiting?.let { waitingText.text = "Your slots are full. Tap an item to trade it for this ${ItemArt.name(it).lowercase()}." }
-        endSlots.show(s.slots, false)
+        val locked = s.slots.count { it.locked }
+        count.text = "Items ${s.slots.size} of $slotCount" + (if (safe > 0) ", $safe safe" else "") + if (locked > 0) ", $locked locked" else ""
+        slots.show(s.slots)
+        hint.text = when {
+            s.slots.size < slotCount -> "Tap an item to lock it."
+            locked == slotCount -> "Every item is locked, so new drops are lost. Tap one to unlock it."
+            else -> "Full. The next drop replaces the orange slot. Tap an item to lock it."
+        }
+        endSlots.show(s.slots)
     }
 
     /** Shows on the first choice how much of its time has passed. */
@@ -141,12 +135,12 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         if (button.text != text) button.text = text
     }
 
-    /** The number of emblems, for the corner. One that the machine is about to show counts only when its reel stops. */
-    fun emblems(count: Int) { emblems = count; tally() }
+    /** The counters for the corner. While the machine still runs they show [emblemsSoFar], so it can surprise. */
+    fun tally(emblems: Int, emblemsSoFar: Int, rings: Int) { this.emblems = emblems; this.emblemsSoFar = emblemsSoFar; this.rings = rings; tally() }
 
     private fun tally() {
-        val coming = reel?.let { it.prize == SpecialItems.EMBLEM && !it.done(SystemClock.uptimeMillis()) } == true
-        tallies.forEach { it.show(emblems - if (coming) 1 else 0) }
+        val running = reel?.done(SystemClock.uptimeMillis()) == false
+        tallies.forEach { it.show(if (running) emblemsSoFar else emblems, rings) }
     }
 
     /** The reel has stopped. */

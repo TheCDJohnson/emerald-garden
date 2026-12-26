@@ -32,16 +32,16 @@ he stood, and further back if he dies there again.
 
 Counts, checkpoints, start and signpost come from the object layouts. Acts with a boss and Sky Chase are left out.
 
-| Act | Enemies | Items per enemy |
-| --- | --- | --- |
-| Emerald Hill 1 | 32 | 0.28 |
-| Chemical Plant 1 | 13 | 0.69 |
-| Aquatic Ruin 1 | 38 | 0.24 |
-| Casino Night 1 | 2 | 2.00 |
-| Hill Top 1 | 9 | 1.00 |
-| Mystic Cave 1 | 18 | 0.50 |
-| Oil Ocean 1 | 22 | 0.41 |
-| Metropolis 1 | 34 | 0.26 |
-| Metropolis 2 | 31 | 0.29 |
+| Act | Enemies |
+| --- | --- |
+| Emerald Hill 1 | 32 |
+| Chemical Plant 1 | 13 |
+| Aquatic Ruin 1 | 38 |
+| Casino Night 1 | 2 |
+| Hill Top 1 | 9 |
+| Mystic Cave 1 | 18 |
+| Oil Ocean 1 | 22 |
+| Metropolis 1 | 34 |
+| Metropolis 2 | 31 |
 
-Casino Night has only two enemies, so the limit of 2 items each gives at most 4 items there.
+Every enemy drops one item, so Casino Night gives at most 2.

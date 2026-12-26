@@ -15,7 +15,7 @@ import kotlin.random.Random
 /** What the bottom screen shows. A new one is made a few times a second and at every change of the items. */
 class LevelStatus(
     val phase: LevelPhase, val act: Act, val minutes: Int, val seconds: Int, val rings: Int, val lives: Int,
-    val progress: Float, val checkpoints: Int, val slots: List<Slot>, val waiting: Item?, val waitingLeft: Float,
+    val progress: Float, val checkpoints: Int, val slots: List<Slot>,
     val defeated: Int, val timing: Timing, val events: List<String>,
 )
 
@@ -69,7 +69,7 @@ class Engine(
     fun retry() = command {
         if (hasStart && Core.load()) { haul!!.death(); guide.restarted(); log("trying again") }
     }
-    fun swap(slot: Int) = command { haul?.swap(slot) }
+    fun lock(slot: Int) = command { haul?.lock(slot) }
 
     private fun command(run: () -> Unit) {
         commands.add(run)
@@ -78,7 +78,7 @@ class Engine(
 
     private fun prepare(act: Act, kept: Snapshot) {
         this.act = act
-        haul = Haul(config, act.enemyCount, Random.Default, kept)
+        haul = Haul(config, Random.Default, kept)
         hasStart = false
         guide.start(act)
     }
@@ -114,7 +114,6 @@ class Engine(
                 frameNumber++
                 val since = System.nanoTime()
                 guide.onFrame()
-                if (guide.phase == LevelPhase.PLAYING) haul!!.tick(1 / fps)
                 val detect = System.nanoTime() - since
 
                 if (guide.phase != phase) {
@@ -174,7 +173,7 @@ class Engine(
         val h = haul!!
         return LevelStatus(
             guide.phase, guide.act, ram.u8(profile.timerMinute), ram.u8(profile.timerSecond), ram.u16(profile.rings), ram.u8(profile.lives),
-            guide.act.progress(ram.u16(profile.player.x)), guide.checkpoints, h.slots, h.waiting, h.waitingLeft.toFloat(),
+            guide.act.progress(ram.u16(profile.player.x)), guide.checkpoints, h.slots,
             guide.defeated, timing, events.toList(),
         )
     }

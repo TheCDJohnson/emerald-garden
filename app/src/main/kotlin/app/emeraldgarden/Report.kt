@@ -33,11 +33,12 @@ object Report {
         return text
     }
 
-    fun write(context: Context, core: String, rom: Rom, profile: Profile, cheat: Boolean, s: LevelStatus): String {
+    fun write(context: Context, core: String, picture: String, rom: Rom, profile: Profile, cheat: Boolean, s: LevelStatus): String {
         val t = s.timing
         val text = buildString {
             append(device(context))
             appendLine("Emulator: $core")
+            appendLine("Picture: $picture")
             appendLine("Game: ${rom.title}, ${rom.version}")
             appendLine("SHA-1: ${rom.sha1}")
             appendLine("Profile: ${profile.id}")
@@ -49,7 +50,7 @@ object Report {
             appendLine()
             appendLine("Now: ${s.act.name}, ${s.phase}, %.0f%% of the way, checkpoint ${s.checkpoints}, rings ${s.rings}, lives ${s.lives}".format(s.progress * 100))
             appendLine("Enemies defeated: ${s.defeated} of ${s.act.enemyCount}. Invincible Sonic: ${if (cheat) "on" else "off"}")
-            appendLine("Items: ${s.slots.joinToString { it.item.name + if (it.banked) " (safe)" else "" }.ifEmpty { "none" }}")
+            appendLine("Items: ${s.slots.joinToString { it.item.name + (if (it.banked) " (safe)" else "") + if (it.locked) " (locked)" else "" }.ifEmpty { "none" }}")
             appendLine("Events, in seconds of play:")
             s.events.forEach { appendLine(it) }
         }

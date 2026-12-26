@@ -52,6 +52,16 @@
       "egg:emerald egg": 58, "egg:amethyst egg": 59
     }
   },
+  "wide": {
+    "name": "16:9 Widescreen",
+    "status": "UNVERIFIED on a device: a Gecko code from Dolphin's own list for this game. Its addresses match the camera, menu and visibility code in the decompilation",
+    "code": [
+      "C211287C 00000002", "FC40E890 C0620000", "EC4300B2 00000000", "04121AD8 60000000",
+      "04121ADC 38600000", "040329FC 60000000", "04032A00 38600000", "041219BC 60000000",
+      "041219C0 38600000", "043B6520 3FAAAAAA", "C211F59C 00000002", "C043004C C0620000",
+      "EC4300B2 00000000"
+    ]
+  },
   "kinds": {
     "animal:penguin": 0, "animal:seal": 1, "animal:otter": 2, "animal:rabbit": 3, "animal:cheetah": 4, "animal:warthog": 5, "animal:bear": 6,
     "animal:tiger": 7, "animal:gorilla": 8, "animal:peacock": 9, "animal:parrot": 10, "animal:condor": 11, "animal:skunk": 12, "animal:sheep": 13,

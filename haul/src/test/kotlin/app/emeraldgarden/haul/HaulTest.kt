@@ -10,59 +10,35 @@ import kotlin.random.Random
 class HaulTest {
     @get:Rule val folder = TemporaryFolder()
     private val config = HaulConfig(File("../config/haul.json").readText())
-    private fun haul(enemies: Int, seed: Int = 1, start: Snapshot = Snapshot.EMPTY) = Haul(config, enemies, Random(seed), start)
+    private fun haul(seed: Int = 1, start: Snapshot = Snapshot.EMPTY) = Haul(config, Random(seed), start)
 
-    @Test fun dropsMatchTheRate() {
-        fun items(enemies: Int, beaten: Int) = haul(enemies).also { h -> repeat(beaten, h::enemyDefeated) }.slots.size
-        for (enemies in 5..60) for (beaten in 0..enemies)
-            assertEquals("$beaten of $enemies", config.rate(enemies) * beaten, items(enemies, beaten).toDouble(), 0.5 + 1e-9)
-        for (enemies in 5..60) assertEquals("all $enemies", 9, items(enemies, enemies))
-        assertEquals(2, items(2, 1))
-        assertEquals(0, items(0, 5))
-    }
-
-    /** The act of the report of 2026-12-26, where 7 defeated enemies gave nothing. */
-    @Test fun dropsComeAtEvenStepsWhateverTheLuck() {
+    @Test fun everyEnemyDropsOneItem() {
         for (seed in 1..50) {
-            val h = haul(38, seed)
-            val drops = (1..38).filter { val had = h.slots.size; h.enemyDefeated(it); h.slots.size > had }
-            assertEquals(3, drops.first())
-            assertTrue("$drops", drops.zipWithNext { a, b -> b - a }.all { it in 4..5 })
+            val h = haul(seed)
+            for (n in 1..config.slots) { h.enemyDefeated(n); assertEquals(n, h.slots.size) }
+            h.enemyDefeated(99)
+            assertEquals(config.slots, h.slots.size)
         }
-    }
-
-    @Test fun theRunningTotalSurvivesACheckpointAndADeath() {
-        val h = haul(38)
-        repeat(6, h::enemyDefeated)
-        h.checkpoint()
-        assertEquals(1, h.slots.size)
-        repeat(3) { // the seventh enemy is due an item on every try, also after a restart
-            h.enemyDefeated(100); assertEquals(2, h.slots.size)
-            h.death(); assertEquals(1, h.slots.size)
-        }
-        val later = haul(38, 9, Snapshot.fromJson(h.banked.toJson()))
-        later.enemyDefeated(100)
-        assertEquals(2, later.slots.size)
     }
 
     @Test fun dropsEveryKindAndRepeatsWithTheSameSeed() {
-        val all = (1..3000).flatMap { s -> haul(9, s).also { it.enemyDefeated(1) }.finish() }
+        val all = (1..3000).flatMap { s -> haul(s).also { it.enemyDefeated(1) }.finish() }
         assertEquals(config.animals.toSet(), all.filter { it.type == ItemType.ANIMAL }.map { it.name }.toSet())
         assertEquals(config.crystals.toSet(), all.filter { it.type == ItemType.CRYSTAL }.map { it.name }.toSet())
         assertEquals(0.5, all.count { it.type == ItemType.ANIMAL } / all.size.toDouble(), 0.04)
-        fun run() = haul(9, 7).also { h -> repeat(9, h::enemyDefeated) }.finish()
+        fun run() = haul(7).also { h -> repeat(9, h::enemyDefeated) }.finish()
         assertEquals(run(), run())
     }
 
     @Test fun anEnemyPaysOnce() {
-        val h = haul(9)
+        val h = haul()
         assertTrue(h.enemyDefeated(5))
         assertFalse(h.enemyDefeated(5))
         assertEquals(1, h.slots.size)
     }
 
     @Test fun deathGoesBackToTheCheckpoint() {
-        val h = haul(9)
+        val h = haul()
         repeat(3, h::enemyDefeated)
         h.checkpoint()
         val kept = h.finish()
@@ -77,42 +53,64 @@ class HaulTest {
     }
 
     @Test fun deathBeforeAnyCheckpointLosesAll() {
-        val h = haul(9)
+        val h = haul()
         repeat(3, h::enemyDefeated)
         h.death()
         assertTrue(h.slots.isEmpty())
     }
 
-    @Test fun aFullHaulOffersASwap() {
-        val h = haul(9)
-        repeat(10, h::enemyDefeated)
-        h.checkpoint()
-        assertNull(h.waiting)
-        repeat(2) { h.enemyDefeated(20 + it) }
-        val first = h.waiting!!
-        h.tick(1.0)
-        assertEquals(0.75, h.waitingLeft, 1e-9)
-        val before = h.finish()
-        h.swap(3)
-        assertEquals(before.toMutableList().also { it[3] = first }, h.finish())
-        assertFalse(h.slots[3].banked)
-        assertNotNull("the second one waits its turn", h.waiting)
-        assertEquals(1.0, h.waitingLeft, 1e-9)
-        h.tick(4.0)
-        assertNull(h.waiting)
-        h.swap(1)
-        h.death()
-        assertEquals("a death brings the swapped item back", before, h.finish())
+    /** Which slots a new drop changed. Two drops can be the same item, so look at the lost "safe" mark. */
+    private fun Haul.replacedBy(enemy: Int): List<Int> {
+        checkpoint()
+        enemyDefeated(enemy)
+        return slots.indices.filter { !slots[it].banked }
+    }
+
+    @Test fun aFullHaulReplacesTheLastSlotThatIsNotLocked() {
+        val h = haul()
+        repeat(9, h::enemyDefeated)
+        assertNull("there is room", h.slots.nextOut(config.slots))
+        h.enemyDefeated(9)
+        assertEquals(9, h.slots.nextOut(config.slots))
+        assertEquals(listOf(9), h.replacedBy(20))
+        assertEquals("again the last one", listOf(9), h.replacedBy(21))
+        h.lock(9); h.lock(8); h.lock(3)
+        assertEquals(listOf(7), h.replacedBy(22))
+        h.lock(9)
+        assertEquals("unlocked again", listOf(9), h.replacedBy(23))
+        for (i in 0..9) if (!h.slots[i].locked) h.lock(i)
+        assertNull(h.slots.nextOut(config.slots))
+        assertEquals("all locked, so the drop is lost", emptyList<Int>(), h.replacedBy(24))
+        assertFalse("but it was paid", h.enemyDefeated(24))
+        h.lock(50)
         assertEquals(10, h.slots.size)
+    }
+
+    @Test fun aDeathBringsReplacedItemsBackAndKeepsLocks() {
+        val h = haul()
+        repeat(10, h::enemyDefeated)
+        h.lock(2)
+        h.checkpoint()
+        val before = h.finish()
+        h.lock(4); h.lock(2)
+        repeat(3) { h.enemyDefeated(30 + it) }
+        h.lock(9)
+        h.death()
+        assertEquals(before, h.finish())
+        assertTrue(h.slots.all { it.banked })
+        assertEquals("the lock on the lost drop goes with it", listOf(4), h.slots.indices.filter { h.slots[it].locked })
+        h.checkpoint()
+        val later = haul(9, Snapshot.fromJson(h.banked.toJson()))
+        assertEquals(h.slots, later.slots)
     }
 
     @Test fun anUnfinishedActKeepsItsCheckpoint() {
         val journal = Journal(File(folder.root, "journal"))
-        val h = haul(9)
+        val h = haul()
         repeat(4, h::enemyDefeated)
         h.checkpoint()
         journal.saveAttempt("ehz1", h.banked)
-        val again = haul(9, 2, Journal(File(folder.root, "journal")).attempt("ehz1"))
+        val again = haul(2, Journal(File(folder.root, "journal")).attempt("ehz1"))
         assertEquals(h.finish(), again.finish())
         assertFalse(again.enemyDefeated(3))
         assertNull(journal.lastCleared)
@@ -202,7 +200,7 @@ class HaulTest {
         val hat = Item(ItemType.HAT, "apple")
         val egg = Item(ItemType.EGG, "white egg")
         for (won in listOf(hat, SpecialItems.EMBLEM, egg, hat, SpecialItems.EMBLEM)) journal.actCleared("x", items(1), 0, won)
-        assertEquals(2, Journal(file).emblems)
+        assertEquals("one for each act and two from the machine", 7, Journal(file).emblems)
         assertEquals(listOf(hat, egg, hat), Journal(file).special)
 
         journal.visitStarted(0, 0, card(1), listOf(egg, hat))
@@ -211,7 +209,32 @@ class HaulTest {
         journal.visitStarted(0, 0, card(1), listOf(egg, hat))
         Journal(file).visitEnded(card(2))
         assertEquals(listOf(hat), journal.special)
-        assertEquals(2, journal.emblems)
+        assertEquals(7, journal.emblems)
         assertEquals(5, journal.pending.size)
+    }
+
+    @Test fun ringsAndEmblemsStopAtTheirLimits() {
+        val journal = Journal(File(folder.root, "journal"), config.maxRings, config.maxEmblems)
+        repeat(249) { journal.actCleared("x", emptyList(), 400) }
+        assertEquals(249 to 99_600, journal.emblems to journal.ringTotal)
+        journal.actCleared("x", emptyList(), 400, SpecialItems.EMBLEM)
+        journal.actCleared("x", emptyList(), 400)
+        assertEquals(250 to 99_999, journal.emblems to journal.ringTotal)
+    }
+
+    @Test fun theRingTotalFollowsTheGame() {
+        val journal = Journal(File(folder.root, "journal"))
+        journal.actCleared("x", emptyList(), 100)
+        journal.visitStarted(0, 100, card(1))
+        journal.visitEnded(card(1), total = 5100)
+        assertEquals("not saved", 100, journal.ringTotal)
+        journal.visitStarted(0, 100, card(1))
+        journal.visitEnded(card(2), total = 4600) // had 5000, and spent 500
+        assertEquals(4600, journal.ringTotal)
+        journal.actCleared("x", emptyList(), 50)
+        assertEquals(4650, journal.ringTotal)
+        journal.visitStarted(0, 50, card(2))
+        journal.visitEnded(card(3)) // a crash after the save: nobody read the total
+        assertEquals(4650 to 0, journal.ringTotal to journal.rings)
     }
 }

@@ -11,6 +11,7 @@
 #include <string.h>
 #include <time.h>
 #include "libretro.h"
+#include "../../../../genesis/wide.h"
 
 #define TAG "eg-frontend"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -26,6 +27,7 @@ static struct {
     size_t (*state_size)(void);
     bool (*save)(void *, size_t);
     bool (*load)(const void *, size_t);
+    const uint32_t *(*wide_frame)(void); // NULL when the picture is 4:3
 } core;
 
 static char dir[1024];
@@ -80,19 +82,27 @@ static bool environment(unsigned cmd, void *data) {
     return false;
 }
 
+// The cores draw BGRX in memory order and the window wants RGBX.
+static void copy_line(uint32_t *out, const uint32_t *in, unsigned w) {
+    for (unsigned x = 0; x < w; x++) {
+        uint32_t p = in[x];
+        out[x] = 0xFF000000u | (p & 0xFF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16);
+    }
+}
+
 static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (!data || silent) return;
     if (w > MAX_W || h > MAX_H) return;
-    // The cores draw BGRX in memory order and the window wants RGBX.
+    const uint32_t *wide = core.wide_frame ? core.wide_frame() : NULL;
+    unsigned full = w, left = 0;
+    if (wide) { data = wide; full = w = WIDE_W; h = WIDE_H; pitch = WIDE_W * 4; }
+    else if (core.wide_frame && w < WIDE_W) { full = WIDE_W; left = (WIDE_W - w) / 2; } // not a level: black at the sides
     for (unsigned y = 0; y < h; y++) {
-        const uint32_t *in = (const uint32_t *)((const uint8_t *)data + y * pitch);
-        uint32_t *out = frame + y * w;
-        for (unsigned x = 0; x < w; x++) {
-            uint32_t p = in[x];
-            out[x] = 0xFF000000u | (p & 0xFF00) | ((p >> 16) & 0xFF) | ((p & 0xFF) << 16);
-        }
+        uint32_t *out = frame + y * full;
+        for (unsigned x = 0; full != w && x < full; x++) out[x] = 0xFF000000u;
+        copy_line(out + left, (const uint32_t *)((const uint8_t *)data + y * pitch), w);
     }
-    frame_w = w;
+    frame_w = full;
     frame_h = h;
     frame_new = true;
 }
@@ -191,8 +201,9 @@ static void present(void) {
 
 #define JNI(ret, name) JNIEXPORT ret JNICALL Java_app_emeraldgarden_Core_##name
 
-// Returns null when the game is running, or the reason it is not.
-JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing) {
+// Returns null when the game is running, or the reason it is not. jwide has the numbers of wide_config, in its order,
+// or is null for 4:3.
+JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide) {
     ram_out = (*e)->GetDirectBufferAddress(e, ram);
     times = (*e)->GetDirectBufferAddress(e, timing);
     const char *s = (*e)->GetStringUTFChars(e, jdir, 0);
@@ -240,6 +251,16 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     bool ok = load_game(&game);
     (*e)->ReleaseStringUTFChars(e, jrom, s);
     if (!ok) return (*e)->NewStringUTF(e, "The core refused this game file");
+    if (jwide) {
+        SYM(void (*)(const struct wide_config *), wide_setup, "wide_setup");
+        *(void **)&core.wide_frame = dlsym(h, "wide_frame");
+        jint n[11];
+        (*e)->GetIntArrayRegion(e, jwide, 0, 11, n);
+        if ((*e)->ExceptionCheck(e)) return NULL;
+        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10]};
+        if (!core.wide_frame || !k.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
+        wide_setup(&k);
+    }
     struct retro_system_av_info av = {0};
     av_info(&av);
     fps = av.timing.fps;

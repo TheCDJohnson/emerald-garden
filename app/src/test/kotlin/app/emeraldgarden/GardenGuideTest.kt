@@ -140,7 +140,7 @@ class GardenGuideTest {
     private val givenSpecial = ArrayList<List<Int>>()
 
     private fun play(game: FakeGame, items: List<Int> = emptyList(), rings: Int = 0, special: List<MarketItem> = emptyList(), fields: Int = 3000, each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
-        val guide = GardenGuide(profile, game, items, special, rings, { n, r, s -> if (n > 0) given += n; if (r > 0) givenRings += r; if (s.isNotEmpty()) givenSpecial += s }, game::button) { log += it }
+        val guide = GardenGuide(profile, game, items, special, rings, { n, r, s -> if (n > 0) given += n; if (r > 0) givenRings += r; if (s.isNotEmpty()) givenSpecial += s }, game::button, 99_999) { log += it }
         // The game draws a frame every other field in places, so check it at half speed too.
         repeat(fields) { guide.onField(); if (it % 2 == 0) game.frame(); each(guide, it) }
         return guide
@@ -200,7 +200,7 @@ class GardenGuideTest {
             if (n == 3200) game.write(game.chaoModule + profile.currentArea, profile.garden, 4)
         }
         assertEquals(listOf(145), givenRings)
-        assertTrue(log.contains("added 145 rings to 1200"))
+        assertTrue(log.contains("added 145 of 145 rings to 1200"))
         assertEquals(1000, game.i32(profile.ringTotal))
         assertEquals(1000, guide.ringTotal)
         assertEquals(emptyList<Int>(), game.arrivedWith)
@@ -214,10 +214,12 @@ class GardenGuideTest {
         assertEquals(emptyList<Int>(), given)
     }
 
-    @Test fun respectsTheGamesRingLimitAndLeavesAnOddTotalAlone() {
-        val rich = FakeGame(profile).also { it.savedRings = profile.ringMax - 10 }
-        play(rich, rings = 50)
-        assertEquals(profile.ringMax, rich.i32(profile.ringTotal))
+    @Test fun addsRingsOnlyUpToTheLimitAndLeavesAnOddTotalAlone() {
+        for ((had, after) in listOf(99_970 to 99_999, 99_999 to 99_999, 150_000 to 150_000)) {
+            val rich = FakeGame(profile).also { it.savedRings = had }
+            assertEquals(after - had, play(rich, rings = 50).deliveredRings)
+            assertEquals(after, rich.i32(profile.ringTotal))
+        }
         givenRings.clear()
         val odd = FakeGame(profile).also { it.savedRings = -5 }
         play(odd, rings = 50)
@@ -418,7 +420,7 @@ class GardenGuideTest {
         val several = FakeGame(profile, files = 3)
         assertFalse(play(several).loading)
         val stuck = FakeGame(profile)
-        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { _, _, _ -> }, { _, _ -> }, {})
+        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { _, _, _ -> }, { _, _ -> }, 99_999, {})
         repeat(1000) { guide.onField() }
         assertTrue(guide.loading)
         repeat(1000) { guide.onField() }
@@ -446,7 +448,7 @@ class GardenGuideTest {
             else hurried = hurried || g.hurry
         }
         assertTrue(hurried)
-        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { _, _, _ -> }, { _, _ -> }, {})
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { _, _, _ -> }, { _, _ -> }, 99_999, {})
         repeat(18_000) { stuck.onField() }
         assertFalse(stuck.hurry)
     }
@@ -463,7 +465,7 @@ class GardenGuideTest {
     @Test fun stopsWhenTheCodeIsNotWhereTheProfileSays() {
         val real = FakeGame(profile)
         val broken = object : GameMemory by real { override fun find(from: Int, to: Int, first: Int, second: Int) = 0 }
-        val guide = GardenGuide(profile, broken, emptyList(), emptyList(), 0, { _, _, _ -> }, real::button) { log += it }
+        val guide = GardenGuide(profile, broken, emptyList(), emptyList(), 0, { _, _, _ -> }, real::button, 99_999) { log += it }
         repeat(3000) { guide.onField(); real.frame() }
         assertEquals(profile.modeMenu, real.i32(profile.topMode))
         assertEquals(1, log.count { it.startsWith("cannot start") })
@@ -482,5 +484,21 @@ class GardenGuideTest {
         assertTrue(SaveFile.problem(listOf(SaveFile("photo.jpg", ByteArray(1000))), profile.discId)!!.contains("photo.jpg"))
         assertTrue(SaveFile.problem(listOf(main, SaveFile("card.raw", ByteArray(0x80000))), profile.discId) != null)
         assertEquals("___x", SaveFile("x", gci("GSNE8P", "../x")).saveName)
+    }
+
+    @Test fun writesTheWideCodeTheWayDolphinReadsIt() {
+        val lines = profile.wideSettings.trim().lines()
+        assertEquals(listOf("[Gecko]", "$16:9 Widescreen"), lines.take(2))
+        assertEquals(listOf("[Gecko_Enabled]", "$16:9 Widescreen"), lines.takeLast(2))
+        val code = lines.subList(2, lines.size - 2).map { l -> l.split(" ").map { it.toLong(16) } }
+        assertTrue(code.all { it.size == 2 })
+        // C2 lines say how many lines of new code follow. 04 lines stand alone.
+        var i = 0
+        while (i < code.size) {
+            val kind = (code[i][0] shr 24).toInt()
+            assertTrue("line $i", kind == 0xC2 || kind == 0x04)
+            i += if (kind == 0xC2) 1 + code[i][1].toInt() else 1
+        }
+        assertEquals(code.size, i)
     }
 }

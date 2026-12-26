@@ -1,0 +1,29 @@
+# The 16:9 picture
+
+**Status: from source code, unit-tested on made-up data. Not yet seen with a real game.**
+
+## Sonic 2
+
+`genesis/wide.c` is built into BlastEm. When the console finishes a line, it copies those 320 pixels to the middle of a 400 pixel line and
+draws the rest:
+
+- **Level:** from the map in RAM (layout `0x8000`, chunks `0x0000`, blocks `0x9000`). Video memory holds only 16 pixels beyond the console's screen.
+- **Background:** from video memory. Metropolis, Chemical Plant and Aquatic Ruin draw their background a column at a time, so there it comes
+  from the map wherever the line follows one of the background cameras.
+- **Sprites:** from the sprite table, without the console's limit per line.
+
+At the start of a level there is nothing to the left, so the extra width moves to the right side. 400 x 224 fills 16:9 with square pixels.
+
+The game itself leaves out what is off its own screen. `WidePicture.kt` changes a copy of the game in the app's cache: how far out it draws
+objects and rings, that it keeps all bits of a sprite's place, and where the score goes. The places are found by patterns in
+`profiles/sonic2-genesis-rev0*.json`. If one is missing, the app plays the unchanged file at 4:3, and the level results say why.
+
+Known limits: enemies count as on screen up to 40 pixels sooner, so they can wake up a little earlier. The console's limit of sprites per
+line still applies in the middle. Objects wider than 128 pixels appear a little late at the sides. The water surface is not drawn at the sides.
+
+`tools/test-wide.sh` compares every pixel at the sides with a second, plain drawing of the same made-up scene.
+
+## Chao Garden
+
+The code "16:9 Widescreen" from Dolphin's own list for this game. Its addresses are in the camera, menu and visibility code of the decompilation.
+The app writes it to Dolphin's settings for the game as a Gecko code and sets the picture to 16:9.

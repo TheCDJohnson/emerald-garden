@@ -13,18 +13,21 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 ## Play
 
 - The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss.
+- Every enemy drops an item. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
-- The **Special items** machine on that page gives one prize per cleared act: often fruit or an emblem, rarely a seed, a hat or a chao egg. Emblems
-  are counted in the top corner. The rest comes along on your next garden visit.
+- The **Special items** machine on that page gives one prize per cleared act: often fruit or an extra emblem, rarely a seed, a hat or a chao egg.
+  It comes along on your next garden visit.
+- Every cleared act gives an emblem. The top right corner counts them, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
+- The picture is 16:9. **Picture** on the home screen goes back to 4:3.
 - In the garden, **Save and quit** or the teleporter saves and goes on.
 
 **Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.
 
-How it works: [levels](../docs/phase1/levels.md), [garden items](../docs/phase0/3-inventory.md).
+How it works: [levels](../docs/phase1/levels.md), [16:9](../docs/phase1/wide.md), [garden items](../docs/phase0/3-inventory.md).
 
 ## Build it
 
@@ -42,10 +45,12 @@ tools/build-garden.sh                 # about 30 minutes, once
 The release build is signed with your own debug key, so an APK built on another computer will not install over it. Uninstall first.
 For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
 
+`tools/test-wide.sh` tests the drawing of the 16:9 picture on made-up levels.
+
 `garden/testgame/build.sh out.iso` makes a small stand-in disc with SA2B's menu and memory layout and none of its code, to test the garden without the game.
 
 ## Licenses
 
 The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3) and [Dolphin](https://github.com/dolphin-emu/dolphin)
-(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin. The garden module is
+(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin, and `genesis/` those to BlastEm. The garden module is
 based on PokeDaisy by Lidor Itzhari (GPLv3).

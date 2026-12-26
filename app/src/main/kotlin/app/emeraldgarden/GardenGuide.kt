@@ -52,6 +52,8 @@ class GardenGuide(
      */
     private val onDeliver: (items: Int, rings: Int, special: List<Int>) -> Unit,
     private val press: (button: Int, down: Boolean) -> Unit,
+    /** The app adds rings only up to here. A total that is already higher stays as it is. */
+    private val ringCap: Int,
     private val log: (String) -> Unit,
 ) {
     @Volatile var phase = GardenPhase.STARTING; private set
@@ -222,9 +224,9 @@ class GardenGuide(
             log("gave the game ${bought.size} of ${special.size} special items")
         }
         if (add > 0) {
-            memory.write(p.ringTotal, minOf(p.ringMax.toLong(), total.toLong() + add).toInt(), 4)
-            deliveredRings = add
-            log("added $add rings to $total")
+            deliveredRings = minOf(add, ringCap - total).coerceAtLeast(0)
+            memory.write(p.ringTotal, total + deliveredRings, 4)
+            log("added $deliveredRings of $add rings to $total")
         }
         if (give.isEmpty()) return
         // Items first and the count last.

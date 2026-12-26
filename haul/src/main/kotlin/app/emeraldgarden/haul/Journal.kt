@@ -15,10 +15,11 @@ data class CardMark(val garden: String, val main: String)
  * Items and rings leave the journal only after SA2B has saved them. Each change is on the disk before the call
  * returns, and a crash leaves either the old file or the new one.
  */
-class Journal(private val file: File) {
+class Journal(private val file: File, private val maxRings: Int = 99_999, private val maxEmblems: Int = 250) {
     private data class State(
         val pending: List<Item> = emptyList(), val rings: Int = 0, val attempts: Map<String, Snapshot> = emptyMap(),
         val visit: Visit? = null, val lastCleared: String? = null, val special: List<Item> = emptyList(), val emblems: Int = 0,
+        val bank: Int = 0,
     )
     private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>)
 
@@ -26,9 +27,11 @@ class Journal(private val file: File) {
     val pending: List<Item> get() = read().pending
     /** Rings waiting to join the total in SA2B, which its black market takes as money. */
     val rings: Int get() = read().rings
+    /** All rings the player can spend: SA2B's total when its save was last written, and those still waiting. */
+    val ringTotal: Int get() = read().let { minOf(maxRings, it.bank + it.rings) }
     /** Fruit, seeds, hats and eggs waiting for the garden, oldest first. */
     val special: List<Item> get() = read().special
-    /** How many emblems the player has won. They stay in the app. */
+    /** How many emblems the player has. They stay in the app. */
     val emblems: Int get() = read().emblems
     /** A garden visit began and nobody noted how it ended. */
     val visiting: Boolean get() = read().visit != null
@@ -41,12 +44,12 @@ class Journal(private val file: File) {
 
     fun saveAttempt(act: String, snapshot: Snapshot) = change { it.copy(attempts = it.attempts + (act to snapshot)) }
 
-    /** [won] is what the machine gave for this act. */
+    /** Every cleared act gives an emblem. [won] is what the machine gave on top. */
     fun actCleared(act: String, items: List<Item>, rings: Int, won: Item? = null) = change {
         val emblem = won?.type == ItemType.EMBLEM
         it.copy(
-            pending = it.pending + items, rings = it.rings + rings, attempts = it.attempts - act, lastCleared = act,
-            special = if (won == null || emblem) it.special else it.special + won, emblems = it.emblems + if (emblem) 1 else 0,
+            pending = it.pending + items, rings = minOf(maxRings, it.rings + rings), attempts = it.attempts - act, lastCleared = act,
+            special = if (won == null || emblem) it.special else it.special + won, emblems = minOf(maxEmblems, it.emblems + if (emblem) 2 else 1),
         )
     }
 
@@ -61,17 +64,19 @@ class Journal(private val file: File) {
      * The visit is over. The game keeps items and rings in two saves and writes them one after the other. Each was
      * delivered if its save has changed since the handover, except for the [left] newest items, which Sonic still
      * carried. Special items the game has not dropped yet are in its own save, so they count as delivered too. After a
-     * crash, call this before the next visit.
+     * crash, call this before the next visit. [total] is the game's ring total, when it is known.
      */
-    fun visitEnded(card: CardMark, left: Int = 0) {
+    fun visitEnded(card: CardMark, left: Int = 0, total: Int? = null) {
         val visit = read().visit ?: return
         val gardenSaved = card.garden != visit.card.garden
         val items = if (gardenSaved) (visit.count - left).coerceAtLeast(0) else 0
-        val rings = if (card.main != visit.card.main) visit.rings else 0
+        val mainSaved = card.main != visit.card.main
+        val rings = if (mainSaved) visit.rings else 0
         change {
             val special = it.special.toMutableList()
             if (gardenSaved) visit.special.forEach(special::remove)
-            it.copy(pending = it.pending.drop(items), rings = it.rings - rings, special = special, visit = null)
+            it.copy(pending = it.pending.drop(items), rings = it.rings - rings, special = special, visit = null,
+                bank = minOf(maxRings, if (mainSaved && total != null) total else it.bank + rings))
         }
     }
 
@@ -88,6 +93,8 @@ class Journal(private val file: File) {
             root.optString("lastCleared").ifEmpty { null },
             // These two are missing in a journal from version 0.6 or older.
             root.items("special"), root.optInt("emblems"),
+            // Missing in a journal from version 0.8 or older.
+            root.optInt("bank"),
         )
     }
 
@@ -100,6 +107,7 @@ class Journal(private val file: File) {
             .put("rings", s.rings)
             .put("special", JSONArray(s.special.map(Item::toString)))
             .put("emblems", s.emblems)
+            .put("bank", s.bank)
             .put("attempts", JSONObject(s.attempts.mapValues { it.value.toJson() }))
         s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)
             .put("special", JSONArray(it.special.map(Item::toString)))) }

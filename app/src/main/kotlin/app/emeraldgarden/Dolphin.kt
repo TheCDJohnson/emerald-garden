@@ -14,8 +14,8 @@ object Dolphin {
     @JvmStatic private fun onField() { fieldListener?.invoke() }
     @JvmStatic private fun onAlert(text: String) { alertListener?.invoke(text) }
 
-    /** Once per process. [card] is a folder of .gci files, or a card image ending in .raw. */
-    @JvmStatic external fun init(userDir: String, sysDir: String, card: String, backend: String)
+    /** Once per process. [card] is a folder of .gci files, or a card image ending in .raw. [wide] is for a 16:9 picture. */
+    @JvmStatic external fun init(userDir: String, sysDir: String, card: String, backend: String, wide: Boolean)
     /** "id revision title" for a disc Dolphin can read, else null. */
     @JvmStatic external fun setDisc(fd: Int): String?
     @JvmStatic external fun setSurface(surface: Surface?)

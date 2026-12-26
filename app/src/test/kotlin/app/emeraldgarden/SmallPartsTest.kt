@@ -77,4 +77,69 @@ class SmallPartsTest {
         assertEquals("3 items, 1 special item and 1,200 rings", App.haul(3, 1200, 1))
         assertEquals("1 ring", App.haul(0, 1))
     }
+
+    private val wides = listOf("00", "01").map { Profile(File("../profiles/sonic2-genesis-rev$it.json").readText()).wide }
+    private fun bytes(hex: String) = hex.filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+    /** Made up, with the few instructions the changes look for, in the order of the real game. */
+    private fun fakeGame() = ByteArray(0x100000) { (it * 7).toByte() }.also { b ->
+        bytes("000FFFFF").copyInto(b, 0x1A4)
+        val x = "0240 01FF 6602 5240 34C0"
+        listOf(
+            0x16600 to "43F8 EEF0 7000 1028 0019 3628 0008 9651", 0x16700 to "49F8 EE00 3668 0002 2A68 0004 7000 1028 000E 3628 0008 9654",
+            0x16840 to x, 0x16880 to x, 0x168C0 to x, 0x16900 to x, 0x16A00 to x,
+            0x16FA0 to "43F8 E800 3838 EE00 5144", 0x16FC0 to "0644 0150", 0x17000 to "3278 F712 3838 EE00 5144", 0x17040 to "0644 0150",
+            0x17080 to "3278 F716 3838 EE20 5144", 0x170C0 to "0644 0150", 0x40840 to "363C 0090 343C 0108 43F9", 0x40900 to "363C 0090 343C 0108 43F9",
+        ).forEach { (at, code) -> bytes(code).copyInto(b, at) }
+    }
+
+    @Test fun changesTheGameForAWidePicture() {
+        for (wide in wides) {
+            val rom = fakeGame()
+            val kept = rom.copyOf()
+            val out = wide.apply(rom)
+            assertArrayEquals("the user's game stays as it is", kept, rom)
+            assertEquals(0x200000, out.size)
+            val changed = (0 until 0x100000).filter { out[it] != rom[it] }
+            fun at(place: Int, code: String) = assertArrayEquals("%X".format(place), bytes(code), out.copyOfRange(place, place + bytes(code).size))
+            // Each call goes to a routine that begins like the instructions it replaced and ends with a return.
+            for ((place, begins) in listOf(0x16604 to "7000 1028 0019", 0x1670C to "7000 1028 000E", 0x16FA4 to "3838 EE00", 0x17004 to "3838 EE00", 0x40840 to "3638 EE00")) {
+                at(place, "4EB9 0010")
+                val target = (0..3).fold(0) { n, i -> n shl 8 or (out[place + 2 + i].toInt() and 0xFF) }
+                at(target, begins)
+                if (target > 0x100000) at(target - 2, "4E75")
+            }
+            at(0x40846, "4E71 43F9")
+            for (place in listOf(0x16840, 0x16880, 0x168C0, 0x16900)) at(place, "4A00 6602 5240 4E71 34C0")
+            at(0x16FC0, "0644 01C8"); at(0x17040, "0644 01C8")
+            val touched = listOf(0x18E..0x18F, 0x16604..0x16609, 0x1670C..0x16711, 0x16840..0x16847, 0x16880..0x16887, 0x168C0..0x168C7, 0x16900..0x16907,
+                0x16FA4..0x16FA9, 0x16FC0..0x16FC3, 0x17004..0x17009, 0x17040..0x17043, 0x40840..0x40847)
+            assertTrue("nothing else changed, such as the two player code", changed.all { c -> touched.any { c in it } })
+            // The sum as the game takes it at the start.
+            var sum = 0
+            for (i in 0x200 until 0x100000 step 2) sum = sum + (out[i].toInt() and 0xFF shl 8) + (out[i + 1].toInt() and 0xFF) and 0xFFFF
+            assertEquals(sum, (out[0x18E].toInt() and 0xFF shl 8) + (out[0x18F].toInt() and 0xFF))
+        }
+    }
+
+    @Test fun leavesAnUnknownGameAlone() {
+        val other = fakeGame().also { it[0x40840] = 0 ; it[0x40900] = 0 }
+        assertTrue(assertThrows(IllegalArgumentException::class.java) { wides[0].apply(other) }.message!!.contains("score"))
+        assertThrows(IllegalArgumentException::class.java) { wides[0].apply(ByteArray(0x80000)) }
+    }
+
+    @Test fun tellsTheCoreWhereTheGameKeepsItsLevel() {
+        assertEquals("F600 C FE10 EE00 EE04 EE08 EE0C EE10 8000 9000 A030", wides[0].numbers.joinToString(" ") { "%X".format(it) })
+    }
+
+    /** The emblem fills its frame, and its ribbon is where the number goes. Set EMBLEM_OUT to a file name to look at it. */
+    @Test fun theEmblemHasRoomForItsNumber() {
+        val p = EmblemPixels.all()
+        val w = EmblemPixels.WIDTH
+        System.getenv("EMBLEM_OUT")?.let { File(it).writeText(p.joinToString("\n") { c -> "%08X".format(c) }) }
+        val row = (EmblemPixels.RIBBON * EmblemPixels.HEIGHT).toInt()
+        for (y in row - 4..row + 4) for (x in w / 2 - 16 until w / 2 + 16) assertEquals("$x $y", p[row * w + w / 2], p[y * w + x])
+        assertEquals("see-through corners", listOf(0, 0), listOf(p.first(), p.last()))
+        assertTrue((0 until EmblemPixels.HEIGHT).all { y -> (0 until w).any { p[y * w + it] != 0 } })
+    }
 }

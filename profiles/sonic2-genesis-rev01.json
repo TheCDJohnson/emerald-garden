@@ -25,6 +25,31 @@
   },
   "removeObjects": [{ "id": "0x79", "routine": "0x08", "why": "the stars that lead to the special stage" }],
   "invincible": { "safeTime": "0x3C", "air": 30, "lastMinute": 9, "lastSecond": 55, "backToSecond": 50 },
+  "wide": {
+    "status": "UNVERIFIED: addresses and code patterns read from the s2disasm source. If a pattern is not in the game file, the app stays at 4:3 and says so in the level results",
+    "gameSize": "0x100000",
+    "memory": {
+      "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE00", "cameraY": "0xEE04",
+      "backgroundX": "0xEE08", "backgroundY": "0xEE0C", "background2X": "0xEE10", "layout": "0x8000", "blocks": "0x9000"
+    },
+    "backgroundFollowsIn": ["0x04", "0x05", "0x0D", "0x0F"],
+    "patches": [
+      { "name": "objects", "find": "7000 1028 0019 3628 0008 9651", "length": 6,
+        "code": "7000 1028 0019 7650 9678 EE00 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side" },
+      { "name": "objects of many parts", "find": "49F8 EE00 3668 0002 2A68 0004 7000 1028 000E 3628 0008 9654", "offset": 12, "length": 6,
+        "code": "7000 1028 000E 7650 9678 EE00 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "the same" },
+      { "name": "sprite places", "find": "0240 01FF 6602 5240 34C0", "times": 4, "put": "4A00 6602 5240 4E71",
+        "why": "keeps all bits of a sprite's place, so the app can tell the left side from the right. The console ignores them" },
+      { "name": "first rings", "find": "43F8 E800 3838 EE00 5144", "offset": 4, "length": 6, "code": "3838 EE00 0444 0030 4E75", "why": "rings from 48 pixels left of the screen instead of 8" },
+      { "name": "first rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "to 88 pixels right of it instead of 8" },
+      { "name": "rings", "find": "3278 ???? 3838 EE00 5144", "offset": 4, "length": 6, "code": "3838 EE00 0444 0030 4E75", "why": "the same in every frame" },
+      { "name": "rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "the same in every frame" },
+      { "name": "score", "find": "363C 0090 343C 0108 43F9", "length": 8, "code": "3638 EE00 0C43 0028 6302 7628 4443 0643 0090 343C 0108 4E75",
+        "why": "puts score, time and rings in the corner of the wide picture" }
+    ]
+  },
   "firstAct": { "zone": "0x00", "act": 0 },
   "startLives": 3,
   "acts": [

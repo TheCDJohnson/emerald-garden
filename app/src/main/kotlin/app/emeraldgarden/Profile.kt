@@ -67,6 +67,7 @@ class Profile(json: String) {
             it.getJSONArray("checkpoints").let { a -> (0 until a.length()).map { i -> parseHex(a.getString(i)) } },
         )
     }
+    val wide = WidePicture(root.getJSONObject("wide"))
     /** Where everyone's very first playthrough begins. */
     val firstAct: Act = root.getJSONObject("firstAct").let { f -> acts.first { it.zone == f.hex("zone") && it.act == f.getInt("act") } }
 

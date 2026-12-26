@@ -26,8 +26,9 @@ class HomeActivity : Activity() {
     private lateinit var sonicText: TextView
     private lateinit var discText: TextView
     private lateinit var saveText: TextView
-    private lateinit var emblems: EmblemTally
+    private lateinit var tally: Tally
     private lateinit var graphics: List<Pair<String, TextView>>
+    private lateinit var pictures: List<Pair<Boolean, TextView>>
     private lateinit var shareGarden: TextView
     private lateinit var shareSonic: TextView
     private var rom: Rom? = null
@@ -40,12 +41,15 @@ class HomeActivity : Activity() {
         playText = Ui.text(this, "", 16f, Ui.dim)
         visit = Ui.button(this, "Chao Garden") { App.garden(this, thenPlay = false) }
         visitText = Ui.text(this, "", 16f, Ui.dim)
-        emblems = EmblemTally(this)
+        tally = Tally(this)
         sonicText = Ui.text(this, "", 16f, Ui.dim)
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
         graphics = listOf("Vulkan" to "Vulkan", "OGL" to "OpenGL").map { (id, name) ->
             id to Ui.button(this, name) { prefs.edit().putString("graphics", id).apply(); refresh() }
+        }
+        pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
+            wide to Ui.button(this, name) { prefs.edit().putBoolean("wide", wide).apply(); refresh() }
         }
         shareSonic = Ui.button(this, "Share level results") { share(Report.SONIC) }
         shareGarden = Ui.button(this, "Share garden results") { share(Report.GARDEN) }
@@ -53,7 +57,7 @@ class HomeActivity : Activity() {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
-            below(Ui.spread(context, Ui.text(context, "Emerald Garden", 28f, Ui.ink, true), emblems), 0)
+            below(Ui.spread(context, Ui.text(context, "Emerald Garden", 28f, Ui.ink, true), tally), 0)
             below(play, 16)
             below(playText, 4)
             below(visit, 14)
@@ -70,6 +74,9 @@ class HomeActivity : Activity() {
             below(saveText, 2)
             below(Ui.button(context, "Choose save files") { pick(PICK_SAVES, true) }, 6)
 
+            below(Ui.text(context, "Picture", 20f, Ui.accent, true), 32)
+            below(Ui.text(context, "16:9 shows more of the level and the garden at both sides.", 16f, Ui.dim), 4)
+            below(Ui.row(context, *pictures.map { it.second }.toTypedArray()), 8)
             below(Ui.text(context, "Garden graphics", 20f, Ui.accent, true), 32)
             below(Ui.row(context, *graphics.map { it.second }.toTypedArray()), 8)
             below(Ui.row(context, shareSonic, shareGarden), 24)
@@ -160,7 +167,7 @@ class HomeActivity : Activity() {
         val p = profile
         val waiting = journal.pending.size
         val special = journal.special.size
-        emblems.show(journal.emblems)
+        tally.show(journal.emblems, journal.ringTotal)
         val rings = journal.rings
         enable(play, p != null)
         playText.text = when {
@@ -179,6 +186,7 @@ class HomeActivity : Activity() {
         saveText.text = garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."
         val chosen = prefs.getString("graphics", "Vulkan")
+        pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         graphics.forEach { (id, view) -> Ui.choose(view, id == chosen) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE

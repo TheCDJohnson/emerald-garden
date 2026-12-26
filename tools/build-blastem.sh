@@ -14,6 +14,12 @@ out=$root/app/src/main/jniLibs/$abi; mkdir -p "$out"
 # BlastEm builds inside its own folder, so work on a copy and keep the submodule clean.
 b=$root/build/cores/blastem-$abi; mkdir -p "$b"
 cp -ru third_party/blastem/. "$b/"; rm -f "$b/.git"
+# Our 16:9 picture. Only touches the files when something changed, so make does not start over.
+cp third_party/blastem/vdp.c "$b/vdp.c.new"; patch -s "$b/vdp.c.new" genesis/blastem.patch
+cmp -s "$b/vdp.c.new" "$b/vdp.c" || cp "$b/vdp.c.new" "$b/vdp.c"; rm "$b/vdp.c.new"
+for f in wide.c wide.h; do cmp -s genesis/$f "$b/$f" || { cp genesis/$f "$b/$f"; touch "$b/vdp.c"; }; done
+# The linker script hides everything but libretro's functions.
+if ! grep -q 'wide_' "$b/link.T"; then sed -i 's/global: retro_\*;/global: retro_*; wide_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi
 make -C "$b" -f Makefile.libretro platform=$plat NDK_LLVM="$llvm" AR="$llvm/bin/llvm-ar" \
   ANDROID_API=29 NOLTO=1 -j"$(nproc)"
 if [ "$abi" = x86_64 ]; then
@@ -25,4 +31,5 @@ if [ "$abi" = x86_64 ]; then
   "$cc" -shared -o "$b/blastem_libretro_android.so" $(find "$b/obj" -name '*.o') -lm -Wl,-z,defs
 fi
 "$llvm/bin/llvm-strip" -o "$out/libblastem_core.so" "$b/blastem_libretro_android.so"
+[ "$("$llvm/bin/llvm-nm" -D "$out/libblastem_core.so" | grep -cE ' T wide_(setup|frame)$')" = 2 ] || { echo "The core does not offer the 16:9 picture" >&2; exit 1; }
 ls -l "$out"

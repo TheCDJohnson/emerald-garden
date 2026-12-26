@@ -86,6 +86,12 @@ class GardenFiles(private val context: Context) {
         check(fresh.renameTo(cardDir)) { "Could not store the save." }
     }
 
+    /** Gives Dolphin its settings for one game, or takes them away. */
+    fun gameSettings(discId: String, text: String?) {
+        val file = File(File(userDir, "GameSettings").apply { mkdirs() }, "$discId.ini")
+        if (text != null) file.writeText(text) else file.delete()
+    }
+
     /** Dolphin's own data, copied out of the app once per install. Slow the first time. */
     fun sysDir(): File {
         val dir = File(root, "Sys")

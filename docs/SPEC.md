@@ -7,7 +7,7 @@ Dec 25, 2026 · @CD
 An Android app for dual-screen handhelds that plays the user’s own 2D Sonic games and turns enemy kills into items for the Chao Garden in Sonic Adventure 2: Battle (SA2B).
 
 1. The player runs a 2D Sonic level on the top screen.
-2. Defeated enemies randomly drop animals and crystals, which fill slots on the bottom screen: up to 10 in total.
+2. Every defeated enemy drops an animal or a crystal, which fill slots on the bottom screen: up to 10 in total.
 3. After the level, the app moves the player into the SA2B Chao Garden as Sonic, holding what they collected.
 4. The player gives the items to their chao, leaves, and starts the next level.
 
@@ -151,13 +151,12 @@ References: [Sonic 1](https://github.com/sonicretro/s1disasm), [Sonic 2](https:/
 
 ## Drops, slots and banking
 
-The player can hold 10 items per act, animals and crystals together in any mix. That is as many as Sonic can carry in SA2B. A normal run should fill about half the slots, and a thorough run nearly all of them.
+The player can hold 10 items per act, animals and crystals together in any mix. That is as many as Sonic can carry in SA2B. In most acts the slots fill up, and the player chooses what to keep by locking it.
 
 ### Drop rate
 
-The expected number of items per defeated enemy is `rate = min(2.0, 9 / enemyCount)`.
+Every defeated enemy drops exactly one item. The same enemy never drops twice, unless a death took its item away.
 
-- Drops are predictable. Each defeated enemy adds the rate to a running total that starts half full, and every time the total passes a whole number, an item drops. At a rate of 0.24, items come from the 3rd, 7th and 11th enemy, and so on. Checkpoints keep the total, and a death sets it back to the last checkpoint.
 - Each item has an equal chance of being an animal or a crystal.
 - Crystal color is random across the four types.
 - Animal species is random across the ordinary SA2B animals. Leave out the rare special animals in version 1.
@@ -174,17 +173,17 @@ The expected number of items per defeated enemy is `rate = min(2.0, 9 / enemyCou
 
 ### Full slots
 
-When all 10 slots are full, a new drop waits on screen for 4 seconds. Tapping an old item swaps it out; doing nothing discards the new one. The game never pauses for this.
+When all 10 slots are full, a new drop replaces the item in the last slot that is not locked. That slot is marked in orange. Tapping an item locks it, and tapping it again unlocks it. If all 10 are locked, new drops are lost. The game never pauses for this.
 
 ### Checkpoint banking
 
-Banking is a snapshot of the slots and the list of defeated enemies.
+Banking is a snapshot of the slots, their locks and the list of defeated enemies.
 
 | Event | Result |
 | --- | --- |
 | Act starts | Take an empty snapshot |
 | Checkpoint reached | Replace the snapshot with the current state |
-| Player dies | Restore the last snapshot, including any items swapped out since |
+| Player dies | Restore the last snapshot, including any items replaced since. Items that are still there keep their locks |
 | Game over or quit | Restore the last snapshot and keep it for the next attempt at that act |
 | Act cleared | Bank everything, with the rings Sonic still holds, and hand it to the garden |
 
@@ -197,14 +196,14 @@ The page after a cleared act has a “Special items” section: a slot machine i
 | Prize | Chance | What happens to it |
 | --- | --- | --- |
 | Fruit | 50% | Goes to the garden on the next visit |
-| Emblem | 35% | Adds 1 to the emblem tally, shown in the top corner of the app |
+| Emblem | 35% | Adds 1 more to the emblem tally, on top of the one for clearing the act |
 | Seed | 6% | Goes to the garden on the next visit |
 | Hat | 6% | Goes to the garden on the next visit |
 | Chao egg | 3% | Goes to the garden on the next visit |
 
 - Fruit, seeds and hats are the ones SA2B’s black market sells. Common ones come up 60% of the time, uncommon 28%, rare 10% and legendary 2%, going by [their price](https://chao-island.com/info-center/kindergarten/black-market.html).
 - Eggs have rarities of their own: common 70%, uncommon 22%, rare 7% (shiny) and legendary 1% (the rarest shiny ones, and gold, silver and jewel eggs).
-- The emblem tally belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
+- Every cleared act gives an emblem. The tally stops at 250 and belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
 - SA2B gets special items through its own list of things bought at the black market, which holds 5. An item with no room, such as an egg when there is no place for another chao, waits for a later visit.
 
 ### Cheats
@@ -225,16 +224,24 @@ Circle: animal. Diamond: crystal.
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
 - **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
-- **Emblem tally:** always in the top corner, here and on the other screens of the app.
+- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count sits on the ribbon of a pixel emblem: a yellow disc with wings, a drop and a red ribbon, drawn by the app.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
-- **Touch:** only the slots respond during play, and only while a swap is waiting.
+- **Touch:** the slots respond at any time during play. A tap locks or unlocks an item.
 
 The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
 
 During the garden visit, the bottom screen shows the items still to deliver, the chao’s five main stats and a “Next level” button.
 
 Use original artwork for items and icons, or read it from the user’s own disc at runtime.
+
+### Wide picture
+
+The 2D games and the garden fill a 16:9 screen with more of their world, not with a stretched picture. A setting on the home screen goes back to 4:3.
+
+- **Sonic 2:** 400 x 224 pixels instead of 320 x 224. The original picture stays as it is in the middle. The app draws the real level, its background and its sprites at both sides, and never shows anything left of the start of a level.
+- Small changes in a private copy of the game make it put enemies and rings at the sides too. The user’s file never changes. If the app does not find the right places in a game file, that game stays at 4:3.
+- **Chao Garden:** a widescreen code from Dolphin’s own list widens the camera.
 
 ## Home screen
 
@@ -277,7 +284,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
-- Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit.
+- Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit. The app adds rings up to a total of 99,999.
 - Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Special items come on top of these. Any others stay in the journal for the next visit.
 - Never lose what is on the garden floor. SA2B deletes floor items when Sonic arrives carrying something, so he arrives with empty hands and gets the items just after. Deliver only as many as the floor has free places for. The rest stay in the journal.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
@@ -314,7 +321,7 @@ Release the app as open source under GPLv3, with full source for every build.
 
 ## Testing
 
-- **Haul rules:** unit tests for drop rate, full slots, banking, death, game over and save-state loading.
+- **Haul rules:** unit tests for drops, locks, full slots, banking, death, game over and save-state loading.
 - **Profiles:** replay recorded inputs and compare the events with an expected list.
 - **Handoff:** force-close the app at each of the six steps, then confirm nothing is lost or duplicated.
 - **Devices:** two-hour play session per device, checking frame rate, heat, sleep and resume, and screen swapping.

@@ -22,7 +22,8 @@ object Core {
 
     init { System.loadLibrary("frontend") }
 
-    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer): String?
+    /** [wide] is [WidePicture.numbers] for a 16:9 picture, or null for 4:3. Returns why it failed, or null. */
+    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, wide: IntArray?): String?
     external fun fps(): Double
     external fun frame(buttons: Int, quiet: Boolean): Int
     private external fun poke(address: Int, value: Int, size: Int)

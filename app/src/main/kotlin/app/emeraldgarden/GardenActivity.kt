@@ -23,11 +23,13 @@ class GardenActivity : TwoScreenActivity() {
     private val files by lazy { GardenFiles(this) }
     private val events = CopyOnWriteArrayList<String>()
     private lateinit var profile: GardenProfile
+    private val config by lazy { App.config(assets) }
     private lateinit var guide: GardenGuide
     private val journal by lazy { App.journal(this) }
     private var items = emptyList<Item>()
     private var special = emptyList<Item>()
     private var rings = 0
+    private var ringsBefore = 0
     private var disc: ParcelFileDescriptor? = null
     private var discName = ""
     private var panel: GardenPanel? = null
@@ -59,9 +61,11 @@ class GardenActivity : TwoScreenActivity() {
         items = journal.pending
         special = journal.special
         rings = journal.rings
+        ringsBefore = journal.ringTotal
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { count, ringCount, places -> journal.visitStarted(count, ringCount, files.mark(), places.map(special::get)) },
-            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, ::log)
+            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, ::log)
+        wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
         thread(name = "dolphin", block = ::play)
     }
@@ -78,7 +82,8 @@ class GardenActivity : TwoScreenActivity() {
                 ?: return@runCatching "The app can no longer open your disc file. Go back and choose it again."
             Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { log("Dolphin: $it"); problem = it } }
             files.backUp()
-            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, intent.getStringExtra(EXTRA_GRAPHICS)!!)
+            files.gameSettings(profile.discId, if (wide) profile.wideSettings else null)
+            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, intent.getStringExtra(EXTRA_GRAPHICS)!!, wide)
             discName = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
             if (!discName.startsWith(profile.discId)) return@runCatching "This is $discName. The app needs the USA version of Sonic Adventure 2 Battle (${profile.discId})."
             cardFiles = files.stamps().size
@@ -104,7 +109,7 @@ class GardenActivity : TwoScreenActivity() {
     private fun closed() {
         main.removeCallbacksAndMessages(null)
         refresh()
-        journal.visitEnded(files.mark(), guide.stock)
+        journal.visitEnded(files.mark(), guide.stock, gameRings())
         report()
         val saved = status?.onDisk == true
         when {
@@ -155,7 +160,7 @@ class GardenActivity : TwoScreenActivity() {
         if (phase == GardenPhase.GARDEN && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -191,6 +196,9 @@ class GardenActivity : TwoScreenActivity() {
         ).joinToString("\n")
     }
 
+    /** The game's own total, once Sonic has handed his rings over and if it is where the profile says. */
+    private fun gameRings() = guide.ringTotal.takeIf { guide.handedOver && it in 0..profile.ringMax }
+
     private fun ringsText() = when {
         !guide.handedOver -> if (rings > 0) "Bringing ${App.haul(0, rings)}" else null
         guide.ringTotal !in 0..profile.ringMax -> "The app could not find the game's ring total, so your rings stayed safe in the app. Please share the results."
@@ -213,6 +221,7 @@ class GardenActivity : TwoScreenActivity() {
         val speeds = gardenSpeeds.drop(4).sorted()
         return Report.writeGarden(this, buildString {
             appendLine("Garden in Dolphin, ${intent.getStringExtra(EXTRA_GRAPHICS)}")
+            appendLine("Picture: ${if (wide) "16:9" else "4:3"}")
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
             appendLine("Memory card: $cardFiles files at the start")
@@ -301,5 +310,7 @@ class GardenActivity : TwoScreenActivity() {
         /** Go on to the next level once the garden is saved. */
         const val EXTRA_THEN_PLAY = "then play"
         const val EXTRA_GRAPHICS = "graphics"
+        /** Show the picture 16:9. */
+        const val EXTRA_WIDE = "wide"
     }
 }
