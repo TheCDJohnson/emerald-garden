@@ -251,6 +251,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 ### Requirements
 
 - Wait for the act’s score tally to finish before leaving the 2D game. On return, start a new random act.
+- The page after an act goes to the garden by itself after 10 seconds. Its garden button counts down, with a shaded part that grows. The player can go sooner, or pick the next level or the home screen instead.
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.

@@ -2,6 +2,8 @@ package app.emeraldgarden
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -29,6 +31,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var status: LevelStatus? = null
     private var end: EndPage? = null
     private var endSince = 0L
+    private val main = Handler(Looper.getMainLooper())
+    private var countdown: Countdown? = null
+    private val tick = Runnable { count() }
+    private var hidden = true
     private var keys = 0
     private var stick = 0
 
@@ -108,7 +114,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         return if (App.disc(this) == null)
             EndPage("$name cleared", "$found To take items to the garden, add your SA2B disc on the home screen. They wait for you.", listOf(next, home))
         else EndPage("$name cleared", found + if (waiting > count) " $waiting are waiting for the garden." else "",
-            listOf("Go to the Chao Garden" to ::toGarden, next, home))
+            listOf("Go to the Chao Garden" to ::toGarden, next, home), countdown = true)
     }
 
     private fun gameOverPage(s: LevelStatus) = EndPage(
@@ -120,6 +126,21 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         end = page
         endSince = SystemClock.uptimeMillis()
         panel?.end(page)
+        startCountdown()
+    }
+
+    /** Starts from the top whenever the page comes up or the player comes back to the app. */
+    private fun startCountdown() {
+        main.removeCallbacks(tick)
+        countdown = if (end?.countdown == true && !hidden) Countdown(config.gardenCountdownSeconds, SystemClock.uptimeMillis()) else null
+        count()
+    }
+
+    private fun count() {
+        val c = countdown ?: return
+        val now = SystemClock.uptimeMillis()
+        panel?.countdown(c.progress(now), c.secondsLeft(now))
+        if (c.done(now)) toGarden() else main.postDelayed(tick, 33)
     }
 
     private fun nextLevel() {
@@ -131,6 +152,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun retry() { show(null); engine?.retry() }
 
     private fun toGarden() {
+        if (isFinishing) return
+        countdown = null
         engine?.running = false
         App.garden(this, thenPlay = true)
         finish()
@@ -143,16 +166,23 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         set(on) { prefs.edit().putBoolean("invincible", on).apply(); engine?.invincible = on }
     override fun swapItem(slot: Int) { engine?.swap(slot) }
     override var swapScreens: (() -> Unit)? = null
-    override fun home() = finish()
+    override fun home() { countdown = null; finish() }
 
     private fun report() {
         val s = status ?: return
         Report.write(this, CORE, rom ?: return, profile ?: return, invincible, s)
     }
 
-    override fun onStart() { super.onStart(); engine?.running = true }
+    override fun onStart() {
+        super.onStart()
+        engine?.running = true
+        hidden = false
+        startCountdown()
+    }
 
     override fun onHidden() {
+        hidden = true
+        countdown = null
         engine?.running = false
         keys = 0
         stick = 0

@@ -21,6 +21,8 @@ class HaulConfig(json: String) {
     val maxItemsPerEnemy = root.getDouble("maxItemsPerEnemy")
     val itemsPerAct = root.getDouble("itemsPerAct")
     val swapSeconds = root.getDouble("swapSeconds")
+    /** How long the page after an act waits before it goes to the garden by itself. */
+    val gardenCountdownSeconds = root.getDouble("gardenCountdownSeconds")
     val animals = root.getJSONArray("animals").strings()
     val crystals = root.getJSONArray("crystals").strings()
 

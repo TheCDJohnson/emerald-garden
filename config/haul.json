@@ -3,6 +3,7 @@
   "maxItemsPerEnemy": 2.0,
   "itemsPerAct": 9,
   "swapSeconds": 4,
+  "gardenCountdownSeconds": 10,
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
   "crystals": ["green", "yellow", "purple", "red"]
 }

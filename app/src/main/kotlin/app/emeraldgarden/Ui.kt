@@ -3,7 +3,9 @@ package app.emeraldgarden
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.content.res.ColorStateList
 import android.util.TypedValue
@@ -19,6 +21,8 @@ object Ui {
     val ink = Color.rgb(236, 244, 240)
     val dim = Color.rgb(158, 180, 170)
     val accent = Color.rgb(76, 214, 148)
+    /** Dark enough to see beside [accent], light enough for the dark text on it. */
+    val accentShade = Color.rgb(50, 150, 106)
     val warn = Color.rgb(255, 176, 92)
 
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density + 0.5f).toInt()
@@ -50,6 +54,14 @@ object Ui {
     fun paint(v: View, color: Int) {
         val shape = GradientDrawable().apply { setColor(color); cornerRadius = dp(v.context, 10).toFloat() }
         v.background = RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), shape, null)
+    }
+
+    /** Gives a primary button a darker part that grows from the left. The result sets how far, from 0 to 1. */
+    fun fill(v: View): (Float) -> Unit {
+        val shape = { color: Int -> GradientDrawable().apply { setColor(color); cornerRadius = dp(v.context, 10).toFloat() } }
+        val part = ClipDrawable(shape(accentShade), Gravity.LEFT, ClipDrawable.HORIZONTAL)
+        v.background = RippleDrawable(ColorStateList.valueOf(Color.argb(70, 255, 255, 255)), LayerDrawable(arrayOf(shape(accent), part)), null)
+        return { part.level = (it * 10_000).toInt() }
     }
 
     fun row(c: Context, vararg views: View) = LinearLayout(c).apply {

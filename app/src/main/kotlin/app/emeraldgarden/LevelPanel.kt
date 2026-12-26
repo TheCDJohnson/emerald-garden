@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import app.emeraldgarden.Ui.below
 
 /** What the player can do on the second screen during and after a level. */
@@ -17,8 +18,11 @@ interface LevelActions {
     fun home()
 }
 
-/** The page after a level: what to say, and the choices, the first one on A and the second on B. */
-class EndPage(val title: String, val text: String, val choices: List<Pair<String, () -> Unit>>)
+/**
+ * The page after a level: what to say, and the choices, the first one on A and the second on B. With [countdown] the
+ * first choice happens by itself after a while.
+ */
+class EndPage(val title: String, val text: String, val choices: List<Pair<String, () -> Unit>>, val countdown: Boolean = false)
 
 /** The second screen during a level: how far the player has come and what they carry, plus a cheats menu. */
 @SuppressLint("ViewConstructor")
@@ -47,6 +51,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val endTitle = Ui.text(context, "", 26f, Ui.accent, true)
     private val endText = Ui.text(context, "", 17f, Ui.dim)
     private val endSlots = SlotsView(context, slotCount) {}
+    private var counting: Pair<TextView, (Float) -> Unit>? = null
+    private var countingLabel = ""
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
@@ -115,6 +121,14 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         endSlots.show(s.slots, false)
     }
 
+    /** Shows on the first choice how much of its time has passed. */
+    fun countdown(progress: Float, secondsLeft: Long) {
+        val (button, fill) = counting ?: return
+        fill(progress)
+        val text = "$countingLabel in $secondsLeft  (A)"
+        if (button.text != text) button.text = text
+    }
+
     /** Shows the page after a level, or the level again when [page] is null. */
     fun end(page: EndPage?) {
         if (page == null) return show(level)
@@ -122,6 +136,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         endText.text = page.text
         endChoices.removeAllViews()
         val buttons = page.choices.mapIndexed { i, (label, action) -> Ui.button(context, if (i < 2) "$label  (${"AB"[i]})" else label, i == 0, action) }
+        countingLabel = page.choices.first().first
+        counting = if (page.countdown) buttons.first().let { it to Ui.fill(it) } else null
         endChoices.below(buttons.first(), 0)
         if (buttons.size > 1) endChoices.below(Ui.row(context, *buttons.drop(1).toTypedArray()), 8)
         show(end)

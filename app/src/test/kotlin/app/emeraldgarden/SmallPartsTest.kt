@@ -27,6 +27,13 @@ class SmallPartsTest {
         assertEquals(0.0, s.percentile(99.0), 0.0)
     }
 
+    @Test fun `the countdown runs from ten to nothing`() {
+        val c = Countdown(10.0, 5000)
+        assertEquals(listOf(10L, 10L, 9L, 1L, 0L, 0L), listOf(5000L, 5001L, 6000L, 14_999L, 15_000L, 99_000L).map(c::secondsLeft))
+        assertEquals(listOf(0f, 0.5f, 1f), listOf(5000L, 10_000L, 99_000L).map(c::progress))
+        assertEquals(listOf(false, true), listOf(14_999L, 15_000L).map(c::done))
+    }
+
     @Test fun `a plain game file is read`() {
         val rom = Rom.read(game.inputStream())
         assertEquals("MADE UP GAME", rom.title)

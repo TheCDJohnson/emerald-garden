@@ -15,7 +15,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - The first level ever is Emerald Hill Act 1. After you clear it, each level is a random act without a boss.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
-- After the score is counted, press A for the garden or B for the next level.
+- After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
 - In the garden, **Save and quit** or the teleporter saves and goes on.
 
 **Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's
