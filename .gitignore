@@ -1,0 +1,20 @@
+# Never commit game files (spec, standing rule 2)
+local.properties
+/gamefiles/
+*.bin
+*.md.rom
+*.gen
+*.smd
+*.gba
+*.iso
+*.gcm
+*.rvz
+*.ciso
+*.gci
+*.raw
+*.sav
+*.srm
+*.state
+*.sha1.local
+build/
+.gradle/

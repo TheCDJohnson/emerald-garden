@@ -1,0 +1,3 @@
+# Copy to local.properties (ignored by Git) and point at your own dumps.
+rom.sonic2=/path/to/your/sonic2.md
+disc.sa2b=/path/to/your/GSNE8P.iso

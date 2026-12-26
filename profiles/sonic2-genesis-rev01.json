@@ -1,0 +1,27 @@
+{
+  "id": "sonic2-genesis-rev01",
+  "system": "genesis",
+  "sha1": "TODO: from the user's verified ROM",
+  "status": "UNVERIFIED: read from the s2disasm source (gameRevision 1), not yet confirmed in a running game",
+  "memory": {
+    "gameMode": "0xF600", "zone": "0xFE10", "act": "0xFE11", "rings": "0xFE20",
+    "timerMinute": "0xFE23", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "levelInactive": "0xFE02",
+    "bonusCountdowns": ["0xF7D2", "0xF7D4", "0xFF92"],
+    "playerX": "0xB008", "playerY": "0xB00C", "playerRoutine": "0xB024"
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": { "start": "0xB400", "end": "0xD000", "stride": "0x40", "id": "0x00", "routine": "0x24", "spawnId": "0x23" },
+    "becomes": "0x27",
+    "enemyIds": ["0x4B", "0x5C", "0x9D"]
+  },
+  "acts": [
+    {
+      "name": "Emerald Hill Act 1",
+      "start": { "zone": 0, "act": 0 },
+      "enemyCount": 32,
+      "progress": { "type": "horizontal", "startX": "0x0060", "endX": "0x2A40" },
+      "checkpoints": ["0x0DF0", "0x18C0", "0x2280"]
+    }
+  ]
+}

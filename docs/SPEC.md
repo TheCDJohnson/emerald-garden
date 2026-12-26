@@ -1,0 +1,336 @@
+# Sonic and Chao dual-screen app: build spec
+
+Dec 25, 2026 · @CD
+
+## What we are building
+
+An Android app for dual-screen handhelds that plays the user’s own 2D Sonic games and turns enemy kills into items for the Chao Garden in Sonic Adventure 2: Battle (SA2B).
+
+1. The player runs a 2D Sonic level on the top screen.
+2. Defeated enemies randomly drop animals and crystals, which fill slots on the bottom screen: up to 10 of each.
+3. After the level, the app moves the player into the SA2B Chao Garden as Sonic, holding what they collected.
+4. The player gives the items to their chao, leaves, and starts the next level.
+
+“Crystals” are SA2B’s Chaos Drives. This spec uses “crystal” in the interface and `drive` in code.
+
+**In scope:** six games, Sonic 1, 2 and 3 on Genesis and Sonic Advance 1, 2 and 3 on Game Boy Advance, with SA2B on GameCube as the garden.
+
+**Out of scope for version 1:** every other Sonic game (including Sonic & Knuckles, Spinball, Mean Bean Machine, 3D Blast, Sonic Battle and Pinball Party), Sega CD, 32X, Game Gear, playing SA2B’s own stages, online features and single-screen phones.
+
+## First milestone: prove one loop
+
+Build one complete trip through the loop before adding any second game. Use Sonic the Hedgehog 2 (Genesis), Emerald Hill Zone Act 1.
+
+The milestone passes when a tester can do this on an AYN Thor without a debugger or manual file edits:
+
+- [ ] Pick a Sonic 2 ROM and a US SA2B disc image in the app.
+- [ ] Play Emerald Hill Act 1 on the top screen and see kills fill slots on the bottom screen.
+- [ ] Die after a checkpoint and lose only the items collected since it.
+- [ ] Finish the act and arrive in the garden as Sonic, with the collected items available.
+- [ ] Give one animal and one crystal to a chao and see its stats change.
+- [ ] Leave the garden and continue into Act 2.
+- [ ] Force-close and reopen the app, then find the chao’s new stats still there.
+
+Target time from the end of the act’s score tally to a controllable garden: 10 seconds or less. Record the measured time even if it misses.
+
+## Devices and user files
+
+The AYN Thor is the primary test device; the other two must work before release.
+
+| Device | Priority | Notes |
+| --- | --- | --- |
+| AYN Thor | Primary | All milestones are tested here first |
+| Retroid Pocket Duo | Required | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
+| Anbernic RG DDS | Required | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
+| Retroid Pocket Duo Lite | Not supported | One [preview](https://heldgames.com/guides/retroid-pocket-duo-preview) rules out GameCube emulation on it |
+
+Read screen sizes and display IDs at runtime. Never hardcode them per device, and let the user swap which screen shows the game.
+
+**The user supplies every game file:**
+
+- Sonic ROMs for Genesis and GBA, identified by SHA-1 so each revision maps to the right profile.
+- A US SA2B disc image, game ID `GSNE8P`. Other regions are rejected in version 1 with a clear message, because the decompilation we rely on covers the US release.
+- Optionally, an existing SA2B Chao Garden save (`.gci`). The app imports a copy and never writes to the original.
+
+The app and its repository contain no ROMs, disc data, ripped art, save states or download links.
+
+## Architecture
+
+Start from a fork of [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which already runs mGBA inside a dual-screen Android app. Confirm which repository is the official upstream before forking. If its Pokemon code proves too tangled to remove, start fresh and reuse only its display handling.
+
+| Module | Responsibility |
+| --- | --- |
+| `app` | Home screen, library, setup, settings, screen assignment (Kotlin, Jetpack Compose) |
+| `core-api` | One interface for 2D cores: load, run frame, read memory, hook an address, save and load state |
+| `core-gba` | mGBA behind `core-api` |
+| `core-genesis` | The chosen Genesis core behind `core-api` |
+| `profiles` | One data file per ROM revision, plus the engine that turns memory into game events |
+| `haul` | Drops, slots, checkpoint banking and the saved journal. Pure Kotlin, no Android dependencies |
+| `companion` | Bottom-screen interface |
+| `garden-api` | One interface for the garden: prepare, start as Sonic, deliver items, detect save, stop |
+| `garden-dolphin` | First garden implementation, using Dolphin |
+
+### Genesis core
+
+Choose the core with a short test in phase 0. It must hold 60 fps on ARM64 with memory reads every frame.
+
+| Candidate | License | Check first |
+| --- | --- | --- |
+| BlastEm | [GPLv3](https://www.retrodev.com/blastem/trac/wiki/Commercial%20Use?format=txt) | Whether it runs well on ARM64; not confirmed in research |
+| ClownMDEmu | [AGPLv3](https://github.com/clownacy/clownmdemu-libretro) | Compatibility with the target Sonic games; written in portable C |
+| Genesis Plus GX | [Non-commercial](https://docs.libretro.com/development/licenses/) | Do not use: conflicts with a GPL app and with paid distribution |
+
+### Garden runtime
+
+Use Dolphin first because it runs the user’s disc unmodified. Run it in its own Android process, so a garden crash cannot take down the 2D game. The two emulators never run at the same time.
+
+Keep `garden-api` free of Dolphin types. A native port may replace it later:
+
+- [A matching decompilation](https://github.com/urbanizedsquid/sonic-adventure-2-battle) of the US GameCube release reports every module byte-exact, under CC0. Use it as the map for memory addresses and garden logic.
+- [Sonic Adventure 2 Battle: Recompiled](https://github.com/sonsegajp/Sonic-Adventure-2-Battle-Recompiled) runs natively on PC from the GameCube disc.
+- [OpenSA2](https://github.com/kittycache9/OpenSA2) runs on Android, but needs the 2012 PC version instead of the GameCube disc.
+
+## Game profiles
+
+Each supported ROM revision gets one data file. Adding a game should mean adding a profile, not changing app code.
+
+The profile engine emits these events: `ActStarted`, `EnemyDefeated`, `CheckpointReached`, `PlayerDied`, `GameOver`, `ActCleared` and `ReadyForGarden`. It also reports live progress, rings and time.
+
+```json
+{
+  "id": "sonic2-genesis-rev01",
+  "system": "genesis",
+  "sha1": "TODO: from the user's verified ROM",
+  "memory": {
+    "playerX": "TODO", "playerY": "TODO", "zone": "TODO", "act": "TODO",
+    "rings": "TODO", "timer": "TODO", "lastCheckpoint": "TODO"
+  },
+  "enemyDefeated": { "type": "hook", "address": "TODO", "spawnId": "TODO" },
+  "acts": [
+    {
+      "name": "Emerald Hill Act 1", "start": "TODO",
+      "enemyCount": "TODO",
+      "progress": { "type": "horizontal", "startX": "TODO", "endX": "TODO" },
+      "checkpoints": ["TODO"]
+    }
+  ]
+}
+```
+
+Fill every `TODO` from a disassembly and confirm it in the running game. Do not guess addresses.
+
+Each act’s `start` value tells the app how to begin that act directly, which the home screen’s level picker and random choice depend on.
+
+### Detecting a defeated enemy
+
+- Prefer a hook on the game routine that turns an enemy into an explosion.
+- If a core cannot hook addresses, compare the object table between frames.
+- Do not use score changes; bonuses and item boxes would trigger false drops.
+- Record each enemy’s spawn ID, so one enemy cannot pay out twice in the same act.
+
+### Tracking progress
+
+- **Horizontal acts:** player position between the start and the signpost.
+- **Vertical, looping or multi-path acts:** hand-placed waypoints; progress is the furthest one reached.
+- **Boss acts:** boss hits landed, or a simple “Boss” state if hits are not readable.
+
+The bar never moves backward within an attempt.
+
+### Game order
+
+1. Sonic 2 (Genesis), as the prototype.
+2. Sonic Advance 2 (GBA), which has a [decompilation in progress](https://github.com/SAT-R/sa2).
+3. Sonic 1 and Sonic 3 (Genesis).
+4. Sonic Advance 1 and Sonic Advance 3 (GBA).
+
+References: [Sonic 1](https://github.com/sonicretro/s1disasm), [Sonic 2](https://github.com/sonicretro/s2disasm) and [Sonic 3 & Knuckles](https://github.com/sonicretro/skdisasm) disassemblies.
+
+## Drops, slots and banking
+
+The player can hold 10 animals and 10 crystals per act. A normal run should fill about half the slots, and a thorough run nearly all of them.
+
+### Drop rate
+
+The expected number of items per defeated enemy is `rate = min(2.0, 18 / enemyCount)`.
+
+- Give the whole-number part every time, and roll for the fraction. A rate of 1.4 gives one item plus a 40% chance of another.
+- Each item has an equal chance of being an animal or a crystal.
+- Crystal color is random across the four types.
+- Animal species is random across the ordinary SA2B animals. Leave out the rare special animals in version 1.
+- Keep all numbers in one config file, and use a seeded random generator so tests are repeatable.
+
+### Crystal colors
+
+| Color | Chao stat |
+| --- | --- |
+| Green | Run |
+| Yellow | Swim |
+| Purple | Fly |
+| Red | Power |
+
+### Full slots
+
+When a row is full, a new drop of that type waits on screen for 4 seconds. Tapping an old item swaps it out; doing nothing discards the new one. The game never pauses for this.
+
+### Checkpoint banking
+
+Banking is a snapshot of the slots and the list of defeated enemies.
+
+| Event | Result |
+| --- | --- |
+| Act starts | Take an empty snapshot |
+| Checkpoint reached | Replace the snapshot with the current state |
+| Player dies | Restore the last snapshot, including any items swapped out since |
+| Game over or quit | Restore the last snapshot and keep it for the next attempt at that act |
+| Act cleared | Bank everything and hand it to the garden |
+
+Store the slots, snapshot and random seed inside each save state, so loading one cannot duplicate items. Disable rewind and cheats in version 1.
+
+## Companion screen
+
+The bottom screen has two jobs during a level: show how far the player has come, and show what they are carrying.
+
+*Diagram: Level progress sits above ten animal and ten crystal slots (Bottom screen during a level · layout sketch, not final art)*
+
+Emerald Hill, Act 1 · Time 0:48 · Rings 32 · Start · Checkpoint · Sonic · Signpost\
+Animals · 6 of 10\
+Crystals · 5 of 10\
+Solid outline: banked at a checkpoint. Dashed color: lost if Sonic dies. Dashed gray: empty.
+
+- **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
+- **Item rows:** 10 animal slots and 10 crystal slots, always visible without scrolling.
+- **New item:** drops in from the top edge and lands in its slot in under half a second.
+- **Death:** unbanked items scatter and disappear.
+- **Crystal types:** each color also has its own symbol, so color is never the only cue.
+- **Touch:** only the slots respond during play, and only while a swap is waiting.
+
+The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
+
+During the garden visit, the bottom screen shows the items still to deliver, the chao’s five main stats and a “Next level” button.
+
+Use original artwork for items and icons, or read it from the user’s own disc at runtime.
+
+## Home screen
+
+The app opens on a home screen with three ways to play: pick a level, play a random one, or go straight to the Chao Garden.
+
+| Choice | What it does |
+| --- | --- |
+| Pick a level | Lists every level of every Sonic game the user has added, grouped by game and zone |
+| Random level | Starts one level at random from the same list |
+| Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
+
+- Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
+- A picked or random level starts at its beginning with empty slots, and follows the same drop, checkpoint and garden rules as any other level.
+- A level started from here never overwrites the player’s progress in that game’s normal playthrough.
+- A garden visit from here delivers any haul still waiting in the journal. With none waiting, it adds nothing and leaves the garden as it was.
+- Leaving a garden visit that started here returns to the home screen.
+- The Chao Garden choice needs only the SA2B disc, so it works before any Sonic game is added.
+
+## Garden handoff
+
+A crash at any point must never lose or duplicate a haul. The app keeps a small journal on disk and marks a haul delivered only after SA2B has saved.
+
+*Diagram: Items count as delivered only after the garden saves (Garden handoff · 6 steps)*
+
+1\. Play the act · 2D core is running\
+2\. Record the haul · Status: pending\
+3\. Pause the 2D game · Save state, stop the core\
+4\. Start the garden · As Sonic, in Chao World\
+5\. Deliver the items · In batches if needed\
+6\. Garden saves · Status: delivered\
+next act\
+If the app closes during steps 3 to 5, the haul is still pending and is offered again.
+
+### Requirements
+
+- Wait for the act’s score tally to finish before leaving the 2D game. On return, resume just before the next act loads.
+- Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
+- Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
+- Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
+- If SA2B carries fewer than 20 items at once, deliver the rest in batches as the player uses them. Undelivered items stay in the journal.
+- Before a delivery, move any animals and crystals left on the garden floor back into the journal, then deliver them with the rest. SA2B deletes floor items when Sonic arrives carrying something. A visit with nothing to deliver leaves the floor alone.
+- Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.
+- Keep a dedicated memory card file for the app, with a rolling backup of the last five versions.
+- Always offer “Skip garden”, so a garden failure cannot block the 2D game.
+
+## Build phases
+
+Finish and demonstrate each phase before starting the next. Phase 0 can stop or reshape the project, so it comes first.
+
+| Phase | Build | Done when |
+| --- | --- | --- |
+| 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
+| 1. One loop | Sonic 2 Act 1, plain slots, checkpoint banking, garden trip and return | Every item in the first milestone passes on the Thor |
+| 2. Companion screen | Home screen (pick a level, random, Chao Garden), final layout, animations, swapping, chao stats | Works on all three required devices, in 4:3 and wide layouts |
+| 3. Full Sonic 2 and Sonic Advance 2 | Every act profiled, including bosses and special stages | Both games can be finished with no missed or false drops in a recorded run |
+| 4. Remaining four games | Sonic 1, Sonic 3, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
+| 5. Release | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
+
+A native garden to replace Dolphin is a separate later project. Consider it only if garden start time or performance is still a problem after phase 3.
+
+## Licensing
+
+Release the app as open source under GPLv3, with full source for every build.
+
+- A PokeDaisy fork must [stay under GPLv3 and carry the credit](https://github.com/enchyrn/pokedaisy) “Based on PokeDaisy by Lidor Itzhari”.
+- Check the license of every core and library before adding it, and list them all in the app.
+- Treat disassemblies as reference only. The [Sonic 1 disassembly](https://github.com/sonicretro/s1disasm) prohibits commercial use, so do not copy its code or data into the repository.
+- Use an original app name, icon and artwork. Do not use Sega’s names or characters as branding.
+- Patreon can fund development, but nobody may be blocked from sharing the GPL builds. Get legal advice before charging for access.
+
+## Testing
+
+- **Haul rules:** unit tests for drop rate, full slots, banking, death, game over and save-state loading.
+- **Profiles:** replay recorded inputs and compare the events with an expected list.
+- **Handoff:** force-close the app at each of the six steps, then confirm nothing is lost or duplicated.
+- **Devices:** two-hour play session per device, checking frame rate, heat, sleep and resume, and screen swapping.
+
+Tests that need game files read them from a local folder that Git ignores.
+
+## Unknowns to settle in phase 0
+
+- [ ] How many animals and crystals can Sonic carry into the garden at once?
+- [ ] Where does SA2B store carried items, and when does it write them to the save?
+- [ ] What is the safest way to open Chao World directly with Sonic selected?
+- [ ] What happens to unused items when the player leaves the garden?
+- [ ] Which Genesis core holds 60 fps on ARM64 with per-frame memory reads?
+- [ ] Can Dolphin be embedded in the app, or must it ship as a companion package?
+- [ ] Which PokeDaisy repository is the official upstream?
+
+### Findings from the source code
+
+These come from reading the SA2B decompilation and PokeDaisy’s source. None has been confirmed in the running game yet, so the questions above stay open. The Genesis core result is from a homebrew test ROM, not a Sonic game.
+
+- **Capacity:** Sonic carries 10 items in total, animals and crystals together. A full haul of 20 needs at least two deliveries.
+- **Storage:** carried items are held in memory only. Once dropped in a garden they take one of 10 save slots, written to the card when the player leaves Chao World.
+- **Unused items:** they stay on the garden floor and are saved. The next time Sonic enters Chao World carrying anything, the game deletes all of them. Arriving with nothing deletes nothing.
+- **Main save:** leaving Chao World also writes SA2B’s main save, so the app must load that save before jumping to the garden.
+- **Dolphin:** PokeDaisy already builds Dolphin into an Android app as a library. Its speed on the Thor is not known.
+- **PokeDaisy upstream:** its NOTICE file names the [GitLab repository](https://gitlab.com/pokedaisy/pokedaisy) as the source.
+
+**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the first choice because its GPLv3 license matches the app’s. Neither has been timed on a handheld.
+
+**Decision:** the app returns leftover floor items to the journal before a delivery, so the game cannot delete them. How to read them safely is still to be tested in phase 0.
+
+## Instructions for Claude Code
+
+Save this spec as `docs/SPEC.md` in the repository, then start with this prompt:
+
+```text
+Read docs/SPEC.md in full. Work on phase 0 only.
+For each of the three risk tests, build the smallest thing that answers the
+question, run it, and write the result to docs/phase0/ with measurements.
+Use ROM and disc paths from local.properties; never commit game files.
+Take memory addresses from the referenced disassemblies and confirm them in the
+running game. If you cannot confirm one, mark it unverified and say so.
+Stop after phase 0 and summarize what you recommend for phase 1.
+```
+
+Standing rules for every phase:
+
+1. Never invent an address, hash or enemy count. Leave `TODO` until it is confirmed.
+2. Never commit ROMs, disc images, extracted assets, saves or save states.
+3. Never write to the user’s original save files.
+4. Keep game-specific values in profiles, and tuning numbers in the config file.
+5. Ask before changing a rule in this spec. Update the spec when a rule changes.
