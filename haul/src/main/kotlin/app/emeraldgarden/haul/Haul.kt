@@ -5,7 +5,7 @@ import org.json.JSONObject
 import kotlin.random.Random
 
 /** Animals and crystals drop from enemies. The others are special items, from the machine after a level. */
-enum class ItemType { ANIMAL, CRYSTAL, EMBLEM, FRUIT, SEED, HAT, EGG }
+enum class ItemType { ANIMAL, CRYSTAL, FRUIT, SEED, HAT, EGG }
 
 data class Item(val type: ItemType, val name: String) {
     override fun toString() = "${type.name.lowercase()}:$name"

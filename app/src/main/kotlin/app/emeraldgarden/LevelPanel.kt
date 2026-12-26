@@ -2,7 +2,6 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -64,9 +63,6 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     }
     private val tallies = List(2) { Tally(context) }
     private var reel: Reel? = null
-    private var emblems = 0
-    private var emblemsSoFar = 0
-    private var rings = 0
     private var counting: Pair<TextView, (Float) -> Unit>? = null
     private var countingLabel = ""
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -164,20 +160,14 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         if (button.text != text) button.text = text
     }
 
-    /** The counters for the corner. While the machine still runs they show [emblemsSoFar], so it can surprise. */
-    fun tally(emblems: Int, emblemsSoFar: Int, rings: Int) { this.emblems = emblems; this.emblemsSoFar = emblemsSoFar; this.rings = rings; tally() }
-
-    private fun tally() {
-        val running = reel?.done(SystemClock.uptimeMillis()) == false
-        tallies.forEach { it.show(if (running) emblemsSoFar else emblems, rings) }
-    }
+    /** The counters for the corner. */
+    fun tally(emblems: Int, rings: Int) = tallies.forEach { it.show(emblems, rings) }
 
     /** The reel has stopped. */
     private fun prize() {
         val r = reel ?: return
-        prizeText.text = listOfNotNull(r.rarity?.replaceFirstChar(Char::uppercase), ItemArt.name(r.prize)).joinToString("\n")
+        prizeText.text = r.rarity.replaceFirstChar(Char::uppercase) + "\n" + ItemArt.name(r.prize)
         prizeText.setTextColor(MachineWindow.color(r.rarity))
-        tally()
     }
 
     /** Shows the page after a level, or the level again when [page] is null. */
@@ -186,7 +176,6 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         machine.show(reel)
         special.visibility = if (reel != null) View.VISIBLE else View.GONE
         prizeText.text = ""
-        tally()
         if (page == null) return show(level)
         endTitle.text = page.title
         endText.text = page.text

@@ -128,15 +128,15 @@ class HaulTest {
         journal.actCleared("x", items(2), 45)
         journal.actCleared("y", emptyList(), 100)
         assertEquals(145, Journal(file).rings)
-        journal.visitStarted(2, 145, card(1))
+        journal.visit(2, 145, card(1))
         Journal(file).visitEnded(card(1))
         assertEquals("nothing was saved", 145, journal.rings)
 
-        journal.visitStarted(2, 145, card(1))
+        journal.visit(2, 145, card(1))
         journal.visitEnded(card(2, main = 1))
         assertEquals("a crash between the two saves", 145 to 0, journal.rings to journal.pending.size)
 
-        journal.visitStarted(0, 145, card(2, main = 1))
+        journal.visit(0, 145, card(2, main = 1))
         journal.visitEnded(card(2))
         journal.visitEnded(card(3))
         assertEquals(0, journal.rings)
@@ -157,13 +157,13 @@ class HaulTest {
         val file = File(folder.root, "journal")
         val journal = Journal(file)
         journal.actCleared("x", items(12), 0)
-        journal.visitStarted(10, 0, card(1))
+        journal.visit(10, 0, card(1))
         assertEquals("a crash in the garden loses nothing", 12, Journal(file).pending.size)
         Journal(file).visitEnded(card(1))
         assertEquals(12, journal.pending.size)
         assertFalse(journal.visiting)
 
-        journal.visitStarted(10, 0, card(1))
+        journal.visit(10, 0, card(1))
         Journal(file).visitEnded(card(2))
         assertEquals("a crash after the save duplicates nothing", items(12).drop(10), journal.pending)
         journal.visitEnded(card(3))
@@ -174,7 +174,7 @@ class HaulTest {
     @Test fun itemsSonicStillCarriedStay() {
         val journal = Journal(File(folder.root, "journal"))
         journal.actCleared("x", items(5), 0)
-        journal.visitStarted(5, 0, card(1))
+        journal.visit(5, 0, card(1))
         journal.visitEnded(card(2), left = 2)
         assertEquals(items(5).drop(3), journal.pending)
     }
@@ -184,8 +184,7 @@ class HaulTest {
         val random = Random(4)
         val won = List(n) { config.special.roll(random) }
         fun share(type: ItemType) = won.count { it.type == type } / n.toDouble()
-        assertEquals(0.50, share(ItemType.FRUIT), 0.01)
-        assertEquals(0.35, share(ItemType.EMBLEM), 0.01)
+        assertEquals(0.85, share(ItemType.FRUIT), 0.01)
         for (rare in listOf(ItemType.SEED to 0.06, ItemType.HAT to 0.06, ItemType.EGG to 0.03)) assertEquals(rare.second, share(rare.first), 0.003)
         val eggs = won.filter { it.type == ItemType.EGG }.groupingBy { config.special.rarity(it) }.eachCount().mapValues { it.value / (n * 0.03) }
         assertEquals(0.70, eggs.getValue("common"), 0.05)
@@ -199,17 +198,17 @@ class HaulTest {
         val journal = Journal(file)
         val hat = Item(ItemType.HAT, "apple")
         val egg = Item(ItemType.EGG, "white egg")
-        for (won in listOf(hat, SpecialItems.EMBLEM, egg, hat, SpecialItems.EMBLEM)) journal.actCleared("x", items(1), 0, won)
-        assertEquals("one for each act and two from the machine", 7, Journal(file).emblems)
+        for (won in listOf(hat, null, egg, hat, null)) journal.actCleared("x", items(1), 0, won)
+        assertEquals("one for each act", 5, Journal(file).emblems)
         assertEquals(listOf(hat, egg, hat), Journal(file).special)
 
-        journal.visitStarted(0, 0, card(1), listOf(egg, hat))
+        journal.visit(0, 0, card(1), listOf(egg, hat))
         Journal(file).visitEnded(card(1, main = 2))
         assertEquals("the garden was not saved", 3, journal.special.size)
-        journal.visitStarted(0, 0, card(1), listOf(egg, hat))
+        journal.visit(0, 0, card(1), listOf(egg, hat))
         Journal(file).visitEnded(card(2))
         assertEquals(listOf(hat), journal.special)
-        assertEquals(7, journal.emblems)
+        assertEquals(5, journal.emblems)
         assertEquals(5, journal.pending.size)
     }
 
@@ -217,7 +216,7 @@ class HaulTest {
         val journal = Journal(File(folder.root, "journal"), config.maxRings, config.maxEmblems)
         repeat(249) { journal.actCleared("x", emptyList(), 400) }
         assertEquals(249 to 99_600, journal.emblems to journal.ringTotal)
-        journal.actCleared("x", emptyList(), 400, SpecialItems.EMBLEM)
+        journal.actCleared("x", emptyList(), 400)
         journal.actCleared("x", emptyList(), 400)
         assertEquals(250 to 99_999, journal.emblems to journal.ringTotal)
     }
@@ -225,15 +224,15 @@ class HaulTest {
     @Test fun theRingTotalFollowsTheGame() {
         val journal = Journal(File(folder.root, "journal"))
         journal.actCleared("x", emptyList(), 100)
-        journal.visitStarted(0, 100, card(1))
+        journal.visit(0, 100, card(1))
         journal.visitEnded(card(1), total = 5100)
         assertEquals("not saved", 100, journal.ringTotal)
-        journal.visitStarted(0, 100, card(1))
+        journal.visit(0, 100, card(1))
         journal.visitEnded(card(2), total = 4600) // had 5000, and spent 500
         assertEquals(4600, journal.ringTotal)
         journal.actCleared("x", emptyList(), 50)
         assertEquals(4650, journal.ringTotal)
-        journal.visitStarted(0, 50, card(2))
+        journal.visit(0, 50, card(2))
         journal.visitEnded(card(3)) // a crash after the save: nobody read the total
         assertEquals(4650 to 0, journal.ringTotal to journal.rings)
     }
@@ -247,5 +246,35 @@ class HaulTest {
         assertEquals(listOf("b", "c", "a", "d"), Journal(file).recent)
         journal.levelSkipped("d")
         assertEquals(listOf("b", "c", "a"), Journal(file).recent)
+    }
+
+    /** Rings in the lobby and items in a garden, with nothing saved in between. */
+    private fun Journal.visit(count: Int, rings: Int, card: CardMark, special: List<Item> = emptyList()) {
+        ringsHandedOver(rings, card)
+        itemsHandedOver(count, card, special)
+    }
+
+    @Test fun aSaveBetweenRingsAndItemsLosesNothing() {
+        val journal = Journal(File(folder.root, "journal"))
+        journal.actCleared("x", items(3), 100)
+        // The kindergarten saves the garden before Sonic has the items, and then the app dies.
+        journal.ringsHandedOver(100, card(1))
+        journal.itemsHandedOver(3, card(2, main = 1))
+        journal.visitEnded(card(2, main = 1))
+        assertEquals(3 to 100, journal.pending.size to journal.rings)
+        // The same, but both are saved in the end.
+        journal.ringsHandedOver(100, card(1))
+        journal.itemsHandedOver(3, card(2, main = 1))
+        journal.visitEnded(card(3, main = 2))
+        assertEquals(0 to 0, journal.pending.size to journal.rings)
+    }
+
+    @Test fun leavingFromTheLobbyKeepsTheItems() {
+        val journal = Journal(File(folder.root, "journal"))
+        journal.actCleared("x", items(3), 100)
+        journal.ringsHandedOver(100, card(1))
+        journal.visitEnded(card(2), total = 1300)
+        assertEquals(3 to 0, journal.pending.size to journal.rings)
+        assertEquals(1300, journal.ringTotal)
     }
 }

@@ -51,21 +51,26 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
 
     fun saveAttempt(act: String, snapshot: Snapshot) = change { it.copy(attempts = it.attempts + (act to snapshot)) }
 
-    /** Every cleared act gives an emblem. [won] is what the machine gave on top. */
+    /** Every cleared act gives an emblem. [won] is what the machine gave. */
     fun actCleared(act: String, items: List<Item>, rings: Int, won: Item? = null) = change {
-        val emblem = won?.type == ItemType.EMBLEM
         it.copy(
             pending = it.pending + items, rings = minOf(maxRings, it.rings + rings), attempts = it.attempts - act, lastCleared = act,
-            special = if (won == null || emblem) it.special else it.special + won, emblems = minOf(maxEmblems, it.emblems + if (emblem) 2 else 1),
+            special = it.special + listOfNotNull(won), emblems = minOf(maxEmblems, it.emblems + 1),
         )
     }
 
+    /** A visit begins, and the game is about to get [rings] rings. [card] describes the memory card as it is now. */
+    fun ringsHandedOver(rings: Int, card: CardMark) = change { it.copy(visit = Visit(0, minOf(rings, it.rings), card, emptyList())) }
+
     /**
-     * The game is about to get the [count] oldest items, [rings] rings and these [special] items. [card] describes the
-     * memory card as it is now.
+     * Later in the visit the game is about to get the [count] oldest items and these [special] items. The game may have
+     * saved the garden since the rings, for example for a chao left at the kindergarten. That save does not hold the
+     * items, so they go by the garden save in [card], as it is now, and the rings still by the main save from before.
      */
-    fun visitStarted(count: Int, rings: Int, card: CardMark, special: List<Item> = emptyList()) =
-        change { it.copy(visit = Visit(minOf(count, it.pending.size), minOf(rings, it.rings), card, special)) }
+    fun itemsHandedOver(count: Int, card: CardMark, special: List<Item> = emptyList()) = change {
+        val before = it.visit
+        it.copy(visit = Visit(minOf(count, it.pending.size), before?.rings ?: 0, CardMark(card.garden, (before?.card ?: card).main), special))
+    }
 
     /**
      * The visit is over. The game keeps items and rings in two saves and writes them one after the other. Each was

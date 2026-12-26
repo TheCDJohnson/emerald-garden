@@ -195,15 +195,14 @@ The page after a cleared act has a “Special items” section: a slot machine i
 
 | Prize | Chance | What happens to it |
 | --- | --- | --- |
-| Fruit | 50% | Goes to the garden on the next visit |
-| Emblem | 35% | Adds 1 more to the emblem tally, on top of the one for clearing the act |
+| Fruit | 85% | Goes to the garden on the next visit |
 | Seed | 6% | Goes to the garden on the next visit |
 | Hat | 6% | Goes to the garden on the next visit |
 | Chao egg | 3% | Goes to the garden on the next visit |
 
 - Fruit, seeds and hats are the ones SA2B’s black market sells. Common ones come up 60% of the time, uncommon 28%, rare 10% and legendary 2%, going by [their price](https://chao-island.com/info-center/kindergarten/black-market.html).
 - Eggs have rarities of their own: common 70%, uncommon 22%, rare 7% (shiny) and legendary 1% (the rarest shiny ones, and gold, silver and jewel eggs).
-- Every cleared act gives an emblem. The tally stops at 250 and belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
+- Every cleared act gives one emblem, and the machine gives none. The tally stops at 250 and belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
 - SA2B gets special items through its own list of things bought at the black market, which holds 5. An item with no room, such as an egg when there is no place for another chao, waits for a later visit.
 
 ### Cheats
@@ -224,7 +223,7 @@ Circle: animal. Diamond: crystal.
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
 - **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
-- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count sits on the ribbon of a pixel emblem: a yellow disc with wings, a drop and a red ribbon, drawn by the app.
+- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count stands next to a small, plain chao head in the light blue of a neutral chao, with its yellow ball and no face, drawn for the app.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
 - **Touch:** the slots respond at any time during play. A tap locks or unlocks an item.
@@ -273,8 +272,8 @@ A crash at any point must never lose or duplicate a haul. The app keeps a small 
 1\. Play the act · 2D core is running\
 2\. Record the haul · Status: pending\
 3\. Pause the 2D game · Save state, stop the core\
-4\. Start the garden · As Sonic, in Chao World\
-5\. Deliver the items · Up to 10 per visit\
+4\. Start the garden · As Sonic, in the Chao World lobby\
+5\. Deliver the items · In the first garden entered, up to 10 per visit\
 6\. Garden saves · Status: delivered\
 next act\
 If the app closes during steps 3 to 5, the haul is still pending and is offered again.
@@ -285,6 +284,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - The page after an act goes to the garden by itself after 10 seconds. Its garden button counts down, with a shaded part that grows. The player can go sooner, or pick the next level or the home screen instead.
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
+- Sonic arrives in the lobby, and the player picks any garden that is open. The items and special items drop in the first garden Sonic enters. Rings count from the lobby on, so the black market can come first. Leaving without entering a garden keeps the items for the next visit.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
 - Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit. The app adds rings up to a total of 99,999.
 - Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Special items come on top of these. Any others stay in the journal for the next visit.

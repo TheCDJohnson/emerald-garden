@@ -63,7 +63,7 @@ class GardenActivity : TwoScreenActivity() {
         rings = journal.rings
         ringsBefore = journal.ringTotal
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
-            { count, ringCount, places -> journal.visitStarted(count, ringCount, files.mark(), places.map(special::get)) },
+            { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, ::log)
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
@@ -124,11 +124,11 @@ class GardenActivity : TwoScreenActivity() {
         }
     }
 
-    override val quitHint get() = if (guide.phase == GardenPhase.GARDEN) "Press back again to save and quit" else super.quitHint
+    override val quitHint get() = if (guide.phase == GardenPhase.CHAO_WORLD) "Press back again to save and quit" else super.quitHint
 
     /** From the garden the game saves first, and then the app closes by itself. Before that there is nothing to save. */
     override fun quit() {
-        if (running && guide.phase == GardenPhase.GARDEN) { guide.saveAndLeave(); refresh() } else quitNow()
+        if (running && guide.phase == GardenPhase.CHAO_WORLD) { guide.saveAndLeave(); refresh() } else quitNow()
     }
 
     /** Stops Dolphin properly, so a save it is still holding reaches the disk. */
@@ -151,13 +151,13 @@ class GardenActivity : TwoScreenActivity() {
         val phase = guide.phase
         val hurry = guide.hurry
         if (hurry != fast) { fast = hurry; Dolphin.setFast(hurry) }
-        if (phase == GardenPhase.GARDEN) {
+        if (phase == GardenPhase.CHAO_WORLD) {
             loudest = maxOf(loudest, now[3])
             if (gardenAfter == null) gardenAfter = (SystemClock.elapsedRealtime() - started) / 1000f
             else if (visible) gardenSpeeds.add(now[2])
         }
         val stamps = files.stamps()
-        if (phase == GardenPhase.GARDEN && status?.phase != phase) before = stamps
+        if (phase == GardenPhase.CHAO_WORLD && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
         status = GardenStatus(phase, now[0], now[2], listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
@@ -165,7 +165,7 @@ class GardenActivity : TwoScreenActivity() {
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
 
-    /** The words over the game picture, or null to show the game: in the garden, or when the game needs the player. */
+    /** The words over the game picture, or null to show the game: in Chao World, or when the game needs the player. */
     private fun coverText() = when {
         guide.phase == GardenPhase.LEFT -> if (guide.saved) "Your garden is saved" else "Closing"
         guide.loading -> "Opening your garden"
@@ -179,7 +179,8 @@ class GardenActivity : TwoScreenActivity() {
             guide.floorUnknown -> "The app could not check the garden floor, so your ${count(items.size)} stayed safe in the app. Please share the results."
             guide.delivered > 0 -> "Sonic brought: " + items.take(guide.delivered).joinToString { ItemArt.name(it).lowercase() } + "." +
                 if (waiting > 0) "\nThe garden floor is full. ${count(waiting)} will come next time." else ""
-            guide.phase == GardenPhase.GARDEN -> "The garden floor is full. Your ${count(items.size)} will come next time."
+            guide.handedOver -> "The garden floor is full. Your ${count(items.size)} will come next time."
+            guide.phase == GardenPhase.CHAO_WORLD -> "Pick a garden. Your ${count(items.size)} will drop in the first one you enter."
             else -> "Sonic is bringing ${count(items.size)}"
         }
     }
@@ -187,7 +188,7 @@ class GardenActivity : TwoScreenActivity() {
     private fun specialText(): String? {
         if (special.isEmpty()) return null
         val names = { list: List<Item> -> list.joinToString { ItemArt.name(it).lowercase() } }
-        if (!guide.handedOver) return "Special items: ${names(special)}"
+        if (!guide.handedOver) return "Special items for the first garden you enter: ${names(special)}"
         val brought = guide.deliveredSpecial.map(special::get)
         val waiting = special.filterIndexed { i, _ -> i !in guide.deliveredSpecial }
         return listOfNotNull(
@@ -196,11 +197,11 @@ class GardenActivity : TwoScreenActivity() {
         ).joinToString("\n")
     }
 
-    /** The game's own total, once Sonic has handed his rings over and if it is where the profile says. */
-    private fun gameRings() = guide.ringTotal.takeIf { guide.handedOver && it in 0..profile.ringMax }
+    /** The game's own total, once Sonic is in Chao World and if it is where the profile says. */
+    private fun gameRings() = guide.ringTotal.takeIf { guide.ringsKnown && it in 0..profile.ringMax }
 
     private fun ringsText() = when {
-        !guide.handedOver -> if (rings > 0) "Bringing ${App.haul(0, rings)}" else null
+        !guide.ringsKnown -> if (rings > 0) "Bringing ${App.haul(0, rings)}" else null
         guide.ringTotal !in 0..profile.ringMax -> "The app could not find the game's ring total, so your rings stayed safe in the app. Please share the results."
         else -> (if (guide.deliveredRings > 0) "You brought ${App.haul(0, guide.deliveredRings)}. " else "") + "Rings to spend at the black market: %,d".format(guide.ringTotal)
     }
@@ -230,7 +231,7 @@ class GardenActivity : TwoScreenActivity() {
             appendLine("Rings: $rings waiting at the start, ${guide.deliveredRings} added, game total ${guide.ringTotal}, ${journal.rings} waiting now")
             appendLine()
             appendLine("Phase: ${s.phase}")
-            appendLine("Time to the garden: ${gardenAfter?.let { "%.1f s".format(it) } ?: "not reached"}")
+            appendLine("Time to Chao World: ${gardenAfter?.let { "%.1f s".format(it) } ?: "not reached"}")
             appendLine("Garden speed: " + if (speeds.isEmpty()) "not measured" else
                 "mean %.1f%%, lowest %.1f%%, slowest tenth under %.1f%% (%d samples)".format(speeds.average(), speeds.first(), speeds[speeds.size / 10], speeds.size))
             appendLine("Sound: " + if (loudest < 0) "no output" else "loudest %.3f of 1".format(loudest))

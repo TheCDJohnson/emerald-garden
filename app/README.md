@@ -18,12 +18,13 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
-- The **Special items** machine on that page gives one prize per cleared act: often fruit or an extra emblem, rarely a seed, a hat or a chao egg.
+- The **Special items** machine on that page gives one prize per cleared act: usually fruit, rarely a seed, a hat or a chao egg.
   It comes along on your next garden visit.
-- Every cleared act gives an emblem. The top right corner counts them, up to 250, and your rings, up to 99,999.
+- Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
 - The picture is 16:9. **Picture** on the home screen goes back to 4:3.
-- In the garden, **Save and quit** or the teleporter saves and goes on.
+- You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
+- In Chao World, **Save and quit** or the teleporter saves and goes on.
 
 **Share level results** and **Share garden results** on the home screen give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.

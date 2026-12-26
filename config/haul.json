@@ -8,7 +8,7 @@
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
   "crystals": ["green", "yellow", "purple", "red"],
   "special": {
-    "chances": {"fruit": 50, "emblem": 35, "seed": 6, "hat": 6, "egg": 3},
+    "chances": {"fruit": 85, "seed": 6, "hat": 6, "egg": 3},
     "rarity": {"common": 60, "uncommon": 28, "rare": 10, "legendary": 2},
     "eggRarity": {"common": 70, "uncommon": 22, "rare": 7, "legendary": 1},
     "items": {

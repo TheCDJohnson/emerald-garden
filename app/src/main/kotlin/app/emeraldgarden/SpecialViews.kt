@@ -8,42 +8,35 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The corner of a screen: the player's rings, and their emblems on the ribbon of an emblem. */
+/** The corner of a screen: the player's rings, and their emblems next to a chao's head. */
 @SuppressLint("ViewConstructor")
 class Tally(context: Context) : LinearLayout(context) {
     private val rings: TextView = Ui.text(context, "0", 18f, Ui.ink, true)
-    private var emblems = 0
-    private val number = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val badge = object : View(context) {
-        override fun onDraw(c: Canvas) {
-            ItemArt.emblem(c, width / 2f, height / 2f, width.toFloat())
-            number.textSize = width * 0.17f
-            c.drawText("$emblems", width / 2f, height * EmblemPixels.RIBBON - (number.ascent() + number.descent()) / 2, number)
-        }
-    }
+    private val emblems: TextView = Ui.text(context, "0", 18f, Ui.ink, true)
 
     init {
         gravity = Gravity.CENTER_VERTICAL
-        val size = Ui.dp(context, 20)
-        addView(object : View(context) {
+        count(object : View(context) {
             override fun onDraw(c: Canvas) = ItemArt.ring(c, width / 2f, height / 2f, width / 2f)
-        }, LayoutParams(size, size))
-        addView(rings, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 5); marginEnd = Ui.dp(context, 10) })
-        val wide = Ui.dp(context, 76)
-        addView(badge, LayoutParams(wide, wide * EmblemPixels.HEIGHT / EmblemPixels.WIDTH))
+        }, 20, rings)
+        count(ImageView(context).apply { setImageResource(R.drawable.chao) }, 28, emblems, 12)
+    }
+
+    private fun count(icon: View, size: Int, number: TextView, before: Int = 0) {
+        addView(icon, LayoutParams(Ui.dp(context, size), Ui.dp(context, size)).apply { marginStart = Ui.dp(context, before) })
+        addView(number, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 5) })
     }
 
     fun show(emblems: Int, rings: Int) {
         this.rings.text = "%,d".format(rings)
-        this.emblems = emblems
-        badge.invalidate()
+        this.emblems.text = "$emblems"
         contentDescription = "${App.haul(0, rings).ifEmpty { "No rings" }}, " + if (emblems == 1) "1 emblem" else "$emblems emblems"
     }
 }
@@ -101,11 +94,10 @@ class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(
     }
 
     companion object {
-        fun color(rarity: String?) = when (rarity) {
+        fun color(rarity: String) = when (rarity) {
             "uncommon" -> Color.rgb(96, 170, 255)
             "rare" -> Color.rgb(190, 130, 255)
             "legendary" -> Color.rgb(255, 176, 60)
-            null -> Color.rgb(240, 200, 64)
             else -> Ui.accent
         }
     }

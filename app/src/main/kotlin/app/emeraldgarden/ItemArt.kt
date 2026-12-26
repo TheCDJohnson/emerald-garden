@@ -1,11 +1,9 @@
 package app.emeraldgarden
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.ItemType
 
@@ -45,7 +43,6 @@ object ItemArt {
         val r = size / 2
         when (item.type) {
             ItemType.ANIMAL -> return emoji(c, animals[item.name] ?: "?", x, y, size)
-            ItemType.EMBLEM -> return emblem(c, x, y, size * 1.15f)
             ItemType.EGG -> return egg(c, item.name.removeSuffix(" egg"), x, y, r)
             ItemType.FRUIT -> emoji[item.name].let { return if (it != null) emoji(c, it, x, y, size) else fruit(c, item.name.removeSuffix(" fruit"), x, y, r) }
             ItemType.SEED -> return seed(c, item.name.removeSuffix(" seed"), x, y, r)
@@ -84,15 +81,6 @@ object ItemArt {
         line.color = Color.argb(150, 12, 20, 18)
         line.strokeWidth = r * 0.09f
         c.drawPath(path, line)
-    }
-
-    private val pixels by lazy { Bitmap.createBitmap(EmblemPixels.all(), EmblemPixels.WIDTH, EmblemPixels.HEIGHT, Bitmap.Config.ARGB_8888) }
-    /** Not smoothed, so the pixels stay square. */
-    private val sharp = Paint()
-
-    fun emblem(c: Canvas, x: Float, y: Float, width: Float) {
-        val height = width * EmblemPixels.HEIGHT / EmblemPixels.WIDTH
-        c.drawBitmap(pixels, null, RectF(x - width / 2, y - height / 2, x + width / 2, y + height / 2), sharp)
     }
 
     fun ring(c: Canvas, x: Float, y: Float, r: Float) {

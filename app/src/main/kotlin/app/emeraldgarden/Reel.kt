@@ -9,7 +9,7 @@ import kotlin.random.Random
  * The spinning of the special item machine. The prize is already in the journal, so this only shows it: the reel runs
  * past [strip] and stops on its last item. Times are in milliseconds, from any one clock.
  */
-class Reel(val prize: Item, val rarity: String?, others: List<Item>, private val start: Long) {
+class Reel(val prize: Item, val rarity: String, others: List<Item>, private val start: Long) {
     val strip: List<Item> = others + prize
 
     /** The place on the strip that is in the middle of the window. */

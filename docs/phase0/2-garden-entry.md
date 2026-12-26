@@ -17,8 +17,8 @@ It changes data only. No game code is patched.
    saves it stops and lets the player choose. It never makes, overwrites or deletes a save.
 2. **End the menu as the Stage Map would.** On the main menu it sets the values below. Then it points the menu module's update function at a piece
    of the game's own code that returns 1, which means "start a stage". The game closes the menu and loads Chao World itself.
-3. **Choose the garden.** Chao World always queues the lobby first. While that is queued and nothing is loaded, the app changes the next area from 7 (lobby)
-   to 1 (neutral garden) and the previous area to 7, so Sonic should arrive as if from the lobby.
+3. **Start in the lobby** (area 7), as the game itself does, so the player picks a garden: 1 neutral, 2 hero, 3 dark. Since 0.11. Before, the app
+   changed the first area to the neutral garden, and the results below are from then.
 
 It stops before step 2 if no save is loaded, because leaving Chao World also writes the main save.
 

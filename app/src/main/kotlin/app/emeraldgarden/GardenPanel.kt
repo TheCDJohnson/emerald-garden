@@ -47,7 +47,7 @@ class GardenPanel(context: Context, private val emblems: Int, onSwap: (() -> Uni
         phase.text = if (s.saving) "Saving your garden" else s.phase.text
         quit.text = when {
             s.saving -> "Saving"
-            s.phase == GardenPhase.GARDEN -> "Save and quit"
+            s.phase == GardenPhase.CHAO_WORLD -> "Save and quit"
             else -> "Quit"
         }
         quit.isEnabled = !s.saving
@@ -55,13 +55,13 @@ class GardenPanel(context: Context, private val emblems: Int, onSwap: (() -> Uni
         problem.text = s.problem
         problem.visibility = if (s.problem != null) VISIBLE else GONE
         speed.text = "%.0f fps, %.0f%% speed".format(s.fps, s.speed)
-        speed.setTextColor(if (s.phase == GardenPhase.GARDEN && s.speed < 97) Ui.warn else Ui.ink)
+        speed.setTextColor(if (s.phase == GardenPhase.CHAO_WORLD && s.speed < 97) Ui.warn else Ui.ink)
         facts.text = listOfNotNull(
             s.items.ifEmpty { null },
             when {
                 s.onDisk -> "The garden was saved."
                 s.saved -> "Saving your garden"
-                s.phase == GardenPhase.GARDEN -> "Not saved yet"
+                s.phase == GardenPhase.CHAO_WORLD -> "Not saved yet"
                 else -> null
             },
         ).joinToString("\n")

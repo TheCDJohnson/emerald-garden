@@ -98,7 +98,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {
         swapScreens = if (canSwap) ::swap else null
-        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, emblems, journal.ringTotal); status?.let(p::show); end?.let(p::end) }
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, journal.ringTotal); status?.let(p::show); end?.let(p::end) }
     }
 
     // ---- what the engine says ----
@@ -113,7 +113,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             val had = emblems
             emblems = journal.emblems
             show(clearedPage(items.size, rings, emblems > had, Reel.of(prize, config.special, SystemClock.uptimeMillis())))
-            panel?.tally(emblems, minOf(had + 1, config.maxEmblems), journal.ringTotal)
+            panel?.tally(emblems, journal.ringTotal)
         } }
     }
 

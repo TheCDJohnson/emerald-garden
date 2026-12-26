@@ -68,11 +68,10 @@ class GardenProfile(json: String) {
     val race = chao.getInt("race")
     /** The stage steps on the way out, after the game has saved. */
     val leaveSteps = chao.getJSONArray("leaveSteps").let { a -> (0 until a.length()).map(a::getInt) }
-    val previousArea = chao.hex("previousArea")
     val currentArea = chao.hex("currentArea")
-    val nextArea = chao.hex("nextArea")
     val lobby = chao.getInt("lobby")
-    val garden = chao.getInt("neutralGarden")
+    /** The neutral, hero and dark gardens. */
+    val gardens = chao.getJSONArray("gardens").let { a -> (0 until a.length()).map(a::getInt) }
     val saveBusy = chao.hex("saveBusyInBss")
     val saved = chao.hex("savedInBss")
 

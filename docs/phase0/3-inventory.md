@@ -43,7 +43,8 @@ then for Dolphin to flush the card file to disk. Only then mark the haul deliver
 
 The plan was to put leftover floor items back into the journal. That is not needed: the game wipes the slots only if Sonic carries
 something at the moment the area starts (`MD_STAGE_INIT`). It makes the new area current after that check, and drops the stock about
-1.8 seconds later. So the app writes the stock once the current area is the garden, and the wipe never happens.
+1.8 seconds later. So the app writes the stock once the current area is a garden, and the wipe never happens. The order is the same for all three
+gardens and when Sonic comes from the lobby. Only the first garden of a visit gets the items.
 
 - The saved slots are at the Chao module's bss `+ 0x3E80 + 0xCA6C * card slot + 0x6B8`: ten records of `0x14` bytes, kind (s16) first, -1 for free.
 - The app hands over at most as many items as there are free slots, because the game does not save an item that has none.
@@ -54,11 +55,11 @@ something at the moment the area starts (`MD_STAGE_INIT`). It makes the new area
 **Status: from source and unit-tested. Not yet confirmed in the running game.**
 
 The black market takes from the game's total of rings from all stages: `sa2GameState + 0x9C` = `0x801CC204` (s32, at most 9,999,999).
-Stages add to the same number. It is loaded with the main save and written back with it. The app adds the waiting rings once, when Sonic
-enters the garden. If the number there is not between 0 and the maximum, the app adds nothing and keeps the rings.
+Stages add to the same number. It is loaded with the main save and written back with it. The app adds the waiting rings once, in the
+lobby, because the player can go to the black market before any garden. If the number there is not between 0 and the maximum, the app adds nothing and keeps the rings.
 
 Rings are in the main save and floor items in the Chao save, and the game writes the Chao save first. So the journal checks the two files
-separately. With a `.raw` card there is only one file: a crash in the moment between the two writes could then lose that visit's rings.
+separately. The kindergarten can save the Chao file in the middle of a visit, so the garden file is noted again when the items are handed over. With a `.raw` card there is only one file: a crash in the moment between the two writes could then lose that visit's rings.
 
 ## Left to check on the Thor
 

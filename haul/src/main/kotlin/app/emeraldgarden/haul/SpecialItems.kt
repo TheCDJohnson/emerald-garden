@@ -20,24 +20,22 @@ class SpecialItems(config: JSONObject) {
     }
 
     /** Everything that can come up. */
-    val all: List<Item> = listOf(EMBLEM) + items.values.flatMap { it.values.flatten() }
+    val all: List<Item> = items.values.flatMap { it.values.flatten() }
 
-    /** How rare an item is among its own kind, or null for an emblem. */
-    fun rarity(item: Item): String? = items[item.type]?.entries?.firstOrNull { item in it.value }?.key
+    /** How rare an item is among its own kind. */
+    fun rarity(item: Item): String = items.getValue(item.type).entries.first { item in it.value }.key
 
     fun roll(random: Random): Item {
         val type = chances.pick(random)
-        val tiers = items[type] ?: return EMBLEM
+        val tiers = items.getValue(type)
         val weights = if (type == ItemType.EGG) eggRarity else rarity
         return tiers.getValue(weights.filterKeys(tiers::containsKey).pick(random)).random(random)
     }
 
-    companion object {
-        val EMBLEM = Item(ItemType.EMBLEM, "emblem")
+    private companion object {
+        fun JSONObject.weights(): Map<String, Double> = keys().asSequence().toList().associateWith(::getDouble)
 
-        private fun JSONObject.weights(): Map<String, Double> = keys().asSequence().toList().associateWith(::getDouble)
-
-        private fun <T> Map<T, Double>.pick(random: Random): T {
+        fun <T> Map<T, Double>.pick(random: Random): T {
             var at = random.nextDouble() * values.sum()
             for ((what, weight) in this) { at -= weight; if (at < 0) return what }
             return keys.last()

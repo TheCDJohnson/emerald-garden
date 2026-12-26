@@ -3,7 +3,6 @@ package app.emeraldgarden
 import org.junit.Assert.*
 import org.junit.Test
 import app.emeraldgarden.haul.HaulConfig
-import app.emeraldgarden.haul.SpecialItems
 import java.io.File
 import kotlin.random.Random
 import java.io.ByteArrayOutputStream
@@ -68,7 +67,6 @@ class SmallPartsTest {
             assertEquals(0f, places.first(), 0f)
             assertEquals((reel.strip.size - 1).toFloat(), places.last(), 0f)
             assertFalse(reel.done(8400)); assertTrue(reel.done(8500))
-            assertEquals(prize == SpecialItems.EMBLEM, reel.rarity == null)
         }
     }
 
@@ -130,16 +128,5 @@ class SmallPartsTest {
 
     @Test fun tellsTheCoreWhereTheGameKeepsItsLevel() {
         assertEquals("F600 C FE10 EE00 EE04 EE08 EE0C EE10 8000 9000 A030", wides[0].numbers.joinToString(" ") { "%X".format(it) })
-    }
-
-    /** The emblem fills its frame, and its ribbon is where the number goes. Set EMBLEM_OUT to a file name to look at it. */
-    @Test fun theEmblemHasRoomForItsNumber() {
-        val p = EmblemPixels.all()
-        val w = EmblemPixels.WIDTH
-        System.getenv("EMBLEM_OUT")?.let { File(it).writeText(p.joinToString("\n") { c -> "%08X".format(c) }) }
-        val row = (EmblemPixels.RIBBON * EmblemPixels.HEIGHT).toInt()
-        for (y in row - 4..row + 4) for (x in w / 2 - 16 until w / 2 + 16) assertEquals("$x $y", p[row * w + w / 2], p[y * w + x])
-        assertEquals("see-through corners", listOf(0, 0), listOf(p.first(), p.last()))
-        assertTrue((0 until EmblemPixels.HEIGHT).all { y -> (0 until w).any { p[y * w + it] != 0 } })
     }
 }

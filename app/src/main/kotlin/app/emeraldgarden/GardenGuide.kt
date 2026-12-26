@@ -16,20 +16,22 @@ enum class GardenPhase(val text: String) {
     LOADING_SAVE("Loading your save"),
     CHOOSE_FILE("Choose your save file on the game screen"),
     NO_SAVE("There is no SA2B save on the card. Add yours, or make one here."),
-    LOADING_GARDEN("Loading the garden"),
-    GARDEN("In the garden"),
+    LOADING_CHAO_WORLD("Loading Chao World"),
+    CHAO_WORLD("In Chao World"),
     LEFT("Closing the garden"),
 }
 
 /**
- * Takes the game from power-on to the neutral garden as Sonic. Call [onField] once per video field, while the game
+ * Takes the game from power-on to the lobby of Chao World as Sonic. Call [onField] once per video field, while the game
  * stands still.
  *
  * Up to the main menu it presses the buttons a player would, checking the menu's own state each time, so the game loads
  * the save itself. Then it makes the menu report "start a stage" with Chao World chosen, which is how the menu ends when
  * a player picks it on the Stage Map. The game's own code does all the loading and saving.
  *
- * The items go into Sonic's hands once the garden is the current area. Entering an area with full hands makes the game
+ * From the lobby the player walks on alone. The rings join the game's total there already, because the black market can
+ * come before a garden. The items wait for the first garden the player enters, whichever that is, and go into Sonic's
+ * hands once it is the current area. Entering an area with full hands makes the game
  * forget everything on the garden floor, so they must not be there sooner. The game then drops them at his feet. The
  * floor has a fixed number of places, and what does not fit is never handed over.
  *
@@ -46,11 +48,10 @@ class GardenGuide(
     private val special: List<MarketItem>,
     /** Rings to add to the game's total. */
     private val rings: Int,
-    /**
-     * The game is about to get this many of the items, the first ones, this many rings, and the special items at these
-     * places in the list. When this returns, that is on the disk.
-     */
-    private val onDeliver: (items: Int, rings: Int, special: List<Int>) -> Unit,
+    /** The game is about to get this many rings, maybe 0. When this returns, that is on the disk. */
+    private val onRings: (Int) -> Unit,
+    /** The same for this many of the items, the first ones, and the special items at these places in the list. */
+    private val onItems: (items: Int, special: List<Int>) -> Unit,
     private val press: (button: Int, down: Boolean) -> Unit,
     /** The app adds rings only up to here. A total that is already higher stays as it is. */
     private val ringCap: Int,
@@ -64,21 +65,23 @@ class GardenGuide(
     @Volatile var delivered = 0; private set
     /** Which special items the game got, by their place in the list. */
     @Volatile var deliveredSpecial = emptyList<Int>(); private set
-    /** How many rings were added, and the game's total now. The total counts only once [handedOver]. */
+    /** How many rings were added, and the game's total now. The total counts only once [ringsKnown]. */
     @Volatile var deliveredRings = 0; private set
     @Volatile var ringTotal = 0; private set
-    /** Sonic is in the garden and got what fits. */
+    /** Sonic is in Chao World, and the game's ring total was read. */
+    @Volatile var ringsKnown = false; private set
+    /** Sonic went into a garden and got what fits. */
     @Volatile var handedOver = false; private set
     /** The floor could not be read, so nothing was handed over. */
     @Volatile var floorUnknown = false; private set
     @Volatile var fields = 0L; private set
-    /** The player reached the garden at least once. */
+    /** The player reached Chao World. */
     @Volatile var visited = false; private set
     /** Only the way to Chao World may run faster than the console, and not for ever if something goes wrong. */
     val hurry get() = !inChaoWorld && fields < HURRY_FIELDS && loading
     /** On the way and getting on by itself. False when nothing has changed for a while, so the player can look and help. */
     val loading get() = fields - lastChange < STALL_FIELDS &&
-        (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_GARDEN)
+        (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_CHAO_WORLD)
     /** The game was asked to save and leave, and has not finished. */
     @Volatile var saving = false; private set
     /** Why the last [saveAndLeave] did not work. */
@@ -94,7 +97,6 @@ class GardenGuide(
     private var menuSettled = 0
     private var menuWithoutSave = 0
     private var jumped = false
-    private var areaSet = false
     private val seen = HashMap<String, Int>()
 
     fun onField() {
@@ -165,31 +167,29 @@ class GardenGuide(
         memory.write(module + p.moduleManager, returnsOne, 4)
         jumped = true
         log("sent Sonic to Chao World")
-        phase(GardenPhase.LOADING_GARDEN)
+        phase(GardenPhase.LOADING_CHAO_WORLD)
     }
 
     private fun chaoWorld(module: Int) {
         inChaoWorld = true
         locked = saving
         val current = watch("area", memory.i32(module + p.currentArea))
-        val next = memory.i32(module + p.nextArea)
-        // The first area is always the lobby. Before it loads, ask for the garden and say Sonic comes from the lobby.
-        if (jumped && !areaSet && current == -1 && next == p.lobby) {
-            memory.write(module + p.previousArea, p.lobby, 4)
-            memory.write(module + p.nextArea, p.garden, 4)
-            areaSet = true
-            log("chose the neutral garden")
-        }
-        if (areaSet && current == p.garden && !handedOver) {
-            handOver()
+        // The game always begins in the lobby. Before that the area is -1.
+        if (jumped && current == p.lobby && !ringsKnown) {
+            handOverRings()
             ringTotal = memory.i32(p.ringTotal)
+            ringsKnown = true
+        }
+        if (ringsKnown && current in p.gardens && !handedOver) {
+            log("chose garden $current")
+            handOverItems()
             handedOver = true
         }
-        if (handedOver) ringTotal = watch("rings", memory.i32(p.ringTotal))
+        if (ringsKnown) ringTotal = watch("rings", memory.i32(p.ringTotal))
         val step = watch("stage step", memory.u16(p.stageStep))
-        if (current == p.garden && step == p.playStep) {
+        if (ringsKnown && step == p.playStep) {
             visited = true
-            phase(GardenPhase.GARDEN)
+            phase(GardenPhase.CHAO_WORLD)
         }
         watch("items carried", stock)
         val bss = memory.i32(p.moduleBss)
@@ -201,15 +201,22 @@ class GardenGuide(
     }
 
     /** The save is loaded by now, so the total is the player's own. */
-    private fun handOver() {
-        val give = itemsThatFit()
+    private fun handOverRings() {
         val total = memory.i32(p.ringTotal)
         val sane = total in 0..p.ringMax
-        if (!sane) log("kept the rings: the total $total is not where the profile says")
-        val add = if (sane) rings else 0
+        if (!sane) return log("kept the rings: the total $total is not where the profile says")
+        onRings(rings)
+        if (rings == 0) return
+        deliveredRings = minOf(rings, ringCap - total).coerceAtLeast(0)
+        memory.write(p.ringTotal, total + deliveredRings, 4)
+        log("added $deliveredRings of $rings rings to $total")
+    }
+
+    private fun handOverItems() {
+        val give = itemsThatFit()
         val bought = boughtThatFit()
-        if (give.isEmpty() && add == 0 && bought.isEmpty()) return
-        onDeliver(give.size, add, bought)
+        if (give.isEmpty() && bought.isEmpty()) return
+        onItems(give.size, bought)
         if (bought.isNotEmpty()) {
             val b = p.bought
             val bss = memory.i32(p.moduleBss)
@@ -222,11 +229,6 @@ class GardenGuide(
             memory.write(bss + b.count, had + bought.size, 4)
             deliveredSpecial = bought
             log("gave the game ${bought.size} of ${special.size} special items")
-        }
-        if (add > 0) {
-            deliveredRings = minOf(add, ringCap - total).coerceAtLeast(0)
-            memory.write(p.ringTotal, total + deliveredRings, 4)
-            log("added $deliveredRings of $add rings to $total")
         }
         if (give.isEmpty()) return
         // Items first and the count last.
