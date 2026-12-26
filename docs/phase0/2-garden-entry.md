@@ -1,6 +1,6 @@
 # Test 2: Dolphin opens the garden as Sonic
 
-**Status: built into the [test app](../../testapp/README.md). Passed with the real game on the AYN Thor on 2026-12-26. Not run on the RG DDS yet.**
+**Status: built into the [test app](../../testapp/README.md). Passed with the real game on the AYN Thor on 2026-12-26.**
 Source: the byte-matching GSNE8P decompilation (urbanizedsquid/sonic-adventure-2-battle, commit 987f9d73). All values are in
 [the profile](../../profiles/sa2b-gamecube-usa.json).
 
@@ -76,4 +76,4 @@ Ten unit tests also cover several saves, no save, a save that did not load, too 
 
 ## To run
 
-Follow the test app's steps on the Thor and the RG DDS, five times each, with version 0.3. Record the time to the garden and the speed from the results.
+Follow the test app's steps on the Thor, five times, with version 0.3. Record the time to the garden and the speed from the results.

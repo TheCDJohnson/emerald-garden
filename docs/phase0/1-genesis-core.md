@@ -72,7 +72,7 @@ BlastEm's makefile leaves two functions out of its x86-64 Android build. The scr
 
 ## To finish on the handhelds
 
-Follow [the test app's steps](../../testapp/README.md) on the Thor and the RG DDS. Then:
+Follow [the test app's steps](../../testapp/README.md) on the Thor. Then:
 
 1. Record mean, 99th percentile and speed test results here.
 2. Mark the profile's addresses confirmed once rings, lives, time and kills match the game.

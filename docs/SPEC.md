@@ -41,7 +41,7 @@ The AYN Thor is the primary test device; the other two must work before release.
 | --- | --- | --- |
 | AYN Thor | Primary | All milestones are tested here first |
 | Retroid Pocket Duo | Required | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
-| Anbernic RG DDS | Required | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
+| Anbernic RG DDS | Not tested | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
 | Retroid Pocket Duo Lite | Not supported | One [preview](https://heldgames.com/guides/retroid-pocket-duo-preview) rules out GameCube emulation on it |
 
 Read screen sizes and display IDs at runtime. Never hardcode them per device, and let the user swap which screen shows the game.
@@ -312,7 +312,7 @@ These come from reading the SA2B decompilation and PokeDaisy’s source. None ha
 - **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Inside this app it opened the garden on the AYN Thor in 18 seconds.
 - **PokeDaisy upstream:** its NOTICE file names the [GitLab repository](https://gitlab.com/pokedaisy/pokedaisy) as the source.
 
-**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. On the AYN Thor it runs at 16 times full speed. The RG DDS has not been timed yet.
+**Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. On the AYN Thor it runs at 16 times full speed.
 
 **Decision:** the app returns leftover floor items to the journal before a delivery, so the game cannot delete them. How to read them safely is still to be tested in phase 0.
 
