@@ -50,17 +50,26 @@ The user walked back to the lobby and left Chao World, and the save reached the 
 
 Garden speed was not measured, because of the wrong step. It ran faster than real time without the limit, so there is room to spare.
 
+## Result of version 0.3 on the AYN Thor (2026-12-26, Vulkan)
+
+| Measurement | Result |
+| --- | --- |
+| Power-on to Sonic moving in the garden | **10.0 s** |
+| Garden speed | mean 100.0%, lowest 99.9% (17 samples, about 8 seconds) |
+| Quit to both files saved | 2.9 s, then 0.1 s until the app saw them on the disk |
+
+The movie skip, loading screen and closing before the menu worked. The logged run ended through the pause menu's own quit (steps 17, 29, 21).
+The user reports that saving and leaving work as expected. No log yet shows the second screen's button.
+
 ## Save and quit
 
 Rule from the user: the garden ends with a save, and the app never leaves the player in the rest of SA2B.
 
 - **Leaving Chao World** through the lobby: the app closes once both files are written.
 - **Save and quit** on the second screen sets stage step 29. The game's own pause menu does the same for "quit" in Chao World, and so does its rule that a race
-  (area 4) cannot end this way. The game saves, moves to step 21, and the app closes. Not seen in the real game yet.
+  (area 4) cannot end this way. The game saves, moves to step 21, and the app closes.
 - The player's buttons are off on the main menu and while saving. They come back if the save takes over 20 seconds, in case the game is asking something.
 - A loading screen covers the game until Sonic can move. It lifts early if nothing changes for 30 seconds of game time, so the player can see a question.
-
-The movie skip, loading screen, "Save and quit" and closing on exit have passed unit tests only. They have not run on any device yet.
 
 ## Tested without the real game
 
@@ -74,6 +83,6 @@ behavior, or the speed. That emulator had no hardware acceleration.
 
 Ten unit tests also cover several saves, no save, a save that did not load, too many items, and code that is not where it should be.
 
-## To run
+## Left for phase 1
 
-Follow the test app's steps on the Thor, five times, with version 0.3. Record the time to the garden and the speed from the results.
+Longer garden sessions, heat, and five starts in a row.

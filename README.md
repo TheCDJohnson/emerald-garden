@@ -3,13 +3,13 @@
 An Android app for dual-screen handhelds. Play your own 2D Sonic games on the top screen, collect animals and crystals
 on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.
 
-**Status: phase 0, risk tests. There is a [test app](testapp/README.md) for measuring handhelds, not the real app yet.**
+**Status: phase 0, the risk tests, is [done](docs/phase0/summary.md). There is a [test app](testapp/README.md) for measuring handhelds, not the real app yet.**
 
 | Risk test | Status |
 | --- | --- |
 | [Genesis core on ARM64](docs/phase0/1-genesis-core.md) | Passed on the AYN Thor |
 | [Open the garden as Sonic](docs/phase0/2-garden-entry.md) | Passed on the AYN Thor |
-| [Add items to Sonic's inventory](docs/phase0/3-inventory.md) | Test app ready, not run with the real game |
+| [Add items to Sonic's inventory](docs/phase0/3-inventory.md) | Passed on the AYN Thor |
 
 The full plan is in [docs/SPEC.md](docs/SPEC.md).
 

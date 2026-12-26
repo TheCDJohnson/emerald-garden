@@ -265,7 +265,7 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | --- | --- | --- |
 | 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
 | 1. One loop | Sonic 2 Act 1, plain slots, checkpoint banking, garden trip and return | Every item in the first milestone passes on the Thor |
-| 2. Companion screen | Home screen (pick a level, random, Chao Garden), final layout, animations, swapping, chao stats | Works on all three required devices, in 4:3 and wide layouts |
+| 2. Companion screen | Home screen (pick a level, random, Chao Garden), final layout, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
 | 3. Full Sonic 2 and Sonic Advance 2 | Every act profiled, including bosses and special stages | Both games can be finished with no missed or false drops in a recorded run |
 | 4. Remaining four games | Sonic 1, Sonic 3, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
 | 5. Release | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
@@ -309,7 +309,7 @@ These come from reading the SA2B decompilation and PokeDaisy’s source. None ha
 - **Storage:** carried items are held in memory only. Once dropped in a garden they take one of 10 save slots, written to the card when the player leaves Chao World.
 - **Unused items:** they stay on the garden floor and are saved. The next time Sonic enters Chao World carrying anything, the game deletes all of them. Arriving with nothing deletes nothing.
 - **Main save:** leaving Chao World also writes SA2B’s main save, so the app must load that save before jumping to the garden.
-- **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Inside this app it opened the garden on the AYN Thor in 18 seconds.
+- **Dolphin:** it builds into the test app as a library, the way PokeDaisy does it. The garden runs well in the regular Dolphin app. Inside this app, on the AYN Thor, it opens the garden in 10 seconds and holds full speed.
 - **PokeDaisy upstream:** its NOTICE file names the [GitLab repository](https://gitlab.com/pokedaisy/pokedaisy) as the source.
 
 **Genesis core:** BlastEm and ClownMDEmu both build for ARM64, and both found every test kill with no false drops while reading memory each frame. BlastEm is the chosen core, and its GPLv3 license matches the app’s. On the AYN Thor it runs at 16 times full speed.

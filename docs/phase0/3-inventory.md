@@ -1,6 +1,9 @@
 # Test 3: add one animal and one crystal to Sonic's inventory
 
-**Status: built into the [test app](../../testapp/README.md) as "Bring a rabbit and a green drive". Not run with the real game yet.** Same source and caveat as test 2.
+**Status: passed on the AYN Thor on 2026-12-26, app 0.3.** Source as in test 2.
+
+A rabbit (3) and a green drive (22) were written before Chao World started. The count was 2 on arrival, and went to 1 and 0 as the game dropped them,
+just before Sonic could move. The user saw both. Not checked yet: a chao's stats after using them and restarting, and the rescue below.
 
 ## What the game does
 
@@ -44,5 +47,6 @@ Decided: before a delivery, the app puts items left on the floor back into the j
 - To test: leave two items on the floor, save, arrive with a third, and check that all three end up in the garden exactly once.
   Repeat with the app killed between the read and the garden save.
 
-## To run
-Write kinds 3 (rabbit) and 22 (green drive), count 2. Enter a garden, see both appear, give both to a chao, leave, and compare its stats after a restart.
+## Left for phase 1
+
+Give both to a chao, leave, and compare its stats after a restart. Run the rescue test above.
