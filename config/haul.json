@@ -7,6 +7,8 @@
   "playedAfterSeconds": 10,
   "gardenCamera": {"turnPerSecond": 180, "tiltPerSecond": 80, "lowest": 2, "highest": 65, "deadZone": 0.15},
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
+  "rareAnimals": ["half fish", "skeleton dog", "bat", "dragon", "unicorn", "phoenix"],
+  "rareAnimalPercent": 5,
   "crystals": ["green", "yellow", "purple", "red"],
   "special": {
     "chances": {"fruit": 75, "seed": 10, "hat": 10, "egg": 5},

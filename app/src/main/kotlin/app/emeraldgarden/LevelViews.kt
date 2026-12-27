@@ -153,7 +153,10 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             val safe = secured[i]?.let { (now - it) / SECURE_MS } ?: 1f
             if (safe < 1) { line.color = Ui.ink; line.alpha = ((1 - safe) * 255).toInt(); c.drawPath(path, line) } else secured.remove(i)
             if (i in landing) continue
-            slot?.let { ItemArt.draw(c, it.item, box.centerX(), box.centerY(), box.width() * 0.64f) }
+            slot?.let {
+                ItemArt.draw(c, it.item, box.centerX(), box.centerY(), box.width() * 0.64f)
+                if (ItemArt.sparkles(it.item)) ItemArt.twinkle(c, box.centerX(), box.centerY(), box.width() * 0.7f, if (Ui.moving) now else 0)
+            }
             if (slot?.locked == true) padlock(c, box.right - box.width() * 0.12f, box.top + box.width() * 0.19f, box.width() * 0.13f)
         }
         // The moving items come last, so they pass in front of the slots.
@@ -177,6 +180,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             ItemArt.draw(c, slot.item, box.centerX(), goal - (top + goal + box.height()) * (1 - bounce.getInterpolation(t.coerceIn(0f, 1f))), box.width() * 0.64f)
         }
         if (landing.isNotEmpty() || flying.isNotEmpty() || secured.isNotEmpty()) postInvalidateOnAnimation()
+        else if (Ui.moving && isShown && slots.any { ItemArt.sparkles(it.item) }) postInvalidateDelayed(ItemArt.TWINKLE_EVERY)
     }
 
     private fun padlock(c: Canvas, x: Float, y: Float, r: Float) {

@@ -279,7 +279,7 @@ class GardenGuideTest {
 
     @Test fun theGameHasANumberForEveryItemThatCanDrop() {
         val config = HaulConfig(File("../config/haul.json").readText())
-        val all = config.animals.map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) }
+        val all = (config.animals + config.rareAnimals).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) }
         assertEquals(all.size, all.map(profile::kind).toSet().size)
         assertEquals(3, profile.kind(Item(ItemType.ANIMAL, "rabbit")))
         assertEquals(22, profile.kind(Item(ItemType.CRYSTAL, "green")))

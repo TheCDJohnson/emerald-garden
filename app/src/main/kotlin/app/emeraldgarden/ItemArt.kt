@@ -27,6 +27,25 @@ object ItemArt {
         if (item.type == ItemType.ANIMAL) AnimalArt.draw(c, item.name, x, y, size * 1.1f)
         else drawn.getOrPut(item) { sketch(item) }.draw(c, x, y, size * 1.1f)
 
+    private val rare = setOf("half fish", "skeleton dog", "bat", "dragon", "unicorn", "phoenix")
+    /** Rare animals sparkle, so draw them again every [TWINKLE_EVERY] ms with [twinkle]. */
+    fun sparkles(item: Item) = item.type == ItemType.ANIMAL && item.name in rare
+    const val TWINKLE_EVERY = 50L
+
+    /** A few stars that come and go around an item, one after the other. [now] is the time in ms. */
+    fun twinkle(c: Canvas, x: Float, y: Float, size: Float, now: Long) {
+        STARS.forEachIndexed { i, (dx, dy, r) ->
+            val t = ((now + i * TWINKLE_MS / STARS.size) % TWINKLE_MS) / TWINKLE_MS.toFloat()
+            // Lit for most of its round, then away for a moment.
+            val much = kotlin.math.sin((t / 0.7f).coerceAtMost(1f) * Math.PI).toFloat()
+            if (much > 0.05f) star.draw(c, x + dx * size, y + dy * size, size * r * much)
+        }
+    }
+
+    private const val TWINKLE_MS = 2000L
+    private val STARS = listOf(Triple(-0.42f, -0.36f, 0.34f), Triple(0.44f, -0.12f, 0.26f), Triple(-0.36f, 0.4f, 0.24f), Triple(0.34f, 0.42f, 0.32f), Triple(0.24f, -0.5f, 0.22f))
+    private val star by lazy { Sketch { part(0xFFFFF0A0, 0, -100, 24, -24, 100, 0, 24, 24, 0, 100, -24, 24, -100, 0, -24, -24); mark(Sketch.WHITE, 0, -56, 14, -14, 56, 0, 14, 14, 0, 56, -14, 14, -56, 0, -14, -14) } }
+
     /** The pictures made so far. Only the main thread draws. */
     private val drawn = HashMap<Item, Sketch>()
 

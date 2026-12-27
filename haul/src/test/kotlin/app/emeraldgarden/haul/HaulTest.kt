@@ -23,7 +23,7 @@ class HaulTest {
 
     @Test fun dropsEveryKindAndRepeatsWithTheSameSeed() {
         val all = (1..3000).flatMap { s -> haul(s).also { it.enemyDefeated(1) }.finish() }
-        assertEquals(config.animals.toSet(), all.filter { it.type == ItemType.ANIMAL }.map { it.name }.toSet())
+        assertEquals((config.animals + config.rareAnimals).toSet(), all.filter { it.type == ItemType.ANIMAL }.map { it.name }.toSet())
         assertEquals(config.crystals.toSet(), all.filter { it.type == ItemType.CRYSTAL }.map { it.name }.toSet())
         assertEquals(0.5, all.count { it.type == ItemType.ANIMAL } / all.size.toDouble(), 0.04)
         fun run() = haul(7).also { h -> repeat(9, h::enemyDefeated) }.finish()
@@ -32,13 +32,14 @@ class HaulTest {
 
     /** Over many acts, with real randomness, every animal comes up as often as any other, and so does every crystal. */
     @Test fun everyAnimalIsAsLikelyAsAnyOther() {
-        assertEquals("no animal is listed twice", config.animals.size, config.animals.toSet().size)
+        assertEquals("no animal is listed twice", config.animals.size + config.rareAnimals.size, (config.animals + config.rareAnimals).toSet().size)
         val all = (1..30_000).flatMap { Haul(config, Random.Default).also { h -> repeat(config.slots, h::enemyDefeated) }.finish() }
-        for ((type, names) in listOf(ItemType.ANIMAL to config.animals, ItemType.CRYSTAL to config.crystals)) {
+        val rare = config.rareAnimalPercent / 100
+        for ((type, names, share) in listOf(Triple(ItemType.ANIMAL, config.animals, 1 - rare), Triple(ItemType.ANIMAL, config.rareAnimals, rare), Triple(ItemType.CRYSTAL, config.crystals, 1.0))) {
             val counts = all.filter { it.type == type }.groupingBy { it.name }.eachCount()
-            val fair = all.size / 2.0 / names.size
-            // About ten times the usual spread for an animal, so chance alone does not fail this.
-            for (name in names) assertEquals(name, 1.0, counts.getValue(name) / fair, 0.1)
+            val fair = all.size / 2.0 * share / names.size
+            // More than six times the usual spread, so chance alone does not fail this.
+            for (name in names) assertEquals(name, 1.0, counts.getValue(name) / fair, maxOf(0.1, 6.5 / Math.sqrt(fair)))
         }
     }
 

@@ -84,7 +84,7 @@ class ScreensTest {
         override fun home() = Unit
     }
 
-    private fun slots() = (config.animals.take(4).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) } + Item(ItemType.ANIMAL, "peacock") + Item(ItemType.ANIMAL, "tiger"))
+    private fun slots() = (config.animals.take(4).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) } + Item(ItemType.ANIMAL, "peacock") + Item(ItemType.ANIMAL, "unicorn"))
         .mapIndexed { i, item -> Slot(item, i < 5, i == 1 || i == 6, i + 1) }
 
     private fun level(slots: List<Slot>, phase: LevelPhase = LevelPhase.PLAYING) = LevelStatus(
@@ -94,12 +94,14 @@ class ScreensTest {
 
     /** Large ones, and below them the size they have in a level's slots. */
     @Test fun animals() {
-        assertEquals(config.animals.toSet(), AnimalArt.names)
-        val picture = Bitmap.createBitmap(1250, 1000, Bitmap.Config.ARGB_8888)
+        val all = config.animals + config.rareAnimals
+        assertEquals(all.toSet(), AnimalArt.names)
+        val picture = Bitmap.createBitmap(1250, 1400, Bitmap.Config.ARGB_8888)
         val c = Canvas(picture).apply { drawColor(Ui.card) }
-        config.animals.forEachIndexed { i, name ->
+        all.forEachIndexed { i, name ->
             AnimalArt.draw(c, name, 125f + i % 5 * 250, 125f + i / 5 * 250, 230f)
-            AnimalArt.draw(c, name, 42f + i * 83, 860f, 76f)
+            AnimalArt.draw(c, name, 40f + i * 58, 1320f, 54f)
+            if (name in config.rareAnimals) ItemArt.twinkle(c, 125f + i % 5 * 250, 125f + i / 5 * 250, 230f, 300L)
         }
         File("build/screens").mkdirs()
         File("build/screens/animals.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }

@@ -158,7 +158,7 @@ Every defeated enemy drops exactly one item. The same enemy never drops twice, u
 
 - Each item has an equal chance of being an animal or a crystal.
 - Crystal color is random across the four types.
-- Animal species is random across the 15 ordinary SA2B animals, each with the same chance. Leave out the rare special animals in version 1.
+- Animal species is random across the 15 ordinary SA2B animals, each with the same chance. In 5% of animal drops it is instead one of the six rare ones: half fish, skeleton dog, bat, dragon, unicorn or phoenix, again each with the same chance. Rare animals sparkle on the bottom screen.
 - Keep all numbers in one config file, and use a seeded random generator so tests are repeatable.
 
 ### Crystal colors

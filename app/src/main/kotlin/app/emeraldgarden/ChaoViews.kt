@@ -158,6 +158,10 @@ class ItemRow(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         if (items.isEmpty()) return
         val step = minOf(size.toFloat(), width.toFloat() / items.size)
-        items.forEachIndexed { i, item -> ItemArt.draw(c, item, step * (i + 0.5f), height / 2f, step * 0.86f) }
+        items.forEachIndexed { i, item ->
+            ItemArt.draw(c, item, step * (i + 0.5f), height / 2f, step * 0.86f)
+            // They stand still here, to leave the device to the garden.
+            if (ItemArt.sparkles(item)) ItemArt.twinkle(c, step * (i + 0.5f), height / 2f, step * 0.86f, 0)
+        }
     }
 }

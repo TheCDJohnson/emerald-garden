@@ -19,7 +19,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
   never comes up at random and opens once Wing Fortress is cleared.
 - Acts with a boss end when you beat it.
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
-- Every enemy drops an item. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
+- Every enemy drops an item. 1 in 20 animals is a rare one, which sparkles. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.

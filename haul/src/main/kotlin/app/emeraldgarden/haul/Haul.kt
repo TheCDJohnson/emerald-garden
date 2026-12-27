@@ -29,6 +29,9 @@ class HaulConfig(json: String) {
     /** A level that was left sooner than this does not count as played. */
     val playedAfterSeconds = root.getInt("playedAfterSeconds")
     val animals = root.getJSONArray("animals").strings()
+    /** These come instead of an ordinary animal in [rareAnimalPercent] of all animal drops. */
+    val rareAnimals = root.getJSONArray("rareAnimals").strings()
+    val rareAnimalPercent = root.getDouble("rareAnimalPercent")
     val crystals = root.getJSONArray("crystals").strings()
     val special = SpecialItems(root.getJSONObject("special"))
     val camera = root.getJSONObject("gardenCamera").let { c ->
@@ -86,7 +89,8 @@ class Haul(private val config: HaulConfig, private val random: Random, start: Sn
     }
 
     private fun roll(): Item =
-        if (random.nextBoolean()) Item(ItemType.ANIMAL, config.animals.random(random)) else Item(ItemType.CRYSTAL, config.crystals.random(random))
+        if (random.nextBoolean()) Item(ItemType.ANIMAL, (if (random.nextDouble() * 100 < config.rareAnimalPercent) config.rareAnimals else config.animals).random(random))
+        else Item(ItemType.CRYSTAL, config.crystals.random(random))
 
     /** Locks the item in slot [index], or lets it go again. */
     fun lock(index: Int) {
