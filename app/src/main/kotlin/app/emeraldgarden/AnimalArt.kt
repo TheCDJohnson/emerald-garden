@@ -1,68 +1,9 @@
 package app.emeraldgarden
 
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 
-/**
- * The animals, drawn here in the app's own style: flat, cut from straight edges, with a shadow that leans like the menus.
- * The colors and marks are the ones to know each animal by in the garden. Nothing here comes from the game's files.
- *
- * All numbers are places from -100 to 100 around the middle, x then y, and y goes down.
- */
+/** The animals. The colors and marks are the ones to know each animal by in the garden. Nothing here comes from the game's files. */
 object AnimalArt {
-    private class Layer(val color: Int, val path: Path)
-
-    private class Sketch(make: Sketch.() -> Unit) {
-        val layers = ArrayList<Layer>()
-        /** Every solid part, for the edge around the whole animal. */
-        val outline = Path()
-
-        init { make() }
-
-        /** A solid part. The side away from the light is darker. */
-        fun part(color: Long, vararg at: Int) = solid(color.toInt(), shape(at, 1))
-        /** The same part on the left and on the right. The numbers are for the right one. */
-        fun parts(color: Long, vararg at: Int) { solid(color.toInt(), shape(at, -1)); solid(color.toInt(), shape(at, 1)) }
-        /** A solid part with two equal halves, from the top to the bottom of the right one. */
-        fun block(color: Long, vararg half: Int) = solid(color.toInt(), whole(half))
-        /** Color on top of a part. It does not count for the edge. */
-        fun mark(color: Long, vararg at: Int) { layers += Layer(color.toInt(), shape(at, 1)) }
-        fun marks(color: Long, vararg at: Int) { layers += Layer(color.toInt(), shape(at, -1)); layers += Layer(color.toInt(), shape(at, 1)) }
-        fun patch(color: Long, vararg half: Int) = shaded(color.toInt(), whole(half))
-
-        /** Large eyes with a colored ring, [w] wide and [h] high from their middle. [slant] lowers the inner corner. */
-        fun eyes(color: Long, x: Int, y: Int, w: Int, h: Int, slant: Int = 0) {
-            fun ring(c: Long, much: Float) {
-                val a = (w * much).toInt(); val b = (h * much).toInt()
-                marks(c, x - a, y - b / 2 + slant, x - a / 2, y - b + slant / 2, x + a / 2, y - b, x + a, y - b / 2, x + a, y + b / 2, x + a / 2, y + b, x - a / 2, y + b, x - a, y + b / 2)
-            }
-            ring(INK, 1f); ring(color, 0.76f); ring(INK, 0.42f)
-            // The light comes from the same side for both.
-            for (at in listOf(-x, x)) mark(WHITE, at - w / 2, y - h * 6 / 10, at + w / 8, y - h * 6 / 10, at, y - h / 12, at - w * 5 / 8, y - h / 12)
-        }
-
-        private fun solid(color: Int, path: Path) { outline.addPath(path); shaded(color, path) }
-        private fun shaded(color: Int, path: Path) {
-            layers += Layer(color, path)
-            val dark = Path().apply { op(path, SHADOW, Path.Op.INTERSECT) }
-            layers += Layer(Ui.mix(color, Ui.background, 0.2f), dark)
-        }
-        private fun shape(at: IntArray, side: Int) = Path().apply {
-            for (i in at.indices step 2) if (i == 0) moveTo(at[0].toFloat() * side, at[1].toFloat()) else lineTo(at[i].toFloat() * side, at[i + 1].toFloat())
-            close()
-        }
-        private fun whole(half: IntArray): Path {
-            val points = half.toList().chunked(2)
-            return shape((points + points.reversed().map { (x, y) -> listOf(-x, y) }).flatten().toIntArray(), 1)
-        }
-    }
-
-    private const val INK = 0xFF11111C
-    private const val WHITE = 0xFFFFFFFF
-    private val SHADOW = Path().apply { moveTo(14 + 200 * Slab.SLANT, -200f); lineTo(400f, -200f); lineTo(400f, 200f); lineTo(14 - 200 * Slab.SLANT, 200f); close() }
-
     private val animals: Map<String, Sketch> by lazy {
         mapOf(
             "penguin" to Sketch {
@@ -93,7 +34,7 @@ object AnimalArt {
                 patch(0xFFFFFBE0, 0, 2, 30, 10, 62, 26, 48, 62, 30, 80)
                 eyes(0xFF3C50D8, 40, -18, 23, 26)
                 block(0xFF84502C, 17, 10, 15, 24, 0, 34)
-                marks(INK, 0, 34, 3, 34, 3, 46, 20, 54, 18, 59, 0, 51)
+                marks(Sketch.INK, 0, 34, 3, 34, 3, 46, 20, 54, 18, 59, 0, 51)
                 marks(0xFFFFFBE0, 50, 36, 94, 28, 94, 33, 50, 44)
                 marks(0xFFFFFBE0, 48, 50, 90, 54, 89, 59, 46, 57)
             },
@@ -117,7 +58,7 @@ object AnimalArt {
                 mark(0xFFA85C14, -4, -36, 8, -38, 6, -24, -6, -22)
                 eyes(0xFF1E9C5C, 40, 0, 24, 25, 6)
                 block(0xFF6A3418, 16, 26, 14, 38, 0, 48)
-                marks(INK, 0, 48, 3, 48, 3, 56, 20, 64, 18, 69, 0, 61)
+                marks(Sketch.INK, 0, 48, 3, 48, 3, 56, 20, 64, 18, 69, 0, 61)
             },
             "warthog" to Sketch {
                 parts(0xFF8C3C14, 44, -64, 82, -86, 86, -36)
@@ -127,8 +68,8 @@ object AnimalArt {
                 patch(0xFFF0C48C, 24, 14, 50, 34, 52, 66, 36, 82)
                 eyes(0xFF3C9C38, 46, -6, 24, 25)
                 block(0xFF8C3C14, 26, 26, 32, 46, 20, 58)
-                marks(INK, 8, 36, 18, 36, 17, 48, 9, 48)
-                parts(WHITE, 34, 66, 48, 58, 66, 28, 62, 66, 46, 78)
+                marks(Sketch.INK, 8, 36, 18, 36, 17, 48, 9, 48)
+                parts(Sketch.WHITE, 34, 66, 48, 58, 66, 28, 62, 66, 46, 78)
             },
             "bear" to Sketch {
                 parts(0xFF6C38B8, 40, -66, 56, -90, 80, -86, 90, -62, 74, -38)
@@ -137,7 +78,7 @@ object AnimalArt {
                 patch(0xFFF0E8F4, 16, 12, 38, 28, 40, 58, 22, 74)
                 eyes(0xFFA85C28, 46, -10, 24, 27)
                 block(0xFF5C2814, 19, 14, 17, 28, 0, 40)
-                marks(INK, 0, 40, 3, 40, 3, 50, 20, 60, 18, 65, 0, 56)
+                marks(Sketch.INK, 0, 40, 3, 40, 3, 50, 20, 60, 18, 65, 0, 56)
             },
             "tiger" to Sketch {
                 parts(0xFF3C2010, 32, -64, 74, -90, 86, -30)
@@ -151,7 +92,7 @@ object AnimalArt {
                 marks(0xFF3C2010, 73, 47, 65, 58, 50, 50)
                 eyes(0xFF3450C8, 40, 0, 24, 25, 6)
                 block(0xFF6A3418, 16, 26, 14, 36, 0, 46)
-                marks(INK, 0, 46, 3, 46, 3, 54, 20, 62, 18, 67, 0, 59)
+                marks(Sketch.INK, 0, 46, 3, 46, 3, 54, 20, 62, 18, 67, 0, 59)
             },
             "gorilla" to Sketch {
                 parts(0xFF3428A0, 62, -12, 82, -16, 88, 12, 70, 20)
@@ -161,7 +102,7 @@ object AnimalArt {
                 marks(0xFF241C70, 4, -20, 50, -38, 52, -24, 8, -4)
                 eyes(0xFFF0A040, 29, -2, 16, 13, 6)
                 marks(0xFF46587C, 4, 22, 16, 20, 18, 34, 6, 34)
-                marks(INK, 0, 48, 28, 52, 38, 60, 34, 63, 26, 58, 0, 54)
+                marks(Sketch.INK, 0, 48, 28, 52, 38, 60, 34, 63, 26, 58, 0, 54)
             },
             "peacock" to Sketch {
                 parts(0xFF20B458, 30, 10, 50, -34, 92, -52, 98, -14, 84, 34, 44, 52)
@@ -203,7 +144,7 @@ object AnimalArt {
                 block(0xFF54283A, 34, -58, 64, -28, 72, 22, 50, 62, 24, 80)
                 patch(0xFFF4F0EC, 18, -58, 24, -20, 12, 20, 22, 48, 14, 80)
                 eyes(0xFF22A07C, 38, 4, 23, 26)
-                block(INK, 15, 38, 13, 50, 0, 60)
+                block(Sketch.INK, 15, 38, 13, 50, 0, 60)
             },
             "sheep" to Sketch {
                 parts(0xFF464654, 40, -6, 66, 14, 80, 34, 66, 46, 42, 28)
@@ -227,26 +168,12 @@ object AnimalArt {
                 marks(0xFF2C54B4, 10, -2, 34, -32, 66, -28, 78, 2, 66, 28, 36, 32)
                 eyes(0xFFE09028, 42, 0, 23, 25)
                 block(0xFF6A3418, 16, 26, 14, 38, 0, 48)
-                marks(INK, 0, 48, 3, 48, 3, 56, 20, 62, 18, 67, 0, 61)
+                marks(Sketch.INK, 0, 48, 3, 48, 3, 56, 20, 62, 18, 67, 0, 61)
             },
         )
     }
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER; strokeMiter = 2f }
-
     val names get() = animals.keys
 
-    fun draw(c: Canvas, name: String, x: Float, y: Float, size: Float) {
-        val animal = animals[name] ?: return
-        c.save()
-        c.translate(x, y)
-        // Leaves room for the edge.
-        c.scale(size / 212, size / 212)
-        // A light edge and a dark one, so dark animals show on the dark slots too.
-        edge.color = Color.WHITE; edge.strokeWidth = 20f; c.drawPath(animal.outline, edge)
-        edge.color = Ui.background; edge.strokeWidth = 9f; c.drawPath(animal.outline, edge)
-        for (layer in animal.layers) { fill.color = layer.color; c.drawPath(layer.path, fill) }
-        c.restore()
-    }
+    fun draw(c: Canvas, name: String, x: Float, y: Float, size: Float) = animals[name]?.draw(c, x, y, size) ?: Unit
 }

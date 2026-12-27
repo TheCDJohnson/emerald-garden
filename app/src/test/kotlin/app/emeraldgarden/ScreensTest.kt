@@ -105,6 +105,17 @@ class ScreensTest {
         File("build/screens/animals.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
+    /** The crystals and everything the machine can give. */
+    @Test fun items() {
+        val all = config.crystals.map { Item(ItemType.CRYSTAL, it) } + config.special.all
+        assertEquals(emptyList<Item>(), all.filterNot(ItemArt::knows))
+        val picture = Bitmap.createBitmap(1500, 1300, Bitmap.Config.ARGB_8888)
+        val c = Canvas(picture).apply { drawColor(Ui.card) }
+        all.forEachIndexed { i, item -> ItemArt.draw(c, item, 75f + i % 10 * 150, 75f + i / 10 * 150, 128f) }
+        all.forEachIndexed { i, item -> ItemArt.draw(c, item, 32f + i % 25 * 60, 1085f + i / 25 * 70, 52f) }
+        File("build/screens/items.png").apply { parentFile.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
     @Test fun level() = sizes.forEach { size ->
         screen(size, "level") { c -> LevelPanel(c, config.slots, actions).apply { tally(250, 99_999); show(level(slots())) } }
         screen(size, "level-few") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots().take(3))) } }
