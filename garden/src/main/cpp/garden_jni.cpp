@@ -281,8 +281,7 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   Config::SetBase(Config::MAIN_GFX_BACKEND, JString(env, backend));
   Config::SetBase(Config::GFX_ASPECT_RATIO, wide ? AspectMode::ForceWide : AspectMode::Auto);
   Config::SetBase(Config::MAIN_ENABLE_CHEATS, static_cast<bool>(wide));
-  // Dolphin's own default. Its big "uber" shaders would hide short hitches, but they are the heaviest work for a phone's
-  // graphics driver, and the driver of the AYN Thor stopped on first visits, when nearly everything went through them.
+  // Dolphin's own default. Its big "uber" shaders would hide short hitches, but are heavy work for a handheld.
   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::Synchronous);
   Config::SetBase(Config::GetInfoForSIDevice(0), SerialInterface::SIDEVICE_GC_CONTROLLER);
 

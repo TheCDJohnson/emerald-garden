@@ -91,7 +91,6 @@ class HomeActivity : Activity() {
     private var backupSays: String? = null
     private var warned = 0L
     private lateinit var tally: Tally
-    private lateinit var graphics: List<Pair<String, TextView>>
     private lateinit var pictures: List<Pair<Boolean, TextView>>
     private lateinit var shareGarden: TextView
     private lateinit var shareSonic: TextView
@@ -126,9 +125,6 @@ class HomeActivity : Activity() {
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
         backupText = Ui.text(this, "", 16f, Ui.dim)
-        graphics = listOf("OGL" to "OpenGL", "Vulkan" to "Vulkan").map { (id, name) ->
-            id to Ui.button(this, name) { prefs.edit().putString("graphics", id).apply(); refresh() }
-        }
         pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
             wide to Ui.button(this, name) { prefs.edit().putBoolean("wide", wide).apply(); refresh() }
         }
@@ -192,7 +188,6 @@ class HomeActivity : Activity() {
             part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, the level gets depth, and things cast shadows and light. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
-            part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
             part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
             part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord.", 15f, Ui.dim), Ui.row(context, *listOf(Ui.button(context, "Report a bug", onClick = ::reportBug), Ui.button(context, "Copy report", onClick = ::copyReport)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             below(Ui.row(context, shareSonic, shareGarden), 10)
@@ -583,12 +578,10 @@ class HomeActivity : Activity() {
         }
         setup.show(states)
         stage.show()
-        val chosen = prefs.getString("graphics", App.DEFAULT_GRAPHICS)
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
-        graphics.forEach { (id, view) -> Ui.choose(view, id == chosen) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
     }

@@ -230,7 +230,7 @@ Circle: animal. Diamond: crystal.
 
 The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
 
-During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu. While the garden loads, the bottom screen takes no touches. If the graphics driver stops during that time, the garden opens again by itself, up to twice: first without fast-forward, then with OpenGL. OpenGL is the default, because the Vulkan driver of the AYN Thor stopped on first visits. When the memory card has no SA2B save, the app has the game make a new one behind the loading screen.
+During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu. While the garden loads, the bottom screen takes no touches. OpenGL draws the garden. Vulkan is left out, because the AYN Thor’s Vulkan driver stopped on first visits. When the memory card has no SA2B save, the app has the game make a new one behind the loading screen.
 
 Use original artwork for items and icons, or read it from the user’s own disc at runtime.
 

@@ -341,8 +341,8 @@ class ScreensTest {
             assertTrue(Credit.all(home.assets).all { it.text(home.assets).isNotBlank() })
         }
         page("home-files-2", "Files and settings") {}.let { home ->
-            val sheet = generateSequence(find(home, "Garden graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
-            find(home, "Vulkan")!!.run { isFocusableInTouchMode = true; requestFocus() }
+            val sheet = generateSequence(find(home, "2.5D graphics (experimental)")) { it.parent as? View }.first { it is android.widget.ScrollView }
+            find(home, "16:9")!!.run { isFocusableInTouchMode = true; requestFocus() }
             sheet.scrollTo(0, 100_000)
             check(home, size, "home-files-2", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }

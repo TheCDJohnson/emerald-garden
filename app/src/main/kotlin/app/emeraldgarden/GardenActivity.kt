@@ -71,12 +71,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var fast = false
     private var running = false
     private var quitting = false
-    @Volatile private var pictureLost = false
-    /** How often in a row the graphics driver has stopped on the way to the garden. Each new try is more careful. */
-    private var driverStops = 0
-    private var backend = App.DEFAULT_GRAPHICS
-    /** What happened in the tries before this one, for the report. */
-    private var earlier = ""
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
     private val now = FloatArray(4)
@@ -124,12 +118,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
         jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
-        // Taken out right away, so a try that ends in any other way does not count for the next visit.
-        driverStops = choices.getInt("driver stops", 0)
-        earlier = choices.getString("earlier tries", null).orEmpty()
-        choices.edit().remove("driver stops").remove("earlier tries").commit()
-        backend = if (driverStops >= 2) "OGL" else intent.getStringExtra(EXTRA_GRAPHICS)!!
-        if (driverStops > 0) log("try ${driverStops + 1}, with $backend and without hurry")
         arrange()
         thread(name = "dolphin", block = ::play)
     }
@@ -144,10 +132,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             // Android takes the permission back when the file is moved, replaced or deleted.
             disc = runCatching { contentResolver.openFileDescriptor(intent.data!!, "r") }.getOrNull()
                 ?: return@runCatching "The app can no longer open your disc file. Go back and choose it again."
-            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { if ("DEVICE_LOST" !in it) { log("Dolphin: $it"); problem = it } else if (!pictureLost) { pictureLost = true; log("Dolphin: $it"); main.post(::lost) } } }
+            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { log("Dolphin: $it"); problem = it } }
             files.backUp()
             files.gameSettings(profile.discId, if (wide) profile.wideSettings else null)
-            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, backend, wide)
+            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, "OGL", wide)
             Dolphin.setScene(profile.scene.end, profile.scene.shadowMarker)
             Dolphin.draw(graphics.look)
             discName = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
@@ -170,8 +158,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             }
             started = SystemClock.elapsedRealtime()
             running = true
-            fast = driverStops == 0
-            Dolphin.setFast(fast)
+            fast = true
+            Dolphin.setFast(true)
             main.post(::tick)
             if (Dolphin.run() != 0) "Dolphin could not start the disc. ${problem.orEmpty()}" else null
         }.getOrElse { it.message ?: it.toString() }
@@ -257,33 +245,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun changeNow() { comeBack = true; end() }
 
-    /** The device's graphics driver gave up, and there will be no more pictures. On the way to the garden there is nothing to save yet, so it opens again: first without hurry, then with OpenGL. */
-    private fun lost() {
-        if (isFinishing || quitting) return
-        when {
-            guide.visited -> { problem = "The picture has stopped. Press Save and quit, then open the garden again."; refresh() }
-            driverStops >= 2 -> {
-                choices.edit().remove("trying").commit()
-                failed("The graphics driver stopped three times in a row. Restart your device and try again. Your items are still in the app.", "The garden did not open")
-            }
-            else -> {
-                log("the graphics driver stopped, so the garden opens again")
-                choices.edit().putInt("driver stops", driverStops + 1)
-                    .putString("earlier tries", earlier + "Try ${driverStops + 1}, $backend:\n" + events.toList().takeLast(40).joinToString("\n") + "\n").commit()
-                report()
-                comeBack = true
-                quitNow()
-            }
-        }
-    }
-
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
             choices.edit().remove("trying").commit()
-            if (driverStops >= 2) {
-                App.prefs(this).edit().putString("graphics", backend).apply()
-                Toast.makeText(this, "Vulkan stopped twice, so the garden uses OpenGL now. You can change it under Files and settings.", Toast.LENGTH_LONG).show()
-            }
             settle()
             if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
         }
@@ -345,7 +309,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (isDestroyed) return
         Dolphin.speed(now)
         val phase = guide.phase
-        val hurry = guide.hurry && driverStops == 0
+        val hurry = guide.hurry
         if (hurry != fast) { fast = hurry; Dolphin.setFast(hurry) }
         if (phase == GardenPhase.CHAO_WORLD) {
             loudest = maxOf(loudest, now[3])
@@ -417,7 +381,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         // The first two seconds still average in the hurry before.
         val speeds = gardenSpeeds.drop(4).sorted()
         return Report.writeGarden(this, buildString {
-            appendLine("Garden in Dolphin, $backend" + if (driverStops > 0) ", try ${driverStops + 1}" else "")
+            appendLine("Garden in Dolphin, OpenGL")
             appendLine("Picture: ${if (wide) "16:9" else "4:3"}")
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
@@ -444,7 +408,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Saved: ${s.saved}, on disk: ${s.onDisk}")
             appendLine("Events, in seconds:")
             events.forEach { appendLine(it) }
-            if (earlier.isNotEmpty()) append("\nBefore this try:\n$earlier")
         })
     }
 
@@ -522,7 +485,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         /** How many video fields lie between two looks at the chao. */
         private const val CHAO_FIELDS = 30L
         const val PROFILE = "sa2b-gamecube-usa.json"
-        const val EXTRA_GRAPHICS = "graphics"
         /** Show the picture 16:9. */
         const val EXTRA_WIDE = "wide"
     }
