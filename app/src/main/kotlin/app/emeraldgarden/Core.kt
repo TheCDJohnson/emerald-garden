@@ -4,7 +4,7 @@ import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The native frontend. Everything but [surface] is called on the emulation thread. */
+/** The native frontend. Everything but [surface] and [effects] is called on the emulation thread. */
 object Core {
     /** The console's 64 KB of work RAM after the last frame, in the console's byte order. */
     val ram: ByteBuffer = ByteBuffer.allocateDirect(0x10000)
@@ -22,8 +22,8 @@ object Core {
 
     init { System.loadLibrary("frontend") }
 
-    /** [wide] is [WidePicture.numbers] for a 16:9 picture, or null for 4:3. [smooth] is for 120 fps. [fast] gives the console a faster processor. Returns why it failed, or null. */
-    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, wide: IntArray?, smooth: Boolean, fast: Boolean): String?
+    /** [numbers] are [WidePicture.numbers], or null for a game that has none. [wide] is for a 16:9 picture. [smooth] is for 120 fps. [fast] gives the console a faster processor. Returns why it failed, or null. */
+    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, numbers: IntArray?, wide: Boolean, smooth: Boolean, fast: Boolean): String?
     /** How many pictures went to the screen so far. */
     external fun shown(): Int
     /** How 120 fps went, or null at 60 fps: see frontend.c. */
@@ -32,6 +32,10 @@ object Core {
     external fun frame(buttons: Int, quiet: Boolean): Int
     private external fun poke(address: Int, value: Int, size: Int)
     external fun surface(surface: Surface?)
+    /** How the picture is drawn, see [Stage]. When it returns true, the picture needs a new surface first. */
+    external fun effects(on: Boolean, blur: Int, depth: Int, shadows: Boolean, light: Boolean): Boolean
+    /** Why the device cannot do [effects], or null. */
+    external fun effectsProblem(): String?
     external fun audio(on: Boolean)
     external fun underruns(): Int
     external fun save(): Int

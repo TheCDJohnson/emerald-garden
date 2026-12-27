@@ -251,9 +251,13 @@ One setting for all games, next to the aspect ratio: Original, 60 or 120. A game
 - The Chao Garden stays at 60.
 - **No slowdown** (on from the start): the Genesis gets a processor 1.75 times as fast, so a busy level does not slow down as on the real console. The game speed stays the same.
 
+### 2.5D graphics
+
+An experiment for the Sonic games, off until the player turns it on, in the settings or under Options during a level. Background blur (off, soft, strong), depth (off, low, high), shadows and lighting each have their own switch. It changes only the picture, works the same in every Sonic game, and keeps everything the player can touch in its exact place.
+
 ### Options during a level
 
-The second screen has an Options page during a level: swap screens, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
+The second screen has an Options page during a level: swap screens, the 2.5D graphics, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 
 ## Home screen
 
@@ -269,7 +273,9 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music fades in over a few seconds, and can be switched off.
-- Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X and Buy Me a Coffee pages. X shows once its address is known. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it.
+- Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X and Buy Me a Coffee pages. X shows once its address is known. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it. “Copy report” copies the same report for pasting into Discord.
+- A new player gets a setup guide with one step each for the Sonic games, the SA2B disc and the save. Every step can wait. A file that does not fit gets a clear reason. The guide can be opened again from the settings.
+- “Credits and licenses” in the settings names PokeDaisy, the emulators and every library in the app, with the text of each license.
 - Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.
 - A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled, nor can the last one on the list.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.

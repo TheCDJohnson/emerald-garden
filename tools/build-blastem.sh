@@ -19,7 +19,7 @@ n=$b.new; rm -rf "$n"; mkdir "$n"; cp third_party/blastem/{vdp,genesis,config}.c
 for f in vdp.c genesis.c config.c; do cmp -s "$n/$f" "$b/$f" || cp "$n/$f" "$b/$f"; done; rm -r "$n"
 for f in wide.c wide.h smooth.c smooth.h; do cmp -s genesis/$f "$b/$f" || { cp genesis/$f "$b/$f"; touch "$b/vdp.c"; }; done
 # The linker script hides everything but libretro's functions.
-if ! grep -q 'smooth_' "$b/link.T"; then sed -i 's/global: retro_\*;\( wide_\*;\)\?/global: retro_*; wide_*; smooth_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi
+if ! grep -q 'layers_' "$b/link.T"; then sed -i 's/global: retro_\*;\( wide_\*;\)\?\( smooth_\*;\)\?/global: retro_*; wide_*; smooth_*; layers_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi
 make -C "$b" -f Makefile.libretro platform=$plat NDK_LLVM="$llvm" AR="$llvm/bin/llvm-ar" \
   ANDROID_API=29 NOLTO=1 -j"$(nproc)"
 if [ "$abi" = x86_64 ]; then
@@ -31,5 +31,5 @@ if [ "$abi" = x86_64 ]; then
   "$cc" -shared -o "$b/blastem_libretro_android.so" $(find "$b/obj" -name '*.o') -lm -Wl,-z,defs
 fi
 "$llvm/bin/llvm-strip" -o "$out/libblastem_core.so" "$b/blastem_libretro_android.so"
-[ "$("$llvm/bin/llvm-nm" -D "$out/libblastem_core.so" | grep -cE ' T (wide_(setup|frame)|smooth_(setup|frame|counts))$')" = 5 ] || { echo "The core does not offer the 16:9 or the 120 fps picture" >&2; exit 1; }
+[ "$("$llvm/bin/llvm-nm" -D "$out/libblastem_core.so" | grep -cE ' T (wide_(setup|frame)|smooth_(setup|frame|counts)|layers_(setup|frame))$')" = 7 ] || { echo "The core does not offer the 16:9 or the 120 fps picture" >&2; exit 1; }
 ls -l "$out"

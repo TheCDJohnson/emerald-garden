@@ -35,10 +35,13 @@ class Rom(val bytes: ByteArray) {
                 }
                 throw IllegalArgumentException("There is no Genesis game in that ZIP.")
             }
+            require(!data.starts(0, 0x37, 0x7A, 0xBC, 0xAF) && !data.starts(0, 0x52, 0x61, 0x72, 0x21)) { "That file is packed as 7z or RAR. Unpack it first, or pack it as a ZIP." }
+            require(isGenesis(data) || !data.starts(8, 0xAA, 0xBB)) { "That file is an .smd copy, which has its bytes in another order. The app needs .md, .gen or .bin." }
             require(isGenesis(data)) { "That file is not a plain Genesis game (.md, .gen or .bin)." }
             return Rom(data)
         }
 
+        private fun ByteArray.starts(at: Int, vararg bytes: Int) = size >= at + bytes.size && bytes.indices.all { this[at + it] == bytes[it].toByte() }
         private fun isGenesis(b: ByteArray) =
             b.size > 0x200 && String(b, 0x100, 16, Charsets.US_ASCII).contains("SEGA")
 

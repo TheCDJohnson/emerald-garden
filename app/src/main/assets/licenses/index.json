@@ -1,0 +1,230 @@
+[
+ {
+  "name": "PokeDaisy",
+  "says": "By Lidor Itzhari. The Dolphin module and the second screen are based on it.",
+  "license": "GNU GPL, version 3",
+  "file": "gpl-3.txt"
+ },
+ {
+  "name": "BlastEm",
+  "says": "By Michael Pavone. Plays the Genesis games.",
+  "license": "GNU GPL, version 3 or later",
+  "file": "gpl-3.txt"
+ },
+ {
+  "name": "Dolphin",
+  "says": "By the Dolphin Emulator Project. Plays the garden.",
+  "license": "GNU GPL, version 2 or later",
+  "file": "dolphin.txt"
+ },
+ {
+  "name": "Droid Sans",
+  "says": "By Google. The fonts Dolphin gives the garden.",
+  "license": "Apache License 2.0",
+  "file": "droid-sans.txt"
+ },
+ {
+  "name": "Kotlin",
+  "says": "By JetBrains. The app is written in it.",
+  "license": "Apache License 2.0",
+  "file": "kotlin.txt"
+ },
+ {
+  "name": "LLVM libc++",
+  "says": "Part of the Android NDK.",
+  "license": "Apache License 2.0 with LLVM exceptions",
+  "file": "llvm-libc.txt"
+ },
+ {
+  "name": "libchdr",
+  "says": "In BlastEm.",
+  "license": "BSD 3-Clause",
+  "file": "libchdr.txt"
+ },
+ {
+  "name": "zlib",
+  "says": "In BlastEm.",
+  "license": "zlib License",
+  "file": "zlib.txt"
+ },
+ {
+  "name": "LZMA SDK",
+  "says": "By Igor Pavlov. In BlastEm.",
+  "license": "Public domain",
+  "file": "lzma-sdk.txt"
+ },
+ {
+  "name": "bzip2",
+  "says": "In Dolphin.",
+  "license": "bzip2 License",
+  "file": "bzip2.txt"
+ },
+ {
+  "name": "cpp-optparse",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "cpp-optparse.txt"
+ },
+ {
+  "name": "curl",
+  "says": "In Dolphin.",
+  "license": "curl License",
+  "file": "curl.txt"
+ },
+ {
+  "name": "ENet",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "enet.txt"
+ },
+ {
+  "name": "expr",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "expr.txt"
+ },
+ {
+  "name": "FatFs",
+  "says": "In Dolphin.",
+  "license": "BSD 1-Clause",
+  "file": "fatfs.txt"
+ },
+ {
+  "name": "fmt",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "fmt.txt"
+ },
+ {
+  "name": "FreeSurround",
+  "says": "By Christian Kothe. In Dolphin.",
+  "license": "GNU GPL, version 2 or later",
+  "file": "freesurround.txt"
+ },
+ {
+  "name": "glslang",
+  "says": "In Dolphin.",
+  "license": "BSD, MIT, Apache and others",
+  "file": "glslang.txt"
+ },
+ {
+  "name": "Dear ImGui",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "dear-imgui.txt"
+ },
+ {
+  "name": "ImPlot",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "implot.txt"
+ },
+ {
+  "name": "JSON for Modern C++",
+  "says": "By Niels Lohmann. In Dolphin.",
+  "license": "MIT License",
+  "file": "json-for-modern-c.txt"
+ },
+ {
+  "name": "libadrenotools",
+  "says": "In Dolphin.",
+  "license": "BSD 2-Clause",
+  "file": "libadrenotools.txt"
+ },
+ {
+  "name": "liblzma",
+  "says": "In Dolphin.",
+  "license": "Public domain",
+  "file": "liblzma.txt"
+ },
+ {
+  "name": "libspng",
+  "says": "In Dolphin.",
+  "license": "BSD 2-Clause",
+  "file": "libspng.txt"
+ },
+ {
+  "name": "LZ4",
+  "says": "In Dolphin.",
+  "license": "BSD 2-Clause",
+  "file": "lz4.txt"
+ },
+ {
+  "name": "LZO",
+  "says": "By Markus Oberhumer. In Dolphin.",
+  "license": "GNU GPL, version 2 or later",
+  "file": "lzo.txt"
+ },
+ {
+  "name": "Mbed TLS",
+  "says": "In Dolphin.",
+  "license": "Apache License 2.0",
+  "file": "mbed-tls.txt"
+ },
+ {
+  "name": "minizip-ng",
+  "says": "In Dolphin.",
+  "license": "zlib License",
+  "file": "minizip-ng.txt"
+ },
+ {
+  "name": "PicoJSON",
+  "says": "In Dolphin.",
+  "license": "BSD 2-Clause",
+  "file": "picojson.txt"
+ },
+ {
+  "name": "pugixml",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "pugixml.txt"
+ },
+ {
+  "name": "SFML",
+  "says": "In Dolphin.",
+  "license": "zlib License",
+  "file": "sfml.txt"
+ },
+ {
+  "name": "tinygltf",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "tinygltf.txt"
+ },
+ {
+  "name": "Vulkan Headers",
+  "says": "In Dolphin.",
+  "license": "Apache License 2.0 or MIT",
+  "file": "vulkan-headers.txt"
+ },
+ {
+  "name": "Vulkan Memory Allocator",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "vulkan-memory-allocator.txt"
+ },
+ {
+  "name": "Watcher",
+  "says": "In Dolphin.",
+  "license": "MIT License",
+  "file": "watcher.txt"
+ },
+ {
+  "name": "xxHash",
+  "says": "In Dolphin.",
+  "license": "BSD 2-Clause",
+  "file": "xxhash.txt"
+ },
+ {
+  "name": "zlib-ng",
+  "says": "In Dolphin.",
+  "license": "zlib License",
+  "file": "zlib-ng.txt"
+ },
+ {
+  "name": "Zstandard",
+  "says": "In Dolphin.",
+  "license": "BSD 3-Clause",
+  "file": "zstandard.txt"
+ }
+]

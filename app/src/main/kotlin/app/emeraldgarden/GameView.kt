@@ -33,6 +33,12 @@ class GameView(context: Context, wide: Boolean, private val onSurface: (Surface?
         super.onMeasure(widthSpec, heightSpec)
     }
 
+    /** Gets a new surface, because one belongs for good to whatever drew in it first. */
+    fun renew() {
+        surface.visibility = GONE
+        post { surface.visibility = VISIBLE }
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) = Unit
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {

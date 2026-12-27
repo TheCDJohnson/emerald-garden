@@ -1,0 +1,2 @@
+LZO is copyright (C) 1996 to 2017 Markus Franz Xaver Johannes Oberhumer. All rights reserved.
+Licensed under the GNU GPL, version 2 or later.

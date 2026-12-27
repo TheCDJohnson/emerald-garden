@@ -75,11 +75,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         // Every game so far makes 60 pictures a second by itself, so only 120 asks for something.
         smooth = rate == "120"
         started = App.fast(this)
+        draw(stage)
         arrange()
         Crash.watch(this)
         val dir = Crash.coreFolder(this)
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null, smooth, started) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, p.wide?.numbers, wide, smooth, started) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.start(act, journal.attempt(act.key))
         }
@@ -283,6 +284,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override var fast: Boolean
         get() = App.fast(this)
         set(on) { App.prefs(this).edit().putBoolean("fast", on).apply() }
+    override var stage: Stage
+        get() = App.stage(this)
+        set(new) { App.stage(this, new); if (draw(new)) view?.renew() }
+    private fun draw(s: Stage) = Core.effects(s.on, s.blur, s.depth, s.shadows, s.light)
     override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
     override fun home() { countdown = null; finish() }
@@ -291,7 +296,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val s = status ?: return
         val g = game ?: return
         reported = SystemClock.uptimeMillis()
-        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
+        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {

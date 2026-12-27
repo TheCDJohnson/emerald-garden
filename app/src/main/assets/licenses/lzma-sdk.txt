@@ -1,0 +1,1 @@
+LzmaDec.c, by Igor Pavlov, is in the public domain.

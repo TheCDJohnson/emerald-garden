@@ -1,5 +1,6 @@
 // Smallest libretro frontend that can run a Genesis core on Android and time it.
 // One core per process: neither core promises to start twice, so the game has its own process.
+#include <EGL/egl.h>
 #include <aaudio/AAudio.h>
 #include <android/choreographer.h>
 #include <android/log.h>
@@ -7,6 +8,7 @@
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <jni.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -14,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 #include "libretro.h"
+#include "stage.h"
 #include "../../../../genesis/smooth.h"
 #include "../../../../genesis/wide.h"
 
@@ -34,12 +37,23 @@ static struct {
     const uint32_t *(*wide_frame)(void); // NULL when the picture is 4:3
     const uint32_t *(*smooth_frame)(int *); // NULL at 60 fps
     const struct smooth_stats *(*smooth_counts)(void);
+    void (*layers_setup)(const struct wide_config *);
+    const struct layers *(*layers_frame)(int);
 } core;
 
 static char dir[1024];
-static uint32_t frame[MAX_W * MAX_H];
-static uint32_t between[MAX_W * MAX_H]; // the picture halfway to frame, with the same size
-static unsigned frame_w, frame_h, win_w, win_h;
+// A picture on its way to the screen. The layers are for the 2.5D look, see stage.c.
+struct picture {
+    uint32_t flat[MAX_W * MAX_H];
+    uint32_t layer[3][WIDE_W * WIDE_H];
+    unsigned w, h;
+    int layers; // their width, or 0 without them
+};
+static struct picture frame, between; // between is the picture halfway to frame, with the same size
+static unsigned win_w, win_h;
+static struct wide_config numbers;
+static struct stage_look looks;       // under window_lock
+static volatile bool staged;          // the player wants the 2.5D look
 static bool frame_new, between_new, silent, fast;
 static volatile int shown; // pictures that went to the screen
 static int16_t audio[AUDIO_FRAMES * 2];
@@ -127,6 +141,14 @@ static void put(uint32_t *to, unsigned full, const void *data, unsigned w, unsig
     }
 }
 
+static void layers(struct picture *p, int which) {
+    const struct layers *l = staged && core.layers_frame ? core.layers_frame(which) : NULL;
+    p->layers = l && (unsigned)l->width == p->w ? l->width : 0;
+    if (!p->layers) return;
+    const uint32_t *from[3] = {l->back, l->front, l->sprites};
+    for (int i = 0; i < 3; i++) memcpy(p->layer[i], from[i], (size_t)l->width * WIDE_H * 4);
+}
+
 static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (!data || silent) return;
     if (w > MAX_W || h > MAX_H) return;
@@ -134,13 +156,15 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     unsigned full = w;
     if (wide) { data = wide; full = w = WIDE_W; h = WIDE_H; pitch = WIDE_W * 4; }
     else if (core.wide_frame && w < WIDE_W) full = WIDE_W; // not a level: black at the sides
-    put(frame, full, data, w, h, pitch);
+    put(frame.flat, full, data, w, h, pitch);
     int mid_w;
     const uint32_t *mid = core.smooth_frame ? core.smooth_frame(&mid_w) : NULL;
     between_new = mid && (unsigned)mid_w == w && h == WIDE_H;
-    if (between_new) put(between, full, mid, w, h, w * 4);
-    frame_w = full;
-    frame_h = h;
+    if (between_new) put(between.flat, full, mid, w, h, w * 4);
+    frame.w = between.w = full;
+    frame.h = between.h = h;
+    layers(&frame, 0);
+    if (between_new) layers(&between, 1);
     frame_new = true;
 }
 
@@ -212,9 +236,84 @@ static bool audio_flush(void) {
     return paced;
 }
 
-static void show(const uint32_t *picture, unsigned frame_w, unsigned frame_h) {
+// ---- the graphics chip, only for the 2.5D look ----
+
+static enum { FRESH, BY_HAND, BY_CHIP } window_use; // a window belongs to whoever draws in it first, until there is a new one
+static EGLDisplay chip = EGL_NO_DISPLAY;
+static EGLContext context = EGL_NO_CONTEXT;
+static EGLSurface chip_window = EGL_NO_SURFACE;
+static EGLConfig chip_config;
+static bool chip_failed;
+static char chip_said[200] = "";
+
+static bool chip_no(const char *what) {
+    if (!chip_said[0]) snprintf(chip_said, sizeof chip_said, "%s (%x)", what, eglGetError());
+    LOGE("2.5D: %s", chip_said);
+    chip_failed = true;
+    // Gives the window back, for drawing by hand.
+    if (chip != EGL_NO_DISPLAY) eglMakeCurrent(chip, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (chip_window != EGL_NO_SURFACE) eglDestroySurface(chip, chip_window);
+    chip_window = EGL_NO_SURFACE;
+    win_w = win_h = 0;
+    return false;
+}
+
+// Everything here happens on the one thread that shows pictures.
+static bool chip_start(void) {
+    if (chip_window != EGL_NO_SURFACE) { // of the window before
+        eglMakeCurrent(chip, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        eglDestroySurface(chip, chip_window);
+        chip_window = EGL_NO_SURFACE;
+    }
+    bool first = context == EGL_NO_CONTEXT;
+    if (first) {
+        chip = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (!eglInitialize(chip, NULL, NULL)) return chip_no("no display");
+        const EGLint want[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, 0x40 /* ES 3 */, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE};
+        EGLint n = 0;
+        if (!eglChooseConfig(chip, want, &chip_config, 1, &n) || n < 1) return chip_no("no config");
+        context = eglCreateContext(chip, chip_config, EGL_NO_CONTEXT, (const EGLint[]){EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE});
+        if (context == EGL_NO_CONTEXT) return chip_no("no context");
+    }
+    EGLint format = 0;
+    eglGetConfigAttrib(chip, chip_config, EGL_NATIVE_VISUAL_ID, &format);
+    ANativeWindow_setBuffersGeometry(window, 0, 0, format); // as large as on the screen
+    chip_window = eglCreateWindowSurface(chip, chip_config, window, NULL);
+    if (chip_window == EGL_NO_SURFACE) return chip_no("no window");
+    if (!eglMakeCurrent(chip, chip_window, chip_window, context)) return chip_no("not current");
+    const char *problem = first ? stage_open() : NULL;
+    return problem ? chip_no(problem) : true;
+}
+
+static bool chip_show(const struct picture *p) {
+    // The stage builds up as a level begins, over half a second.
+    static float much;
+    static int64_t last;
+    const int64_t t = now();
+    const float step = last ? (float)(t - last) / 5e8f : 0;
+    last = t;
+    const bool on = p->layers && staged;
+    much = on ? fminf(1, much + step) : fmaxf(0, much - step);
+    looks.much = much;
+    EGLint w = 0, h = 0;
+    eglQuerySurface(chip, chip_window, EGL_WIDTH, &w);
+    eglQuerySurface(chip, chip_window, EGL_HEIGHT, &h);
+    struct stage_picture s = {.flat = p->flat, .w = (int)p->w, .h = (int)p->h};
+    if (on) { s.back = p->layer[0]; s.front = p->layer[1]; s.sprites = p->layer[2]; }
+    stage_draw(&s, &looks, w, h);
+    return eglSwapBuffers(chip, chip_window);
+}
+
+static void show(const struct picture *p) {
+    const uint32_t *picture = p->flat;
+    const unsigned frame_w = p->w, frame_h = p->h;
     pthread_mutex_lock(&window_lock);
-    if (window) {
+    if (window && window_use == FRESH) {
+        window_use = staged && !chip_failed && chip_start() ? BY_CHIP : BY_HAND;
+    }
+    if (window && window_use == BY_CHIP) {
+        if (chip_show(p)) shown++;
+    } else if (window) {
         if (win_w != frame_w || win_h != frame_h) {
             ANativeWindow_setBuffersGeometry(window, (int)frame_w, (int)frame_h, WINDOW_FORMAT_RGBX_8888);
             win_w = frame_w;
@@ -240,7 +339,7 @@ static void show(const uint32_t *picture, unsigned frame_w, unsigned frame_h) {
 
 #define LINE 8       // places in the line
 #define LINE_MOST 5  // more waiting than this only makes the controls slow: drop the oldest
-static struct { uint32_t *pixels; unsigned w, h, times; } waiting[LINE]; // times: how many turns of the screen it stays
+static struct { struct picture *picture; unsigned times; } waiting[LINE]; // times: how many turns of the screen it stays
 static unsigned line_first, line_n, showing_shown, showing_late, showing_dropped;
 static float screen_hz;
 static pthread_mutex_t line_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -254,13 +353,19 @@ static unsigned line_length(void) {
     return n;
 }
 
-static void line_add(const uint32_t *picture, unsigned times) {
+static void copy_picture(struct picture *to, const struct picture *from) {
+    memcpy(to->flat, from->flat, (size_t)from->w * from->h * 4);
+    for (int i = 0; from->layers && i < 3; i++) memcpy(to->layer[i], from->layer[i], (size_t)from->layers * WIDE_H * 4);
+    to->w = from->w;
+    to->h = from->h;
+    to->layers = from->layers;
+}
+
+static void line_add(const struct picture *picture, unsigned times) {
     pthread_mutex_lock(&line_lock);
     while (line_n && (line_n == LINE || line_length() + times > LINE_MOST)) { line_first = (line_first + 1) % LINE; line_n--; showing_dropped++; }
     unsigned at = (line_first + line_n) % LINE;
-    memcpy(waiting[at].pixels, picture, frame_w * frame_h * 4);
-    waiting[at].w = frame_w;
-    waiting[at].h = frame_h;
+    copy_picture(waiting[at].picture, picture);
     waiting[at].times = times;
     line_n++;
     pthread_cond_signal(&line_more);
@@ -269,30 +374,29 @@ static void line_add(const uint32_t *picture, unsigned times) {
 
 static void screen_turn(int64_t time, void *data) {
     static int64_t last;
-    static uint32_t *out; // the picture on its way to the window, which must not hold up the game
+    static struct picture *out; // the picture on its way to the window, which must not hold up the game
     static bool holding;
-    if (!out && !(out = malloc(MAX_W * MAX_H * 4))) return;
+    if (!out && !(out = malloc(sizeof *out))) return;
     int64_t since = time - last;
     last = time;
     if (since > 4000000 && since < 40000000) screen_hz = screen_hz ? screen_hz * 0.95f + 1e9f / since * 0.05f : 1e9f / since;
     // A 60 Hz screen has no time for the pictures in between: it passes over every other place in the line.
     int turns = since > 12500000 && since < 40000000 ? 2 : 1;
-    unsigned w = 0, h = 0;
+    bool some = false;
     pthread_mutex_lock(&line_lock);
     if (!line_n) { if (!quiet_turns++ && holding) showing_late++; }
     else quiet_turns = 0;
     for (; turns && line_n; turns--) {
         unsigned at = line_first;
-        if (!w || turns == 1) { // the newest that is due
-            w = waiting[at].w;
-            h = waiting[at].h;
-            memcpy(out, waiting[at].pixels, w * h * 4);
+        if (!some || turns == 1) { // the newest that is due
+            some = true;
+            copy_picture(out, waiting[at].picture);
         }
         if (!--waiting[at].times) { line_first = (line_first + 1) % LINE; line_n--; }
     }
     pthread_mutex_unlock(&line_lock);
-    holding = w != 0;
-    if (w) { show(out, w, h); showing_shown++; }
+    holding = some;
+    if (some) { show(out); showing_shown++; }
     if (quiet_turns < 30) AChoreographer_postFrameCallback64(screen, screen_turn, NULL);
 }
 
@@ -311,7 +415,7 @@ static void *screen_loop(void *arg) {
 }
 
 static bool screen_start(void) {
-    for (int i = 0; i < LINE; i++) if (!(waiting[i].pixels = malloc(MAX_W * MAX_H * 4))) return false;
+    for (int i = 0; i < LINE; i++) if (!(waiting[i].picture = malloc(sizeof(struct picture)))) return false;
     pthread_t t;
     return pthread_create(&t, NULL, screen_loop, NULL) == 0;
 }
@@ -319,18 +423,18 @@ static bool screen_start(void) {
 static void present(void) {
     if (!frame_new) return;
     frame_new = false;
-    if (!core.smooth_frame) { show(frame, frame_w, frame_h); return; }
-    if (between_new) line_add(between, 1);
-    line_add(frame, between_new ? 1 : 2);
+    if (!core.smooth_frame) { show(&frame); return; }
+    if (between_new) line_add(&between, 1);
+    line_add(&frame, between_new ? 1 : 2);
 }
 
 // ---- JNI (app.emeraldgarden.Core) ----
 
 #define JNI(ret, name) JNIEXPORT ret JNICALL Java_app_emeraldgarden_Core_##name
 
-// Returns null when the game is running, or the reason it is not. jwide has the numbers of wide_config, in its order,
-// or is null for 4:3.
-JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide, jboolean smooth, jboolean jfast) {
+// Returns null when the game is running, or the reason it is not. jnumbers are those of wide_config, in its order,
+// or null for a game without them, which then is 4:3 and flat.
+JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jnumbers, jboolean jwide, jboolean smooth, jboolean jfast) {
     fast = jfast;
     ram_out = (*e)->GetDirectBufferAddress(e, ram);
     times = (*e)->GetDirectBufferAddress(e, timing);
@@ -379,15 +483,19 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     bool ok = load_game(&game);
     (*e)->ReleaseStringUTFChars(e, jrom, s);
     if (!ok) return (*e)->NewStringUTF(e, "The core refused this game file");
-    if (jwide) {
+    if (jnumbers) {
+        jint n[13];
+        (*e)->GetIntArrayRegion(e, jnumbers, 0, 13, n);
+        if ((*e)->ExceptionCheck(e)) return NULL;
+        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12]};
+        *(void **)&core.layers_setup = dlsym(h, "layers_setup");
+        *(void **)&core.layers_frame = dlsym(h, "layers_frame");
+    }
+    if (jnumbers && jwide) {
         SYM(void (*)(const struct wide_config *), wide_setup, "wide_setup");
         *(void **)&core.wide_frame = dlsym(h, "wide_frame");
-        jint n[13];
-        (*e)->GetIntArrayRegion(e, jwide, 0, 13, n);
-        if ((*e)->ExceptionCheck(e)) return NULL;
-        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12]};
-        if (!core.wide_frame || !k.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
-        wide_setup(&k);
+        if (!core.wide_frame || !numbers.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
+        wide_setup(&numbers);
     }
     if (smooth) {
         SYM(void (*)(int), smooth_setup, "smooth_setup");
@@ -414,6 +522,8 @@ JNI(jdouble, fps)(JNIEnv *e, jobject o) { return fps; }
 JNI(jint, frame)(JNIEnv *e, jobject o, jint buttons, jboolean quiet) {
     silent = quiet;
     pad = buttons;
+    static bool apart;
+    if (apart != staged && core.layers_setup && core.layers_frame) core.layers_setup((apart = staged) ? &numbers : NULL);
     int64_t a = now();
     core.run();
     int64_t b = now();
@@ -450,8 +560,22 @@ JNI(void, surface)(JNIEnv *e, jobject o, jobject surface) {
     if (window) ANativeWindow_release(window);
     window = surface ? ANativeWindow_fromSurface(e, surface) : NULL;
     win_w = win_h = 0;
+    window_use = FRESH;
     pthread_mutex_unlock(&window_lock);
 }
+
+// The 2.5D look: on, blur, depth, shadows, light. Counts at once, but when the answer is true, only in a new window.
+JNI(jboolean, effects)(JNIEnv *e, jobject o, jboolean on, jint blur, jint depth, jboolean shadows, jboolean light) {
+    pthread_mutex_lock(&window_lock);
+    looks = (struct stage_look){blur, depth, shadows, light};
+    staged = on && !chip_failed;
+    bool wrong = window && window_use != FRESH && staged && window_use == BY_HAND;
+    pthread_mutex_unlock(&window_lock);
+    return wrong;
+}
+
+// For the report: why the 2.5D look does not work here, or NULL.
+JNI(jstring, effectsProblem)(JNIEnv *e, jobject o) { return chip_failed ? (*e)->NewStringUTF(e, chip_said) : NULL; }
 
 JNI(void, audio)(JNIEnv *e, jobject o, jboolean on) {
     if (on && !stream) audio_open();

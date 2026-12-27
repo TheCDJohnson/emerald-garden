@@ -13,9 +13,10 @@
 #define SMOOTH_UNLIKE 700      // of 71680 pixels. More than this and the drawing does not know what the game does
 #define SMOOTH_FAR 40          // the most a layer or a sprite moves in one picture. More is a cut
 #define SMOOTH_NONE INT32_MIN
+#define LAYERS_UNLIKE 6000     // for the layers a small fault is better than a picture that goes flat for a moment
 
 struct smooth_line { int ha, hb, va, vb; pixel_t colors[64]; uint8_t shown, backdrop; };
-struct smooth_sprite { int x, y, w, h, word, dx, dy, raw; uint8_t known; };
+struct smooth_sprite { int x, y, w, h, word, dx, dy, raw; uint8_t known, hud; };
 struct smooth_scene {
     struct smooth_line line[SMOOTH_H];
     struct smooth_sprite sprite[MAX_SPRITES_FRAME];
@@ -27,10 +28,49 @@ static struct smooth_scene smooth_scenes[2], *smooth_now = smooth_scenes, *smoot
 static pixel_t smooth_real[SMOOTH_H * WIDE_NATIVE];
 static pixel_t smooth_pixels[WIDE_W * SMOOTH_H];
 static struct smooth_stats smooth_count;
+static struct wide_config layers_config;
+static pixel_t layers_pixels[2][3][WIDE_W * SMOOTH_H];
+static struct layers layers_made[2];
+static pixel_t (*layers_to)[WIDE_W * SMOOTH_H];  // where smooth_draw also puts the three layers, or NULL
 
 __attribute__((visibility("default"))) void smooth_setup(int on) { smooth_on = on; smooth_lines = smooth_width = 0; smooth_scenes[0].ok = smooth_scenes[1].ok = 0; }
 __attribute__((visibility("default"))) const uint32_t *smooth_frame(int *width) { *width = smooth_width; return smooth_width ? smooth_pixels : NULL; }
 __attribute__((visibility("default"))) const struct smooth_stats *smooth_counts(void) { return &smooth_count; }
+
+__attribute__((visibility("default"))) void layers_setup(const struct wide_config *config)
+{
+    layers_config = config ? *config : (struct wide_config){0};
+    layers_made[0].width = layers_made[1].width = 0;
+}
+__attribute__((visibility("default"))) const struct layers *layers_frame(int between) { return layers_made[!!between].width ? layers_made + !!between : NULL; }
+
+// Whether Sonic can stand on or run into the block at a place in the level, on either side of a loop.
+static int layers_solid(int x, int y)
+{
+    const struct wide_config keep = wide;
+    wide = layers_config;
+    uint32_t word = 0, chunk;
+    if (x >= 0) {
+        if (wide.big_chunks) {
+            chunk = wide_big(x, y, 0);
+            if (chunk) word = wide_ram16(((chunk - 1) & 0x7F) * 512 + (y >> 4 & 15) * 32 + (x >> 4 & 15) * 2) & 0x6000;
+        } else {
+            if (wide.row_mask) {
+                uint32_t row = wide_ram16(wide.layout + 8 + (y >> 5 & wide_ram16(wide.row_mask)));
+                chunk = x >> 7 < (int)wide_ram16(wide.layout) ? wide_ram8(row + (x >> 7)) : 0;
+            } else chunk = wide_ram8(wide.layout + (y >> 7 & 15) * 256 + (x >> 7 & 0x7F));
+            word = wide_ram16(chunk * 128 + (y & 0x70) + (x >> 3 & 0xE)) & 0xF000;
+        }
+    }
+    wide = keep;
+    return word != 0;
+}
+
+static void layers_give(int between, int width)
+{
+    pixel_t (*p)[WIDE_W * SMOOTH_H] = layers_pixels[between];
+    layers_made[between] = (struct layers){p[0], p[1], p[2], width};
+}
 
 // v as the smallest step in either direction on a ring of size, a power of two.
 static int smooth_step(int v, int size) { return ((v + size / 2) & (size - 1)) - size / 2; }
@@ -52,6 +92,9 @@ static void smooth_list(vdp_context *c, struct smooth_scene *s)
         p->h = ((size & 3) + 1) * 8;
         p->word = wide_vram16(c, at + 4);
         p->dx = p->dy = p->known = 0;
+        // The numbers stand in two corners, in front of everything. Rings and enemies there are not.
+        int sx = p->x + s->left;
+        p->hud = (p->word & 0x8000) && ((sx >= 12 && sx < 120 && p->y >= 4 && p->y + p->h <= 60) || (sx >= 12 && sx < 90 && p->y >= 196));
         i = c->vdpmem[at + 3] & 0x7F;
         if (!i || i >= MAX_SPRITES_FRAME) break;
     }
@@ -100,6 +143,7 @@ static void smooth_sprites(vdp_context *c, const struct smooth_scene *s, int hal
             if (out[px + left]) continue;
             int col = p->word & 0x800 ? p->w - 1 - (px - x) : px - x;
             out[px + left] = wide_tile(c, (p->word & 0xE000) | ((p->word + col / 8 * (p->h / 8) + row / 8) & 0x7FF), col, row);
+            if (p->hud && out[px + left]) out[px + left] |= 0x80;
         }
     }
 }
@@ -126,7 +170,8 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
     for (int y = 0; y < SMOOTH_H; y++) {
         const struct smooth_line *l = s->line + y, *w = was->line + y;
         pixel_t *out = to + y * width, backdrop = l->colors[l->backdrop];
-        if (!l->shown) { for (int i = 0; i < width; i++) out[i] = backdrop; continue; }
+        pixel_t *la = layers_to ? layers_to[0] + y * width : NULL, *fr = layers_to ? layers_to[1] + y * width : NULL, *sr = layers_to ? layers_to[2] + y * width : NULL;
+        if (!l->shown) { for (int i = 0; i < width; i++) { out[i] = backdrop; if (la) { la[i] = backdrop; fr[i] = sr[i] = 0; } } continue; }
         int up_a = half ? smooth_up(l->va, w->va) : 0, up_b = half ? smooth_up(l->vb, w->vb) : 0;
         int half_a = half ? smooth_half(s, was, y, up_a, 0) : 0, half_b = half ? smooth_half(s, was, y, up_b, 1) : 0;
         // The line of the new picture with the same part of each layer.
@@ -149,10 +194,24 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
             smooth_layer(c, plane_b, xb - left, rb, 0, left, map, row, 128, b);
             smooth_layer(c, plane_b, xb - left, rb, left + WIDE_NATIVE, width, map, row, 128, b);
         }
+        // Where this line is in the level.
+        int level_x = 0, level_y = 0, thin = 0, cell = INT32_MIN;
+        if (la) {
+            level_x = wide_nearest(layers_config.ram[layers_config.camera_x >> 1], xa, 512) - left;
+            level_y = wide_nearest((int16_t)layers_config.ram[layers_config.camera_y >> 1] + y, ra, 256);
+        }
         for (int i = 0; i < width; i++) {
             uint32_t sp = sprites[i], pa = a[i], pb = b[i];
             uint32_t p = sp & 0x40 ? sp : pa & 0x40 ? pa : pb & 0x40 ? pb : sp ? sp : pa ? pa : pb;
             out[i] = p ? l->colors[p & 0x3F] : backdrop;
+            if (la) {
+                la[i] = pb ? l->colors[pb & 0x3F] : backdrop;
+                // Parts of the background in front of the level belong to the level.
+                uint32_t f = pb & 0x40 && !(pa & 0x40) ? pb : pa;
+                if ((level_x + i) >> 4 != cell) { cell = (level_x + i) >> 4; thin = layers_solid(level_x + i, level_y) ? 0 : LAYER_THIN; }
+                fr[i] = f ? (l->colors[f & 0x3F] & 0xFFFFFF) | (uint32_t)((f & 0x40 ? LAYER_HIGH : LAYER_LOW) - thin) << 24 : 0;
+                sr[i] = sp ? (l->colors[sp & 0x3F] & 0xFFFFFF) | (uint32_t)(sp & 0x80 ? LAYER_HUD : sp & 0x40 ? LAYER_HIGH : LAYER_LOW) << 24 : 0;
+            }
         }
     }
 }
@@ -223,25 +282,37 @@ static void smooth_finish(vdp_context *c)
     int unlike = 0;
     for (int i = 0; i < SMOOTH_H * WIDE_NATIVE; i++) unlike += smooth_pixels[i] != smooth_real[i];
     s->ok = unlike <= SMOOTH_UNLIKE;
+    int layers = layers_config.ram && unlike <= LAYERS_UNLIKE && (layers_config.ram[layers_config.mode_at >> 1] >> (layers_config.mode_at & 1 ? 0 : 8) & 0xFF) == layers_config.mode;
+    if (layers) {
+        layers_to = layers_pixels[0];
+        smooth_draw(c, s, s, 0, smooth_pixels, s->wide ? WIDE_W : WIDE_NATIVE, s->left);
+        layers_to = NULL;
+        layers_give(0, s->wide ? WIDE_W : WIDE_NATIVE);
+    }
     smooth_was = s;
     smooth_now = was;
     if (!s->ok) { smooth_count.unlike++; return; }
+    if (!smooth_on) return;
     if (!was->ok || was->wide != s->wide) { smooth_count.cut++; return; }
     int middle = SMOOTH_H / 2;
     int cx = smooth_step(s->line[middle].ha - was->line[middle].ha, 512), cy = -smooth_step(s->line[middle].va - was->line[middle].va, 256);
     if (smooth_abs(cx) > SMOOTH_FAR || smooth_abs(cy) > SMOOTH_FAR) { smooth_count.cut++; return; }
     smooth_match(s, was, cx, cy);
     int width = s->wide ? WIDE_W : WIDE_NATIVE;
+    if (layers) layers_to = layers_pixels[1];
     smooth_draw(c, s, was, 1, smooth_pixels, width, s->wide ? s->left - (s->left - was->left) / 2 : 0);
+    layers_to = NULL;
+    if (layers) layers_give(1, width);
     smooth_width = width;
     smooth_count.made++;
 }
 
 static void smooth_line(vdp_context *c, int line)
 {
-    if (!smooth_on || line < 0 || line >= SMOOTH_H) return;
+    if ((!smooth_on && !layers_config.ram) || line < 0 || line >= SMOOTH_H) return;
     if (line == 0) {
         smooth_lines = smooth_width = 0;
+        layers_made[0].width = layers_made[1].width = 0;
         if (smooth_on == 2 && (++smooth_turn & 1)) smooth_lines = -1;
     }
     if (line != smooth_lines) return;

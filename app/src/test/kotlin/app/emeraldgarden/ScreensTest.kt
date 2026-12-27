@@ -87,6 +87,7 @@ class ScreensTest {
         override val playing = true
         override var showRate = true
         override var fast = true
+        override var stage = Stage(on = true)
         override val swapScreens = {}
         override fun home() = Unit
     }
@@ -222,6 +223,7 @@ class ScreensTest {
     @Test fun cheats() = sizes.forEach { size ->
         screen(size, "cheats") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
         screen(size, "options") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Options") } }
+        screen(size, "options-stage") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Options"); press(this, "2.5D graphics") } }
         screen(size, "garden-more") { c ->
             GardenPanel(c, 0, Doors())
                 .apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); press(this, "Visit details") }
@@ -267,6 +269,13 @@ class ScreensTest {
             check(home, size, name, (home.findViewById<ViewGroup>(android.R.id.content)).getChildAt(0))
             home
         }
+        page("setup", null) {}
+        page("setup-games", "Start") {}
+        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press(home.window.decorView, "Skip for now"); check(home, size, "setup-save", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press(home.window.decorView, "Skip for now"); check(home, size, "setup-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press(home.window.decorView, "Main menu") }
+        assertTrue("the guide comes by itself only once", App.prefs(app).getBoolean("setupDone", false))
         page("home-empty", null) {}
         page("home-first", null) { old.writeBytes(rom) }
         val journal = App.journal(app)
@@ -277,6 +286,14 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("home-files", "Files and settings") {}
+        page("credits", "Files and settings") {}.let { home ->
+            press(home.window.decorView, "Credits and licenses")
+            check(home, size, "credits", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press(home.window.decorView, "Read the license")
+            check(home, size, "license", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            assertTrue(ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "GNU GENERAL PUBLIC LICENSE", View.FIND_VIEWS_WITH_TEXT) }.isNotEmpty())
+            assertTrue(Credit.all(home.assets).all { it.text(home.assets).isNotBlank() })
+        }
         page("home-files-2", "Files and settings") {}.let { home ->
             val sheet = generateSequence(find(home, "Garden graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             find(home, "Vulkan")!!.run { isFocusableInTouchMode = true; requestFocus() }

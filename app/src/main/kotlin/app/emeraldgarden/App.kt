@@ -18,7 +18,8 @@ object App {
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
     private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
 
-    fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_PRIVATE)!!
+    /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
+    @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
     fun config(assets: AssetManager) = HaulConfig(asset(assets, "haul.json"))
     fun journal(c: Context) = config(c.assets).let { Journal(File(c.filesDir, "journal.json"), it.maxRings, it.maxEmblems) }
     /** Whether the player wants the games in 16:9. */
@@ -27,6 +28,9 @@ object App {
     fun rate(c: Context) = prefs(c).getString("rate", "original")!!
     /** Whether the console gets a faster processor, so that the games do not slow down. */
     fun fast(c: Context) = prefs(c).getBoolean("fast", true)
+    /** The 2.5D look of the Sonic games. */
+    fun stage(c: Context) = Stage.of(prefs(c).getString("stage", null))
+    fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()
     /** The cheat that opens every level in the level select. */
     fun allLevels(c: Context) = prefs(c).getBoolean("allLevels", false)
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)

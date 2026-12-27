@@ -30,6 +30,9 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected var smooth = false
     private var second: SecondScreen? = null
     private var swapped = false
+    /** The game's picture. */
+    protected var view: GameView? = null
+        private set
     private var lastBack = 0L
 
     protected abstract fun panel(context: Context, canSwap: Boolean): View
@@ -46,6 +49,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         getSystemService(DisplayManager::class.java).registerDisplayListener(this, null)
     }
 
+    private fun game(context: Context) = GameView(context, wide, ::onSurface, cover(context), smooth).also { view = it }
+
     /** Puts the game and the panel on their screens. With one screen they share it. */
     protected fun arrange() {
         second?.dismiss()
@@ -58,12 +63,12 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
             setContentView(LinearLayout(this).apply {
                 orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 val part = { weight: Float -> if (wide) LinearLayout.LayoutParams(0, MATCH_PARENT, weight) else LinearLayout.LayoutParams(MATCH_PARENT, 0, weight) }
-                addView(GameView(context, wide, ::onSurface, cover(context), smooth), part(3f))
+                addView(game(context), part(3f))
                 addView(panel(context, false), part(2f))
             })
         } else {
-            val onOther: (Context) -> View = { if (swapped) GameView(it, wide, ::onSurface, cover(it), smooth) else panel(it, true) }
-            setContentView(if (swapped) panel(this, true) else GameView(this, wide, ::onSurface, cover(this), smooth))
+            val onOther: (Context) -> View = { if (swapped) game(it) else panel(it, true) }
+            setContentView(if (swapped) panel(this, true) else game(this))
             second = SecondScreen(this, other, onOther).also {
                 try { it.show() } catch (_: WindowManager.InvalidDisplayException) { second = null }
             }

@@ -24,6 +24,8 @@ interface LevelActions {
     var showRate: Boolean
     /** The console has a faster processor. Counts from the next start of a game. */
     var fast: Boolean
+    /** How the picture is drawn. Counts at once. */
+    var stage: Stage
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
     fun home()
@@ -59,6 +61,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val level = page()
     private val cheats = page()
     private val options = page()
+    private val look = page()
     private val end = page()
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
@@ -115,12 +118,18 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         }
         options.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
-            actions.swapScreens?.let { below(Ui.button(context, "Swap screens", onClick = it), 10) }
+            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 10)
             below(showRate, 10)
             below(fast, 10)
             below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 16f, Ui.dim), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
+        }
+        look.apply {
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "2.5D graphics", 26f, Ui.accent, true), 0); below(Ui.text(context, "An experiment. It changes only the picture.", 14f, Ui.dim), 0) }, 0)
+            below(StageSwitches(context, actions::stage) { actions.stage = it }, 8)
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            below(Ui.row(context, Ui.button(context, "Options") { turn(options) }, Ui.button(context, "Back to the level", true) { turn(level) }), 8)
         }
         end.apply {
             below(endHead, 0)
@@ -138,7 +147,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         this@LevelPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    private fun show(page: View) { for (p in listOf(level, cheats, options, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private fun show(page: View) { for (p in listOf(level, cheats, options, look, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View) = wipe.over { show(page); if (page === level) enter() }

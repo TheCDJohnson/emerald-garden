@@ -46,7 +46,7 @@ int main(void) {
     wide_setup(&k);
     smooth_setup(1);
     static uint32_t between[400 * 224];
-    int width, checked = 0;
+    int width, checked = 0, hud = 0;
     for (int run = 0; run < 120; run++) {
         srand(run);
         for (int i = 0; i < 0xA800 / 2; i++) ram[i] = rand() ^ (unsigned)rand() << 8;
@@ -60,6 +60,7 @@ int main(void) {
         c->regs[REG_HSCROLL] = 0x3F; c->regs[REG_SCROLL_A] = 0x30; c->regs[REG_SCROLL_B] = 7; c->regs[REG_SAT] = 0x7C; c->regs[REG_BG_COLOR] = 0x20; c->inactive_start = 224;
         ram[0xF600 >> 1] = 0x0C00; ram[0xFE10 >> 1] = 0;
         for (int i = 0; i < 64 * 32; i++) { vput(0xE000 + i * 2, rand() & 0xFBFF); vput(0xC000 + i * 2, rand() & 0xFBFF); }
+        layers_setup(&k);
         // Steps of 4 pixels, so half of the background's step is a whole pixel too.
         int x = 4 * (150 + rand() % 60), y = 4 * (110 + rand() % 40), dx = 4 * (rand() % 9 - 4), dy = 4 * (rand() % 9 - 4);
         picture(x - dx, y - dy, 0);
@@ -68,6 +69,14 @@ int main(void) {
         if (!smooth_frame(&width)) { printf("run %d: no picture in between\n", run); return 1; }
         assert(width == 400);
         memcpy(between, smooth_pixels, sizeof between);
+        const struct layers *l = layers_frame(1);
+        assert(l && l->width == 400 && layers_frame(0));
+        for (int i = 0; i < 400 * 224; i++) {
+            uint32_t s = l->sprites[i], f = l->front[i], p = s >> 24 && !(f >> 24 >= LAYER_HIGH - LAYER_THIN && s >> 24 == LAYER_LOW) ? s : f >> 24 ? f : l->back[i];
+            // Black counts too: only the highest byte says that there is nothing.
+            if ((p ^ between[i]) & 0xFFFFFF) { printf("run %d: the layers do not make the picture at %d\n", run, i); return 1; }
+            hud += s >> 24 == LAYER_HUD;
+        }
         uint8_t scroll[224 * 4]; memcpy(scroll, c->vdpmem + 0xFC00, sizeof scroll);
         picture(x - dx / 2, y - dy / 2, 0);
         static pixel_t want[400 * 224];
@@ -82,7 +91,10 @@ int main(void) {
         picture(x, y, 0); assert(smooth_frame(&width));
         picture(x + 200, y, 0); assert(!smooth_frame(&width));
     }
-    smooth_setup(0); picture(800, 400, 0); assert(!smooth_frame(&width));
+    assert(hud);
+    ram[0xF600 >> 1] = 0x8C00; picture(800, 400, 0); assert(!layers_frame(0)); ram[0xF600 >> 1] = 0x0C00;
+    smooth_setup(0); picture(800, 400, 0); assert(!smooth_frame(&width) && layers_frame(0) && !layers_frame(1));
+    layers_setup(NULL); picture(800, 400, 0); assert(!layers_frame(0));
     printf("%d pixels in between match\n", checked);
     if (getenv("TIMES")) {
         struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);

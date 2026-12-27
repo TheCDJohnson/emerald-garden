@@ -67,7 +67,7 @@ private class Tile(context: Context, icon: Int, label: String, color: Int, onCli
 
 /** The main menu, the level select, and the game files and settings. */
 class HomeActivity : Activity() {
-    private val prefs by lazy { App.prefs(this) }
+    private val prefs get() = App.prefs(this)
     private val garden by lazy { GardenFiles(this) }
     private val journal by lazy { App.journal(this) }
     private lateinit var play: Tile
@@ -95,16 +95,23 @@ class HomeActivity : Activity() {
     private val titles by lazy { App.titles(assets) }
     private var listed: List<Any>? = null
     private lateinit var unlocks: List<Pair<Boolean, TextView>>
+    private lateinit var stage: StageSwitches
+    private lateinit var setup: SetupPage
+    private lateinit var licenseTitle: TextView
+    private lateinit var licenseText: TextView
+    /** Why the last file for each part did not fit, and which one is being read. */
+    private val problems = HashMap<Part, String>()
+    private var reading: Part? = null
     private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
-    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple) }
+    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else go(Page.FILES, it) }
-        pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { go(if (games.isNotEmpty()) Page.LEVELS else Page.FILES, it) }
-        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this) } else go(Page.FILES, it) }
+        play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else setUp(it) }
+        pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { if (games.isNotEmpty()) go(Page.LEVELS, it) else setUp(it) }
+        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
         settings = Tile(this, R.drawable.settings, "Files and settings", Ui.purple) { go(Page.FILES, it) }
         settings.show("Files and settings", "Your games, the picture and the sound.", true)
         tally = Tally(this)
@@ -127,6 +134,7 @@ class HomeActivity : Activity() {
         tunes = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { prefs.edit().putBoolean("music", on).apply(); if (on) music.play() else music.pause(); refresh() }
         }
+        stage = StageSwitches(this, { App.stage(this) }) { App.stage(this, it) }
         shareSonic = Ui.button(this, "Share level results") { share(Report.SONIC) }
         shareGarden = Ui.button(this, "Share garden results") { share(Report.GARDEN) }
 
@@ -162,26 +170,52 @@ class HomeActivity : Activity() {
         val files = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             below(title("Files and settings"), 0)
+            below(Ui.button(context, "Setup guide") { setup.start(); go(Page.SETUP) }, 8)
             fun part(name: String, says: View?, controls: View, edge: Int) = below(Ui.slab(context, edge) {
                 below(Ui.text(context, name, 17f, Ui.accent, true), 0)
                 if (says != null) below(says, 2)
                 below(controls, 6)
             }, 8)
-            fun choose(label: String, request: Int, several: Boolean) = Ui.button(context, label) { pick(request, several) }.apply { Ui.paint(this, Ui.card) }
-            part("Sonic games", sonicText, choose("Add game file", PICK_ROM, true), Ui.accent)
-            part("SA2B disc", discText, choose("Choose disc file", PICK_DISC, false), Ui.accent)
-            part("SA2B save", saveText, choose("Choose save files", PICK_SAVES, true), Ui.accent)
+            fun choose(label: String, part: Part) = Ui.button(context, label) { pick(part) }.apply { Ui.paint(this, Ui.card) }
+            part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
+            part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
+            part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
+            part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, the level gets depth, and things cast shadows and light. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
             part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
             part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
-            part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it.", 15f, Ui.dim), Ui.button(context, "Report a bug") { reportBug() }.apply { Ui.paint(this, Ui.card) }, Ui.blue)
+            part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord.", 15f, Ui.dim), Ui.row(context, *listOf(Ui.button(context, "Report a bug", onClick = ::reportBug), Ui.button(context, "Copy report", onClick = ::copyReport)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             below(Ui.row(context, shareSonic, shareGarden), 10)
+            below(Ui.button(context, "Credits and licenses") { go(Page.CREDITS) }, 10)
+        }
+        setup = SetupPage(this, ::pick, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
+        val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES)) { credit ->
+            licenseTitle.text = credit.name
+            licenseText.text = credit.text(assets)
+            (pages.getValue(Page.LICENSE) as ScrollView).scrollTo(0, 0)
+            go(Page.LICENSE)
+        }
+        licenseTitle = Ui.text(this, "", 20f, Ui.accent, true)
+        licenseText = Ui.text(this, "", 13f, Ui.ink)
+        val license = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            below(title("License", to = Page.CREDITS), 0)
+            // Upright, because a long text on a slanted slab would lean out of the screen.
+            below(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Ui.background)
+                val pad = Ui.dp(context, 14)
+                setPadding(pad, pad, pad, pad)
+                below(licenseTitle, 0)
+                below(licenseText, 6)
+            }, 8)
         }
         backdrop = Backdrop(this, Page.HOME.color)
         wipe = Wipe(this)
-        pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.FILES to sheet(files, 560))
+        pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.FILES to sheet(files, 560),
+            Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760))
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Ui.background)
             addView(backdrop)
@@ -192,9 +226,9 @@ class HomeActivity : Activity() {
                 insets
             }
         })
-        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: Page.HOME)
+        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
         refresh()
-        if (App.hasGame(this)) work(sonicText, "Could not read the saved games.") { games = App.games(this) }
+        if (App.hasGame(this)) work(Part.GAMES, "Could not read the saved games.") { games = App.games(this) }
     }
 
     override fun onResume() {
@@ -234,6 +268,9 @@ class HomeActivity : Activity() {
             wipe.over(stay = true) { if (here) { start(); show(Page.HOME) } }
         }
     }
+
+    /** Something is missing for what the player chose. */
+    private fun setUp(chosen: View) { setup.start(); go(Page.SETUP, chosen) }
 
     private fun go(to: Page, chosen: View? = null) {
         if (wipe.busy) return
@@ -286,20 +323,20 @@ class HomeActivity : Activity() {
     }
 
     private fun reportBug() {
-        val last = Report.latest(this)?.let { if (it == Report.SONIC) Report.last(this, it)!!.let { r -> r + Crash.describe(this) + Crash.earlier(this, r) } else Report.last(this, it)!! }
+        val last = Report.latest(this)?.let(::whole)
         val bug = BugReport(packageManager.getPackageInfo(packageName, 0).versionName ?: "", last)
         if (bug.cut) {
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Emerald Garden report", last))
+            copy(last!!)
             say("The report is too long for the link. All of it is copied, so you can paste it into the issue.")
         }
         visit(bug.address)
     }
 
-    private fun title(text: String, vararg last: View) = Ui.slab(this, Ui.red) {
+    private fun title(text: String, vararg last: View, to: Page = Page.HOME) = Ui.slab(this, Ui.red) {
         setPadding(Ui.dp(context, 12), Ui.dp(context, 4), Ui.dp(context, 12), Ui.dp(context, 4))
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.button(context, "Back") { go(Page.HOME) }.apply { Ui.paint(this, Ui.card) })
+            addView(Ui.button(context, "Back") { go(to) }.apply { Ui.paint(this, Ui.card) })
             addView(Ui.spread(context, Ui.text(context, text, 23f, Ui.ink, true), *last), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 14) })
         }, 0)
     }
@@ -313,7 +350,16 @@ class HomeActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (page == Page.HOME) @Suppress("DEPRECATION") super.onBackPressed() else go(Page.HOME) }
+    override fun onBackPressed() = when (page) {
+        Page.HOME -> @Suppress("DEPRECATION") super.onBackPressed()
+        Page.SETUP -> if (setup.back()) Unit else { setupDone(); go(Page.HOME) }
+        Page.CREDITS -> go(Page.FILES)
+        Page.LICENSE -> go(Page.CREDITS)
+        else -> go(Page.HOME)
+    }
+
+    /** From now on the app opens on the main menu. */
+    private fun setupDone() = prefs.edit().putBoolean("setupDone", true).apply()
 
     /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */
     private fun listLevels(cleared: Set<String>, out: Set<String>) {
@@ -371,27 +417,34 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun pick(request: Int, several: Boolean) = startActivityForResult(
-        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several), request,
-    )
+    private fun pick(part: Part) = try {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, part != Part.DISC), PICK + part.ordinal)
+    } catch (_: ActivityNotFoundException) { say("This device has no file picker.") }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (resultCode != RESULT_OK || data == null) return
         val uris = data.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } } ?: listOfNotNull(data.data)
         val uri = uris.firstOrNull() ?: return
-        when (requestCode) {
-            PICK_ROM -> work(sonicText, "Could not read that file.") {
-                try { uris.forEach { App.add(this, contentResolver.openInputStream(it)!!.use(Rom::read)) } } finally { games = App.games(this) }
+        val part = Part.entries.getOrNull(requestCode - PICK) ?: return
+        val discId by lazy { GardenProfile(App.asset(assets, GardenActivity.PROFILE)).discId }
+        when (part) {
+            Part.GAMES -> work(part, "Could not read that file.") {
+                // One wrong file must not keep the others out.
+                val wrong = uris.mapNotNull { file -> runCatching { App.add(this, contentResolver.openInputStream(file)!!.use(Rom::read)) }.exceptionOrNull()?.let {
+                    "\"${name(file)}\": ${(it as? IllegalArgumentException)?.message ?: "Could not read that file."}"
+                } }
+                games = App.games(this)
+                require(wrong.isEmpty()) { wrong.joinToString("\n") }
             }
             // A disc is too big to copy, so keep the right to read it where it is.
-            PICK_DISC -> work(discText, "Could not open that file.") {
+            Part.DISC -> work(part, "Could not open that file. Is it on this device, and not only in the cloud?") {
+                contentResolver.openInputStream(uri)!!.use { Disc.problem(it, name(uri), discId) }?.let { throw IllegalArgumentException(it) }
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 prefs.edit().putString("disc", uri.toString()).putString("discName", name(uri)).apply()
             }
-            PICK_SAVES -> work(saveText, "Could not read those files.") {
+            Part.SAVE -> work(part, "Could not read those files.") {
                 val files = uris.map { SaveFile(name(it), readSave(it)) }
-                val discId = GardenProfile(App.asset(assets, GardenActivity.PROFILE)).discId
                 SaveFile.problem(files, discId)?.let { throw IllegalArgumentException(it) }
                 garden.import(files)
             }
@@ -413,14 +466,17 @@ class HomeActivity : Activity() {
     private fun name(uri: Uri): String = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "chosen file"
 
-    /** Runs [task] off the main thread, then shows the result, or why it failed, in [view]. */
-    private fun work(view: TextView, failed: String, task: () -> Unit) {
-        view.text = "Reading"
+    /** Runs [task] off the main thread, then shows the result, or why it failed, wherever [part] stands. */
+    private fun work(part: Part, failed: String, task: () -> Unit) {
+        problems -= part
+        reading = part
+        refresh()
         thread {
             val error = runCatching(task).exceptionOrNull()
             runOnUiThread {
+                reading = null
+                if (error != null) problems[part] = (error as? IllegalArgumentException)?.message ?: failed
                 refresh()
-                if (error != null) view.text = (error as? IllegalArgumentException)?.message ?: failed
             }
         }
     }
@@ -456,11 +512,19 @@ class HomeActivity : Activity() {
         val out = journal.knockedOut
         val show = listOf(games, cleared, out, App.allLevels(this))
         if (listed != show) { listed = show; listLevels(cleared, out) }
-        sonicText.text = titles.joinToString("\n") { title -> "$title: " + (games.firstOrNull { it.profile.title == title }?.let { "added, ${it.rom.version}" } ?: "not added yet") } +
-            if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""
-        discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."
-        saveText.text = garden.describe()
-            ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."
+        val states = mapOf(
+            Part.GAMES to state(Part.GAMES, ready, titles.joinToString("\n") { title -> "$title: " + (games.firstOrNull { it.profile.title == title }?.let { "added, ${it.rom.version}" } ?: "not added yet") } +
+            if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""),
+            Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "")!! else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
+            Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()
+            ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
+        )
+        for ((part, view) in listOf(Part.GAMES to sonicText, Part.DISC to discText, Part.SAVE to saveText)) states.getValue(part).let {
+            view.text = it.text
+            view.setTextColor(if (it.wrong) Ui.warn else Ui.dim)
+        }
+        setup.show(states)
+        stage.show()
         val chosen = prefs.getString("graphics", "Vulkan")
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
@@ -471,12 +535,23 @@ class HomeActivity : Activity() {
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
     }
 
-    private fun share(report: String) { Report.last(this, report)?.let { Report.share(this, if (report == Report.SONIC) it + Crash.describe(this) + Crash.earlier(this, it) else it) } }
+    private fun state(part: Part, ready: Boolean, text: String) = when {
+        reading == part -> PartState("Reading", ready, busy = true)
+        part in problems -> PartState(problems.getValue(part), ready, wrong = true)
+        else -> PartState(text, ready)
+    }
+
+    private fun whole(report: String): String? = Report.last(this, report)?.let { if (report == Report.SONIC) it + Crash.describe(this) + Crash.earlier(this, it) else it }
+    private fun share(report: String) { whole(report)?.let { Report.share(this, it) } }
+    private fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Emerald Garden report", text))
+    private fun copyReport() {
+        val last = Report.latest(this)?.let(::whole) ?: return say("There is no report yet. Play a level or visit the garden first.")
+        copy(last)
+        say("The report of your last ${if (Report.latest(this) == Report.SONIC) "level" else "garden visit"} is copied. Paste it wherever you like.")
+    }
 
     private companion object {
         val LOCKED = Color.rgb(169, 172, 196)
-        const val PICK_ROM = 1
-        const val PICK_DISC = 2
-        const val PICK_SAVES = 3
+        const val PICK = 1
     }
 }
