@@ -44,4 +44,5 @@ line still applies in the middle. Objects wider than 128 pixels appear a little 
 ## Chao Garden
 
 The code "16:9 Widescreen" from Dolphin's own list for this game. Its addresses are in the camera, menu and visibility code of the decompilation.
-The app writes it to Dolphin's settings for the game as a Gecko code and sets the picture to 16:9.
+The app writes it to Dolphin's settings for the game as a Gecko code and sets the picture to 16:9. Since 0.42 it asks for exactly 16:9. Dolphin's own
+wide setting keeps the border a television had at the sides, so the picture was 1.64 to 1 on the Thor.

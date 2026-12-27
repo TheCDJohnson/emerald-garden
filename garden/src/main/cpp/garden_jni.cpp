@@ -279,7 +279,10 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   Config::SetBase(Config::MAIN_OSD_MESSAGES, false);
   Config::SetBase(Config::MAIN_WIIMOTE_CONTINUOUS_SCANNING, false);
   Config::SetBase(Config::MAIN_GFX_BACKEND, JString(env, backend));
-  Config::SetBase(Config::GFX_ASPECT_RATIO, wide ? AspectMode::ForceWide : AspectMode::Auto);
+  // The whole of the shape the game draws for. Dolphin's other modes keep the border a television had at the sides, 8% here.
+  Config::SetBase(Config::GFX_ASPECT_RATIO, AspectMode::CustomStretch);
+  Config::SetBase(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH, wide ? 16 : 4);
+  Config::SetBase(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT, wide ? 9 : 3);
   Config::SetBase(Config::MAIN_ENABLE_CHEATS, static_cast<bool>(wide));
   // Dolphin's own default. Its big "uber" shaders would hide short hitches, but are heavy work for a handheld.
   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::Synchronous);
