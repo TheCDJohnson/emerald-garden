@@ -230,7 +230,7 @@ Circle: animal. Diamond: crystal.
 
 The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
 
-During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu.
+During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu. While the garden loads, the bottom screen takes no touches. If the graphics driver stops during that time, the garden opens again by itself, once.
 
 Use original artwork for items and icons, or read it from the user’s own disc at runtime.
 
@@ -273,8 +273,9 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music fades in over a few seconds, and can be switched off.
-- Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X and Buy Me a Coffee pages. X shows once its address is known. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it. “Copy report” copies the same report for pasting into Discord.
+- Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X and Buy Me a Coffee pages. X shows once its address is known. While the player is in the menus, the bottom screen shows a chao on the garden’s green, with drifting stripes. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it. “Copy report” copies the same report for pasting into Discord.
 - A new player gets a setup guide with one step each for the Sonic games, the SA2B disc and the save. Every step can wait. A file that does not fit gets a clear reason. The guide can be opened again from the settings.
+- **Backup** in the settings, and on the guide’s first page, puts the chao, the progress and the settings in one file, and restores them on another device or in another copy of the app. It never holds a game or the disc. What a restored backup replaces stays on the device.
 - “Credits and licenses” in the settings names PokeDaisy, the emulators and every library in the app, with the text of each license.
 - Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.
 - A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled, nor can the last one on the list.
@@ -348,7 +349,7 @@ Release the app as open source under GPLv3, with full source for every build.
 - A PokeDaisy fork must [stay under GPLv3 and carry the credit](https://github.com/enchyrn/pokedaisy) “Based on PokeDaisy by Lidor Itzhari”.
 - Check the license of every core and library before adding it, and list them all in the app.
 - Treat disassemblies as reference only. The [Sonic 1 disassembly](https://github.com/sonicretro/s1disasm) prohibits commercial use, so do not copy its code or data into the repository.
-- The app is called Emerald Garden. Use original artwork and an original icon. Do not use Sega’s names or characters as branding.
+- The app is called Emerald Garden, with the permanent id `app.emeraldgarden`. The key that signs it stays outside the repository. Use original artwork and an original icon. Do not use Sega’s names or characters as branding.
 - Patreon can fund development, but nobody may be blocked from sharing the GPL builds. Get legal advice before charging for access.
 
 ## Testing

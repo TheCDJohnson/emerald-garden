@@ -46,6 +46,7 @@ class GardenFiles(private val context: Context) {
         return File(cardDir, CARD_IMAGE).takeIf { it.exists() } ?: cardDir
     }
 
+    fun cardFiles(): List<File> = saves()
     private fun saves() = cardDir.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
 
     fun describe(): String? = saves().takeIf { it.isNotEmpty() }?.joinToString("\n") { it.name }
@@ -78,11 +79,17 @@ class GardenFiles(private val context: Context) {
     private fun now() = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
     /** Puts copies of [files] on the card. What was there moves to a dated folder. */
-    fun import(files: List<SaveFile>) {
+    fun import(files: List<SaveFile>) = replaceCard(files.associate { f -> (if (f.isCard) CARD_IMAGE else "8P-GSNE-${f.saveName}.gci") to f.bytes })
+
+    /** Puts [files] on the card, by name. What was there moves to a dated folder. */
+    fun replaceCard(files: Map<String, ByteArray>) {
         val fresh = File(root, "card-new").apply { deleteRecursively(); mkdirs() }
-        files.forEach { f -> File(fresh, if (f.isCard) CARD_IMAGE else "8P-GSNE-${f.saveName}.gci").writeBytes(f.bytes) }
-        if (saves().isNotEmpty()) cardDir.renameTo(File(root, "card-" + now()))
-        else cardDir.deleteRecursively()
+        files.forEach { (name, bytes) -> File(fresh, name).writeBytes(bytes) }
+        if (saves().isNotEmpty()) {
+            val name = "card-" + now()
+            val aside = generateSequence(1) { it + 1 }.map { File(root, if (it == 1) name else "$name-$it") }.first { !it.exists() }
+            check(cardDir.renameTo(aside)) { "Could not set the old save aside." }
+        } else cardDir.deleteRecursively()
         check(fresh.renameTo(cardDir)) { "Could not store the save." }
     }
 

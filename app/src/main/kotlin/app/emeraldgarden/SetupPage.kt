@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 import app.emeraldgarden.Ui.below
 
 /** The files the player adds. */
-enum class Part { GAMES, DISC, SAVE }
+enum class Part { GAMES, DISC, SAVE, BACKUP }
 
 /** What the app says about one of them. [wrong] when the last file did not fit. */
 class PartState(val text: String, val ready: Boolean, val wrong: Boolean = false, val busy: Boolean = false)
@@ -18,7 +18,7 @@ class PartState(val text: String, val ready: Boolean, val wrong: Boolean = false
 class SetupPage(context: Context, private val choose: (Part) -> Unit, private val play: () -> Unit, private val close: () -> Unit) : LinearLayout(context) {
     private class Step(val title: String, val part: Part?, val says: String, val button: String = "")
     private val steps = listOf(
-        Step("Welcome", null, "Play Sonic on one screen and catch what the badniks drop on the other. Then take it all to the Chao Garden.\n\nThe app comes without any games. You add your own copies, and they never leave this device."),
+        Step("Welcome", Part.BACKUP, "Play Sonic on one screen and catch what the badniks drop on the other. Then take it all to the Chao Garden.\n\nThe app comes without any games. You add your own copies, and they never leave this device.", "Restore a backup"),
         Step("Sonic games", Part.GAMES, "Choose the Genesis games you own, as .md, .gen, .bin or ZIP files. One is enough to start, and you can choose several at once.", "Add game file"),
         Step("Chao Garden", Part.DISC, "Choose your copy of Sonic Adventure 2: Battle, the USA version for the GameCube. The app reads the disc where it is, so leave the file in its place.\n\nWithout it you can still play, and everything you catch waits for you.", "Choose disc file"),
         Step("Your chao", Part.SAVE, "Do you already have chao? Then bring them along in your SA2B save.\n\nNo save? Skip this. You make a new one on the game screen on your first visit.", "Choose save files"),

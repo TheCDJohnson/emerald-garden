@@ -79,12 +79,17 @@ class HomeActivity : Activity() {
     private lateinit var wipe: Wipe
     private val music by lazy { MenuMusic(this) }
     private var here = false
+    private var second: SecondScreen? = null
     private lateinit var levels: LinearLayout
     private lateinit var pages: Map<Page, View>
     private var page = Page.HOME
     private lateinit var sonicText: TextView
     private lateinit var discText: TextView
     private lateinit var saveText: TextView
+    private lateinit var backupText: TextView
+    /** What became of the last backup, and when the player was told that a restored one replaces their progress. */
+    private var backupSays: String? = null
+    private var warned = 0L
     private lateinit var tally: Tally
     private lateinit var graphics: List<Pair<String, TextView>>
     private lateinit var pictures: List<Pair<Boolean, TextView>>
@@ -120,6 +125,7 @@ class HomeActivity : Activity() {
         sonicText = Ui.text(this, "", 16f, Ui.dim)
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
+        backupText = Ui.text(this, "", 16f, Ui.dim)
         graphics = listOf("Vulkan" to "Vulkan", "OGL" to "OpenGL").map { (id, name) ->
             id to Ui.button(this, name) { prefs.edit().putString("graphics", id).apply(); refresh() }
         }
@@ -181,6 +187,7 @@ class HomeActivity : Activity() {
             slabs[Part.GAMES] = part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
             slabs[Part.DISC] = part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
             slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
+            slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
@@ -230,6 +237,21 @@ class HomeActivity : Activity() {
         show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
         refresh()
         if (App.hasGame(this)) work(Part.GAMES, "Could not read the saved games.") { games = App.games(this) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val other = SecondScreen.find(this) ?: return
+        second = SecondScreen(this, other) { ChaoScreen(it).apply { enter() } }.also {
+            try { it.show() } catch (_: android.view.WindowManager.InvalidDisplayException) { second = null }
+        }
+    }
+
+    /** The game or the garden has taken over both screens by now. */
+    override fun onStop() {
+        super.onStop()
+        second?.dismiss()
+        second = null
     }
 
     override fun onResume() {
@@ -418,8 +440,25 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun pick(part: Part) = try {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, part != Part.DISC), PICK + part.ordinal)
+    private fun makeBackup() = try {
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE, "emerald-garden-$day.zip"), MAKE)
+    } catch (_: ActivityNotFoundException) { say("This device has no file picker.") }
+
+    /** Neither a level nor a visit may write to the files while they are copied. */
+    private fun atRest() = require(!App.levelRuns(this) && !App.gardenRuns(this)) { "A level or the garden is still open. Leave it and try again." }
+
+    /** True once the player knows that a restored backup takes the place of what they have. */
+    private fun mayReplace(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if ((journal.lastCleared == null && garden.describe() == null) || now - warned < 10_000) return true
+        warned = now
+        say("This replaces the progress and chao in the app. Tap again to go on.")
+        return false
+    }
+
+    private fun pick(part: Part) = if (part == Part.BACKUP && !mayReplace()) Unit else try {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, part == Part.GAMES || part == Part.SAVE), PICK + part.ordinal)
     } catch (_: ActivityNotFoundException) { say("This device has no file picker.") }
 
     @Deprecated("Deprecated in Java")
@@ -427,6 +466,13 @@ class HomeActivity : Activity() {
         if (resultCode != RESULT_OK || data == null) return
         val uris = data.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } } ?: listOfNotNull(data.data)
         val uri = uris.firstOrNull() ?: return
+        if (requestCode == MAKE) return work(Part.BACKUP, "Could not write the backup.") {
+            atRest()
+            val made = Backup.of(this, packageManager.getPackageInfo(packageName, 0).versionName ?: "")
+            contentResolver.openOutputStream(uri, "wt")!!.use(made::write)
+            check(contentResolver.openInputStream(uri)!!.use { Backup.read(it, cacheDir) } == made)
+            backupSays = "Backed up to ${name(uri)} \u2713"
+        }
         val part = Part.entries.getOrNull(requestCode - PICK) ?: return
         val discId by lazy { GardenProfile(App.asset(assets, GardenActivity.PROFILE)).discId }
         when (part) {
@@ -448,6 +494,12 @@ class HomeActivity : Activity() {
                 val files = uris.map { SaveFile(name(it), readSave(it)) }
                 SaveFile.problem(files, discId)?.let { throw IllegalArgumentException(it) }
                 garden.import(files)
+            }
+            Part.BACKUP -> work(part, "Could not read that backup.") {
+                atRest()
+                contentResolver.openInputStream(uri)!!.use { Backup.read(it, cacheDir) }.restore(this)
+                warned = 0
+                backupSays = "Restored \u2713" + if (games.isEmpty() || App.disc(this) == null) " Now add your games and disc." else ""
             }
         }
     }
@@ -519,12 +571,13 @@ class HomeActivity : Activity() {
             Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "") + " \u2713" else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
+            Part.BACKUP to state(Part.BACKUP, backupSays != null, backupSays ?: "Your chao, progress and settings in one file, for a new device or a new version of the app. Your games and disc are not in it."),
         )
-        for ((part, view) in listOf(Part.GAMES to sonicText, Part.DISC to discText, Part.SAVE to saveText)) states.getValue(part).let {
+        for ((part, view) in listOf(Part.GAMES to sonicText, Part.DISC to discText, Part.SAVE to saveText, Part.BACKUP to backupText)) states.getValue(part).let {
             view.text = Ui.checks(it.text)
             view.setTextColor(if (it.wrong) Ui.warn else Ui.dim)
             // Yellow asks for files, green has them.
-            slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else Ui.accent, shadow = false)
+            slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
         }
         setup.show(states)
         stage.show()
@@ -556,5 +609,6 @@ class HomeActivity : Activity() {
     private companion object {
         val LOCKED = Color.rgb(169, 172, 196)
         const val PICK = 1
+        const val MAKE = 50
     }
 }

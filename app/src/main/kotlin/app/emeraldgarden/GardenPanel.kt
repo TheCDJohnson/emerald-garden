@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -15,6 +16,8 @@ import app.emeraldgarden.haul.Item
 class GardenStatus(
     val phase: GardenPhase, val fps: Float, val speed: Float, val food: List<Item>, val bringing: Boolean, val chao: ChaoList?,
     val items: String, val rings: Int, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
+    /** The game is on its way to the garden and must not be disturbed. */
+    val loading: Boolean = false,
 )
 
 interface GardenActions {
@@ -55,6 +58,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val rowSays = Ui.text(context, "", 14f, Ui.dim, true)
     private val items = Ui.text(context, "", 14f, Ui.ink)
     private val quit = Ui.button(context, "Quit", true) { actions.quit() }
+    private val more = Ui.button(context, "Settings") { turn(settings) }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
@@ -72,6 +76,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val head = Ui.slab(context, Ui.red) { below(Ui.spread(context, phase, tally), 0); below(problem, 2) }
 
     private var news: View = visit
+    /** Nothing here can be pressed while the garden loads. Back on the device still leaves. */
+    private var locked = false
 
     init {
         // The game has the buttons.
@@ -89,7 +95,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
-                val buttons = listOf(quit to 1.45f, Ui.button(context, "Settings") { turn(settings) } to 1.2f)
+                val buttons = listOf(quit to 1.45f, more to 1.2f)
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
@@ -112,7 +118,16 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             below(Ui.row(context, Ui.button(context, "Back", true) { turn(settings) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }
         show(visit)
+        lock(true)
     }
+
+    private fun lock(on: Boolean) {
+        locked = on
+        for (button in listOf(quit, more)) { button.isEnabled = !on; button.alpha = if (on) 0.4f else 1f }
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent) = locked || super.onInterceptTouchEvent(event)
+    @SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(event: MotionEvent) = locked || super.onTouchEvent(event)
 
     private fun page() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; fit(this) }
 
@@ -140,8 +155,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         val here = s.phase == GardenPhase.CHAO_WORLD
         phase.text = if (s.saving) "Saving your garden" else s.phase.text
         quit.text = if (s.saving) "Saving" else if (here) "Save and quit" else "Quit"
-        quit.isEnabled = !s.saving
-        quit.alpha = if (s.saving) 0.4f else 1f
+        lock(s.loading)
+        if (s.saving) { quit.isEnabled = false; quit.alpha = 0.4f }
         problem.text = s.problem
         problem.visibility = if (s.problem != null) VISIBLE else GONE
         s.chao?.let(chao::show)

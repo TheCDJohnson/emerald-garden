@@ -188,6 +188,29 @@ class ScreensTest {
         }
     }
 
+    /** While the garden loads, a touch must not reach anything on the second screen. */
+    @Test fun gardenLocksWhileItLoads() = screen(bottom, "garden-locked", settle = false) { c ->
+        GardenPanel(c, 0, Doors()).apply {
+            val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+            val buttons = { listOf("Settings", "Quit").mapNotNull { text -> button(this, text) } }
+            fun touch(): Boolean {
+                measure(exact(1240), exact(1080)); layout(0, 0, 1240, 1080)
+                val down = android.view.MotionEvent.obtain(0, 0, android.view.MotionEvent.ACTION_DOWN, 900f, 1000f, 0)
+                return onInterceptTouchEvent(down).also { down.recycle() }
+            }
+            assertTrue("before Dolphin runs", touch() && buttons().none { it.isEnabled })
+            val at = { phase: GardenPhase, loading: Boolean -> GardenStatus(phase, 60f, 100f, emptyList(), true, null, "", 0, false, false, false, null, emptyList(), loading) }
+            show(at(GardenPhase.CHOOSE_FILE, false))
+            assertTrue("the player is needed", !touch() && buttons().all { it.isEnabled })
+            show(at(GardenPhase.LOADING_CHAO_WORLD, true))
+            assertTrue("on the way", touch() && buttons().size == 2 && buttons().none { it.isEnabled })
+        }
+    }
+
+    private fun button(root: View, text: String): View? = ArrayList<View>().also { root.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.firstOrNull { it.hasOnClickListeners() }
+
+    @Test fun chaoScreen() = sizes.forEach { size -> screen(size, "chao-screen") { c -> ChaoScreen(c).apply { enter() } } }
+
     @Test fun naming() = sizes.forEach { size ->
         screen(size, "naming") { c -> NamePage(c, { _, _ -> }, {}).apply { setBackgroundColor(Ui.green); val pad = Ui.dp(c, 14); setPadding(pad, pad, pad, pad); open(chao("a", "Momo", 1)) } }
         screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }

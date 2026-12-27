@@ -71,6 +71,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var fast = false
     private var running = false
     private var quitting = false
+    private var pictureLost = false
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
     private val now = FloatArray(4)
@@ -132,7 +133,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             // Android takes the permission back when the file is moved, replaced or deleted.
             disc = runCatching { contentResolver.openFileDescriptor(intent.data!!, "r") }.getOrNull()
                 ?: return@runCatching "The app can no longer open your disc file. Go back and choose it again."
-            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { log("Dolphin: $it"); problem = it } }
+            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { log("Dolphin: $it"); if ("DEVICE_LOST" in it) main.post(::lost) else problem = it } }
             files.backUp()
             files.gameSettings(profile.discId, if (wide) profile.wideSettings else null)
             Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, intent.getStringExtra(EXTRA_GRAPHICS)!!, wide)
@@ -245,9 +246,29 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun changeNow() { comeBack = true; end() }
 
+    /** The device's graphics driver gave up, and there will be no more pictures. On the way to the garden there is nothing to save yet, so it opens again, once. */
+    private fun lost() {
+        if (pictureLost || isFinishing) return
+        pictureLost = true
+        when {
+            guide.visited -> { problem = "The picture has stopped. Press Save and quit, then open the garden again."; refresh() }
+            choices.getBoolean("reopened", false) -> {
+                choices.edit().remove("reopened").remove("trying").commit()
+                failed("The graphics driver stopped twice in a row. Try OpenGL for the garden graphics, under Files and settings. Your items are still in the app.", "The garden did not open")
+            }
+            else -> {
+                log("the graphics driver stopped, so the garden opens again")
+                choices.edit().putBoolean("reopened", true).commit()
+                report()
+                comeBack = true
+                quitNow()
+            }
+        }
+    }
+
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
-            choices.edit().remove("trying").commit()
+            choices.edit().remove("reopened").remove("trying").commit()
             settle()
             if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
         }
@@ -320,7 +341,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (phase == GardenPhase.CHAO_WORLD && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList(), !quitting && problem == null && guide.loading).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }

@@ -32,9 +32,11 @@ class SecondScreen(private val host: Activity, display: Display, private val con
     override fun dispatchGenericMotionEvent(event: MotionEvent) = host.dispatchGenericMotionEvent(event)
 
     companion object {
-        /** A display other than [current], or null on a device with one screen. */
-        fun find(context: Context, current: Int): Display? {
-            val manager = context.getSystemService(DisplayManager::class.java)
+        /** A display other than the one [host] is on, or null on a device with one screen. */
+        fun find(host: Activity): Display? {
+            // Android 11 has a newer way, which gives the same and fails in the tests.
+            @Suppress("DEPRECATION") val current = host.windowManager.defaultDisplay.displayId
+            val manager = host.getSystemService(DisplayManager::class.java)
             val usable = { d: Display -> d.isValid && d.displayId != current && d.flags and Display.FLAG_PRIVATE == 0 }
             return manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull(usable) ?: manager.displays.firstOrNull(usable)
         }

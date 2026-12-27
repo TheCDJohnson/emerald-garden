@@ -51,7 +51,11 @@ tools/build-garden.sh                 # about 30 minutes, once
 ./gradlew :haul:test :app:testReleaseUnitTest :app:assembleRelease
 ```
 
-The release build is signed with your own debug key, so an APK built on another computer will not install over it. Uninstall first.
+The app's id is `app.emeraldgarden`. The official build is signed with a key that is not in this repository: `signing.properties` with `file`, `password` and
+`alias`, in `~/.emerald-garden` or wherever `EMERALD_GARDEN_SIGNING` points. Without it the build uses your own debug key, and an APK signed with another key
+will not install over it. Make a backup under Files and settings, uninstall, and restore it.
+
+Up to 0.36 the id was `app.emeraldgarden.phase0`. `-PoldId` builds 0.37 with that id and the debug key, so that players can back up from it.
 For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
 
 `tools/test-wide.sh` tests the drawing of the 16:9 picture and of the pictures for 120 fps on made-up levels. `tools/check-apk.sh` checks a finished APK.

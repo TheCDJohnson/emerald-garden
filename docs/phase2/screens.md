@@ -10,7 +10,9 @@ music are from 0.15 and 0.16 and not yet tested there.**
   A chosen act counts as played for the random choice. The journal keeps the cleared acts. One from before 0.15 has no such list, so there the
   last cleared act counts, and those of the last 30 played that were not left with an attempt unfinished.
 - **Chao Garden** needs only the disc.
-- **Files and settings** holds the game files, the picture, the garden graphics and the reports.
+- **Files and settings** holds the game files, the backup (`Backup.kt`), the picture, the garden graphics and the reports.
+
+The second screen shows `ChaoScreen` as long as `HomeActivity` is visible.
 
 The app keeps one Sonic game for now. The list has a heading per game, ready for more.
 
@@ -48,6 +50,7 @@ gardens still hold of the things the app brings: animals, crystals, fruit and se
 
 - **Next level** saves and starts a random level. Before Chao World has loaded it is called **Skip**.
 - **Save and quit** saves and goes to the home screen. The teleporter does what the visit was started for.
+- While the garden loads, the panel is locked. `VK_ERROR_DEVICE_LOST` came up once there on the Thor (0.36), after a change of character. The cause is not known. Before Chao World the garden now opens again, once. In Chao World the panel asks the player to save and quit.
 - **Settings** has the graphics, the character, the jukebox, the chao settings, the screen swap, and the visit details with the speed, the events and the report. See
   [garden settings](garden-settings.md).
 

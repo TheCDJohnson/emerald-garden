@@ -4,12 +4,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.hardware.display.DisplayManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import android.view.Display
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -55,9 +53,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected fun arrange() {
         second?.dismiss()
         second = null
-        val here = if (Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY
-            else @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId
-        val other = SecondScreen.find(this, here)
+        val other = SecondScreen.find(this)
         if (other == null) {
             val wide = resources.displayMetrics.run { widthPixels > heightPixels }
             setContentView(LinearLayout(this).apply {
