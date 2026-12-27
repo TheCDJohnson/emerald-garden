@@ -127,6 +127,6 @@ class SmallPartsTest {
     }
 
     @Test fun tellsTheCoreWhereTheGameKeepsItsLevel() {
-        assertEquals("F600 C FE10 EE00 EE04 EE08 EE0C EE10 8000 9000 1E0F0 0", wides[0].numbers.joinToString(" ") { "%X".format(it) })
+        assertEquals("F600 C FE10 EE00 EE04 EE08 EE0C EE10 8000 9000 1E0F0 0 0", wides[0].numbers.joinToString(" ") { "%X".format(it) })
     }
 }

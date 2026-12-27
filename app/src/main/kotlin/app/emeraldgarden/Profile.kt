@@ -132,6 +132,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** Offsets and values of the player's object. */
     class Player(o: JSONObject) {
         val base = o.hex("base")
+        /** Some games keep this for the player alone, away from the player's object. The profile then has its address and not an offset. */
+        private fun place(at: Int) = if (at < 0x100) base + at else at
         val x = base + o.hex("x")
         val y = base + o.hex("y")
         val xSpeed = base + o.hex("xSpeed")
@@ -140,8 +142,8 @@ class Profile(json: String, rom: ByteArray? = null) {
         val animation = base + o.hex("animation")
         val status = base + o.hex("status")
         val routine = base + o.hex("routine")
-        val air = base + o.hex("air")
-        val heldBy = base + o.hex("heldBy")
+        val air = place(o.hex("air"))
+        val heldBy = place(o.hex("heldBy"))
         val safeTime = base + o.hex("safeTime")
         val artTile = base + o.hex("artTile")
         val solidBits = base + o.hex("solidBits")

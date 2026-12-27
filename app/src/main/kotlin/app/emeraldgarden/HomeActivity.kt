@@ -386,7 +386,7 @@ class HomeActivity : Activity() {
         val disc = App.disc(this)
         val acts = acts
         val ready = acts.isNotEmpty()
-        val missing = "Add your ${titles.joinToString(" or ")} to play."
+        val missing = "Add your ${App.list(titles, "or")} to play."
         val waiting = journal.pending.size
         val special = journal.special.size
         tally.show(journal.emblems, journal.ringTotal)

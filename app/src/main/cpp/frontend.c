@@ -382,10 +382,10 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     if (jwide) {
         SYM(void (*)(const struct wide_config *), wide_setup, "wide_setup");
         *(void **)&core.wide_frame = dlsym(h, "wide_frame");
-        jint n[12];
-        (*e)->GetIntArrayRegion(e, jwide, 0, 12, n);
+        jint n[13];
+        (*e)->GetIntArrayRegion(e, jwide, 0, 13, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
-        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11]};
+        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12]};
         if (!core.wide_frame || !k.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
         wide_setup(&k);
     }

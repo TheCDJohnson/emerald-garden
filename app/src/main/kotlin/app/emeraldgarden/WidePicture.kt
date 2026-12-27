@@ -11,7 +11,7 @@ class WidePicture(json: JSONObject) {
     /** The numbers of wide_config in genesis/wide.h, in its order. */
     val numbers: IntArray = json.getJSONObject("memory").let { m ->
         val zones = json.getJSONArray("backgroundFollowsIn").texts().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
-        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones + (m.optString("rowMask").ifEmpty { "0" }.hexNumber())
+        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + (if (m.optBoolean("bigChunks")) 1 else 0)
     }
     private val size = json.getString("gameSize").hexNumber()
     /** Unused space in the game for new code, as its start and end. Without it, new code goes after the end of the game. */

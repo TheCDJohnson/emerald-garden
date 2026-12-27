@@ -16,7 +16,7 @@ import java.io.File
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
-    private val PROFILES = listOf("sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
+    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
 
     fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_PRIVATE)!!
     fun config(assets: AssetManager) = HaulConfig(asset(assets, "haul.json"))
@@ -50,7 +50,7 @@ object App {
 
     /** Keeps a copy of [rom] as one of the player's games, in place of another version of the same game. Throws [IllegalArgumentException] with a reason. */
     fun add(c: Context, rom: Rom): Profile {
-        val (profile, game) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${titles(c.assets).joinToString(" and ")} so far." }
+        val (profile, game) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${list(titles(c.assets), "and")} so far." }
         val old = games(c).filter { it.profile.game == profile.game }
         val file = File(c.noBackupFilesDir, "game-${profile.game}.md")
         val fresh = File(file.path + ".new")
@@ -63,7 +63,10 @@ object App {
     /** For example "3 items and 1 ring". Leaves out what there is none of. */
     fun haul(items: Int, rings: Int, special: Int = 0): String = listOf(items to "item", special to "special item", rings to "ring").filter { it.first > 0 }
         .map { (n, what) -> "%,d %s".format(n, if (n == 1) what else what + "s") }
-        .let { if (it.size < 3) it.joinToString(" and ") else it.dropLast(1).joinToString(", ") + " and " + it.last() }
+        .let { list(it, "and") }
+
+    /** For example "one, two [word] three". */
+    fun list(names: List<String>, word: String) = if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString(", ") + " $word " + names.last()
 
     /** True while a garden visit may still be running in its own process. */
     fun gardenRuns(c: Context) = runs(c, ":garden")

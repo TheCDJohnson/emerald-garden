@@ -260,7 +260,7 @@ class ScreensTest {
             val home = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
             // The saved game is read on another thread.
             val until = System.currentTimeMillis() + 5000
-            while (App.hasGame(app) && find(home, "Add your Sonic 2 or Sonic 3 to play.") != null && System.currentTimeMillis() < until) {
+            while (App.hasGame(app) && find(home, "Add your Sonic 1, Sonic 2 or Sonic 3 to play.") != null && System.currentTimeMillis() < until) {
                 Thread.sleep(20)
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             }
@@ -291,6 +291,13 @@ class ScreensTest {
         assertFalse("the new copy takes the place of the old one", old.exists())
         assertEquals(listOf("sonic2", "sonic3"), App.games(app).map { it.profile.game })
         journal.actCleared("sonic3:0:0", emptyList(), 0, null)
+        // Sonic 1 comes before the others, wherever in the list the player adds it.
+        val first = App.add(app, Rom(Sonic1Test.fakeRom()))
+        assertEquals(listOf("sonic1", "sonic2", "sonic3"), App.games(app).map { it.profile.game })
+        assertEquals("Green Hill Act 1", App.games(app).first().profile.firstAct.name)
+        val three = page("home-three-games", "Level select") {}
+        assertTrue(find(three, "0 / 19") != null && find(three, "Final Zone") != null)
+        assertTrue(File(app.noBackupFilesDir, "game-${first.game}.md").delete())
         val both = page("home-two-games", "Level select") {}
         assertTrue(find(both, "6 / 32") != null && find(both, "1 / 12") != null && find(both, "5 / 20") != null)
         page("home-two-games-3", "Level select") {}.let { home ->

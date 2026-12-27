@@ -239,7 +239,7 @@ Use original artwork for items and icons, or read it from the user’s own disc 
 
 Every game fills a 16:9 screen with more of its world, not with a stretched picture. This holds for every game added later too. One setting for all games goes back to 4:3.
 
-- **Sonic 2:** 400 x 224 pixels instead of 320 x 224. The original picture stays as it is in the middle. The app draws the real level, its background and its sprites at both sides, and never shows anything left of the start of a level.
+- **Sonic 1, 2 and 3:** 400 x 224 pixels instead of 320 x 224. The original picture stays as it is in the middle. The app draws the real level, its background and its sprites at both sides, and never shows anything left of the start of a level.
 - Small changes in a private copy of the game make it put enemies and rings at the sides too. The user’s file never changes. If the app does not find the right places in a game file, that game stays at 4:3.
 - **Chao Garden:** a widescreen code from Dolphin’s own list widens the camera.
 
@@ -266,7 +266,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 | Random level | Starts an act at random that is still on the knockout list, from all added games |
 | Chao Garden | Opens the garden as the chosen character with no level first, for as long as the player likes |
 
-- **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Without Sonic 2 it is the first act of the first game the player added. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
+- **The very first playthrough always starts with Sonic 1, Green Hill Act 1.** Without Sonic 1 it is Emerald Hill Act 1 of Sonic 2, and without both the first act of Sonic 3. Nothing else is open until it is cleared. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music can be switched off.
@@ -329,8 +329,8 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
 | 1. One loop | Sonic 2’s nine acts without a boss, plain slots, checkpoint banking, cheats menu, garden trip and return | Every item in the first milestone passes on the Thor |
 | 2. Companion screen | Home screen (level select, random, Chao Garden), final layout, menu music, naming a chao, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
-| 3. Full Sonic 2, Sonic 3 and Sonic Advance 2 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
-| 4. Remaining three games | Sonic 1, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
+| 3. Full Sonic 1, Sonic 2, Sonic 3 and Sonic Advance 2 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
+| 4. Remaining two games | Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
 | 5. Release | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
 
 A native garden to replace Dolphin is a separate later project. Consider it only if garden start time or performance is still a problem after phase 3.

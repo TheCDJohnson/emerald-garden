@@ -47,7 +47,7 @@ static void smooth_list(vdp_context *c, struct smooth_scene *s)
         int x = wide_vram16(c, at + 6);
         p->raw = wide.ram ? x : x & 0x1FF; // 0 hides the sprites after it
         p->x = (s->wide ? (int16_t)x : x & 0x1FF) - 128;
-        p->y = (int)(wide_vram16(c, at) & 0x3FF) - 128;
+        p->y = (int)(wide_vram16(c, at) & 0x1FF) - 128;
         p->w = ((size >> 2 & 3) + 1) * 8;
         p->h = ((size & 3) + 1) * 8;
         p->word = wide_vram16(c, at + 4);

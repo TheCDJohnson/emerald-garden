@@ -1,0 +1,73 @@
+{
+  "id": "sonic1-genesis-rev00",
+  "game": "sonic1",
+  "title": "Sonic 1",
+  "system": "genesis",
+  "headerVersion": "GM 00001009-00",
+  "sha1": "6ddb7de1e17e7f6cdb88927bd906352030daa194",
+  "status": "UNVERIFIED on the device. Read from the s1disasm source, with the addresses, enemies and checkpoints found in the user's own file",
+  "memory": {
+    "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x10", "endingMode": "0x18",
+    "zone": "0xFE10", "act": "0xFE11", "restart": "0xFE02", "frameCounter": "0xFE04", "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "rings": "0xFE20",
+    "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xF744"
+  },
+  "player": {
+    "base": "0xD000", "x": "0x08", "y": "0x0C", "xSpeed": "0x10", "ySpeed": "0x12", "groundSpeed": "0x14", "animation": "0x1C",
+    "status": "0x22", "routine": "0x24", "air": "0xFE15", "heldBy": "0xF7C8", "safeTime": "0x30", "artTile": "0x02", "solidBits": "0x00",
+    "playing": 2, "dead": 6, "inAir": "0x02", "rolling": "0x04", "onObject": "0x08", "walking": 0
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": { "start": "0xD800", "end": "0xF000", "stride": "0x40", "id": "0x00", "status": "0x22", "spawnId": "0x23", "routine": "0x24" },
+    "becomes": "0x27",
+    "byPlayer": "0x80",
+    "enemyIds": ["0x1E", "0x1F", "0x22", "0x2B", "0x2C", "0x2D", "0x40", "0x42", "0x43", "0x50", "0x55", "0x60", "0x78"],
+    "spawnIdFromParent": { "id": "0xFF", "parent": "0x3C" }
+  },
+  "removeObjects": [{ "id": "0x4B", "routine": "0x02", "why": "the giant ring that leads to the special stage" }],
+  "invincible": { "safeTime": "0x3C", "air": 30, "lastMinute": 9, "lastSecond": 55, "backToSecond": 50 },
+  "wide": {
+    "status": "UNVERIFIED on the device. From the s1disasm source, and every place found in the user's own file",
+    "gameSize": "0x80000",
+    "memory": {
+      "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xF700", "cameraY": "0xF704",
+      "backgroundX": "0xF708", "backgroundY": "0xF70C", "background2X": "0xF710", "layout": "0xA400", "blocks": "0xB000", "bigChunks": true
+    },
+    "backgroundFollowsIn": [],
+    "patches": [
+      { "name": "objects", "find": "7000 1028 0019 3628 0008 9651 3203 D240 6B?? ???? 3203 9240 0C41 0140", "length": 6,
+        "code": "7000 1028 0019 7650 9678 F700 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side" },
+      { "name": "sprite places", "find": "0240 01FF 6602 5240 34C0", "times": 4, "put": "4A00 6602 5240 4E71",
+        "why": "keeps all bits of a sprite's place, so the app can tell the left side from the right. The console ignores them" },
+      { "name": "pylon", "find": "2238 F700 D281 4841 4441 3141 0008", "offset": 8, "length": 6, "code": "4441 0241 01FF 3141 0008 4E75",
+        "why": "the big pylon in front of Star Light goes round the console's 512 pixels, so it still needs only those bits" },
+      { "name": "score", "find": "7000 1028 0024 323B ???? 4EFB ???? ???? ???? 5428 0024 317C 0090 0008 317C 0108 000A", "length": 6,
+        "code": "3038 F700 0C40 0028 6302 7028 4440 0640 0090 3140 0008 7000 1028 0024 4E75",
+        "why": "puts score, time and rings in the corner of the wide picture, in every frame" }
+    ]
+  },
+  "firstAct": { "zone": "0x00", "act": 0 },
+  "startLives": 3,
+  "acts": [
+    { "name": "Green Hill Act 1", "zone": "0x00", "act": 0, "next": "0x0001", "enemyCount": 32, "startX": "0x0050", "endX": "0x2560", "color": "#2E9E4F", "checkpoints": ["0x11E8", "0x1980"] },
+    { "name": "Green Hill Act 2", "zone": "0x00", "act": 1, "next": "0x0002", "enemyCount": 42, "startX": "0x0050", "endX": "0x1F60", "color": "#2E9E4F", "checkpoints": ["0x1310"] },
+    { "name": "Green Hill Act 3", "zone": "0x00", "act": 2, "next": "0x0200", "enemyCount": 44, "startX": "0x0050", "endX": "0x2B60", "color": "#2E9E4F", "checkpoints": ["0x0B00", "0x0EB0", "0x14C0", "0x26A8"] },
+    { "name": "Marble Act 1", "zone": "0x02", "act": 0, "next": "0x0201", "enemyCount": 12, "startX": "0x0030", "endX": "0x1860", "color": "#8A4FA8", "checkpoints": ["0x0A80"] },
+    { "name": "Marble Act 2", "zone": "0x02", "act": 1, "next": "0x0202", "enemyCount": 26, "startX": "0x0030", "endX": "0x1860", "color": "#8A4FA8", "checkpoints": ["0x0780"], "firstCheckpoint": 5 },
+    { "name": "Marble Act 3", "zone": "0x02", "act": 2, "next": "0x0400", "enemyCount": 32, "startX": "0x0030", "endX": "0x1A00", "color": "#8A4FA8", "checkpoints": ["0x0DA0", "0x1640"] },
+    { "name": "Spring Yard Act 1", "zone": "0x04", "act": 0, "next": "0x0401", "enemyCount": 24, "startX": "0x0030", "endX": "0x2360", "color": "#C8622A", "checkpoints": ["0x1430", "0x1560"] },
+    { "name": "Spring Yard Act 2", "zone": "0x04", "act": 1, "next": "0x0402", "enemyCount": 20, "startX": "0x0030", "endX": "0x2960", "color": "#C8622A", "checkpoints": ["0x18F0"] },
+    { "name": "Spring Yard Act 3", "zone": "0x04", "act": 2, "next": "0x0100", "enemyCount": 22, "startX": "0x0030", "endX": "0x2DE0", "color": "#C8622A", "checkpoints": ["0x1718", "0x2798"] },
+    { "name": "Labyrinth Act 1", "zone": "0x01", "act": 0, "next": "0x0101", "enemyCount": 30, "startX": "0x0060", "endX": "0x1A50", "color": "#2F8F8A", "checkpoints": ["0x0F38"] },
+    { "name": "Labyrinth Act 2", "zone": "0x01", "act": 1, "next": "0x0102", "enemyCount": 15, "startX": "0x0050", "endX": "0x1150", "color": "#2F8F8A", "checkpoints": ["0x09E0"] },
+    { "name": "Labyrinth Act 3", "zone": "0x01", "act": 2, "next": "0x0300", "enemyCount": 35, "startX": "0x0050", "endX": "0x20D0", "color": "#2F8F8A", "checkpoints": ["0x1290", "0x1850"] },
+    { "name": "Star Light Act 1", "zone": "0x03", "act": 0, "next": "0x0301", "enemyCount": 9, "startX": "0x0040", "endX": "0x2060", "color": "#3B4FA8", "checkpoints": [] },
+    { "name": "Star Light Act 2", "zone": "0x03", "act": 1, "next": "0x0302", "enemyCount": 7, "startX": "0x0040", "endX": "0x2060", "color": "#3B4FA8", "checkpoints": [] },
+    { "name": "Star Light Act 3", "zone": "0x03", "act": 2, "next": "0x0500", "enemyCount": 12, "startX": "0x0040", "endX": "0x2200", "color": "#3B4FA8", "checkpoints": ["0x1EF8"] },
+    { "name": "Scrap Brain Act 1", "zone": "0x05", "act": 0, "next": "0x0501", "enemyCount": 13, "startX": "0x0030", "endX": "0x2260", "color": "#6A6F7A", "checkpoints": ["0x0CA0", "0x1590"] },
+    { "name": "Scrap Brain Act 2", "zone": "0x05", "act": 1, "next": "0x0103", "enemyCount": 13, "startX": "0x0030", "endX": "0x2000", "color": "#6A6F7A", "checkpoints": [] },
+    { "name": "Scrap Brain Act 3", "zone": "0x01", "act": 3, "next": "0x0502", "enemyCount": 48, "startX": "0x0000", "endX": "0x20BF", "color": "#6A6F7A", "checkpoints": ["0x0588", "0x10E0"] },
+    { "name": "Final Zone", "zone": "0x05", "act": 2, "next": "ending", "enemyCount": 0, "startX": "0x2140", "endX": "0x27E0", "color": "#C8403C", "checkpoints": [], "random": false }
+  ]
+}

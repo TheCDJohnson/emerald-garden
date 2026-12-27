@@ -33,6 +33,14 @@ line still applies in the middle. Objects wider than 128 pixels appear a little 
 - **Objects:** they are drawn up to 40 pixels past the console's screen, or 80 at the start of a level.
 - **The app's own code** goes to `0x5D000`, which is unused in the game. After the end of the file comes the save chip.
 
+## Sonic 1
+
+**Status: the first seconds of its acts drawn with the user's own file on a computer. Not yet seen on the device.**
+
+- **Map:** pieces of 256 x 256 pixels, counted from 1, 8 rows of 64 at `0xA400`, each followed by a row for the background (`bigChunks`).
+- **Background:** looked up line by line in its map, as in Sonic 3. The game keeps no width for that map, so the app takes the last piece in use.
+- **Changed in the copy:** how far out objects are drawn, that all bits of a sprite's place are kept, where the score goes, and the place of Star Light's big pylon. Rings are ordinary objects here.
+
 ## Chao Garden
 
 The code "16:9 Widescreen" from Dolphin's own list for this game. Its addresses are in the camera, menu and visibility code of the decompilation.
