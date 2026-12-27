@@ -9,7 +9,11 @@ enum class Link(val title: String, val icon: Int, val color: Int, val address: S
     DISCORD("Discord", R.drawable.link_discord, Color.rgb(88, 101, 242), "https://discord.gg/64fM2rACRE"),
     X("X", R.drawable.link_x, Color.rgb(17, 17, 28), null),
     PATREON("Patreon", R.drawable.link_patreon, Color.rgb(249, 104, 84), "https://www.patreon.com/c/CDsRetroCorner"),
+    COFFEE("Buy Me a Coffee", R.drawable.link_coffee, Color.rgb(255, 221, 0), "https://buymeacoffee.com/cdsretro"),
 }
+
+/** Where the source code is. The license wants every player to be able to get it. */
+const val SOURCE = "https://github.com/TheCDJohnson/emerald-garden"
 
 /** A new issue on GitHub, already filled in. The player sends it, or does not. A long [report] loses its middle, because GitHub refuses long addresses. */
 class BugReport(version: String, report: String?) {
@@ -28,7 +32,7 @@ class BugReport(version: String, report: String?) {
     private fun code(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
     private companion object {
-        const val ISSUES = "https://github.com/TheCDJohnson/emerald-garden/issues/new"
+        const val ISSUES = "$SOURCE/issues/new"
         const val MOST = 6500
     }
 }

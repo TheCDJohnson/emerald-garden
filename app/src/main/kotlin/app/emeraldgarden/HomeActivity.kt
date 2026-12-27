@@ -194,7 +194,7 @@ class HomeActivity : Activity() {
             below(Ui.button(context, "Credits and licenses") { go(Page.CREDITS) }, 10)
         }
         setup = SetupPage(this, ::pick, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
-        val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES)) { credit ->
+        val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES), { visit(SOURCE) }) { credit ->
             licenseTitle.text = credit.name
             licenseText.text = credit.text(assets)
             (pages.getValue(Page.LICENSE) as ScrollView).scrollTo(0, 0)

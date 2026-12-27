@@ -24,14 +24,14 @@ class Credit(val name: String, val says: String, val license: String, private va
 
 /** Who made what is inside the app, and under which license. A tap shows its text. */
 @SuppressLint("ViewConstructor")
-class CreditsPage(context: Context, title: View, open: (Credit) -> Unit) : LinearLayout(context) {
+class CreditsPage(context: Context, title: View, source: () -> Unit, open: (Credit) -> Unit) : LinearLayout(context) {
     init {
         orientation = VERTICAL
         below(title, 0)
         below(Ui.slab(context, Ui.accent) {
             below(Ui.text(context, "Based on PokeDaisy by Lidor Itzhari", 17f, Ui.accent, true), 0)
-            below(Ui.text(context, "This app is free software under the GNU General Public License, version 3. You may use, study, share and change it, and it comes without any warranty. Whoever gets the app may also have its source code: ask for it on the Discord linked in the main menu.", 15f, Ui.dim), 2)
-            below(Ui.button(context, "Read the license") { open(Credit.OWN) }.apply { Ui.paint(this, Ui.card) }, 6)
+            below(Ui.text(context, "This app is free software under the GNU General Public License, version 3. You may use, study, share and change it, and it comes without any warranty. Its source code is on GitHub, for everyone.", 15f, Ui.dim), 2)
+            below(Ui.row(context, Ui.button(context, "Read the license") { open(Credit.OWN) }.apply { Ui.paint(this, Ui.card) }, Ui.button(context, "Source code") { source() }.apply { Ui.paint(this, Ui.card) }), 6)
         }, 8)
         below(Ui.slab(context, Ui.red) {
             below(Ui.text(context, "An unofficial fan project, not made or approved by SEGA. Sonic the Hedgehog and Chao belong to SEGA. The app contains no game, and its drawings and menu music are its own.", 15f, Ui.dim), 0)
