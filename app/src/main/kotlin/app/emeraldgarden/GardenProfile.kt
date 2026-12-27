@@ -209,6 +209,15 @@ class GardenProfile(json: String) {
         val height = o.hex("height")
     }
 
+    val scene = Scene(root.getJSONObject("scene"))
+
+    /** What the graphics settings need: the function whose first call ends the scene, the copy around the shadows, and the eye's place. */
+    inner class Scene(o: JSONObject) {
+        val end = o.hex("end")
+        val shadowMarker = o.hex("shadowMarker")
+        val eye = o.hex("eye")
+    }
+
     /** Where the garden's save records begin, one per memory card slot. */
     val saveRecord = floor.hex("inBss")
 

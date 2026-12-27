@@ -45,7 +45,7 @@ chao Sonic picks up. The arrows turn to the others. Eggs are left out.
 
 - **Next level** saves and starts a random level. Before Chao World has loaded it is called **Skip**.
 - **Save and quit** saves and goes to the home screen. The teleporter does what the visit was started for.
-- **Settings** has the character, the jukebox, the chao settings, the screen swap, and the visit details with the speed, the events and the report. See
+- **Settings** has the graphics, the character, the jukebox, the chao settings, the screen swap, and the visit details with the speed, the events and the report. See
   [garden settings](garden-settings.md).
 
 ### Where the stats are

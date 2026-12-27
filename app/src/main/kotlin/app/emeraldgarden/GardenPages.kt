@@ -2,6 +2,7 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -13,6 +14,7 @@ import app.emeraldgarden.Ui.below
 enum class Care { HUNGRY, AWAKE }
 
 private const val FULL = LinearLayout.LayoutParams.MATCH_PARENT
+private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
 
 /** Feeding time and waking up. */
 @SuppressLint("ViewConstructor")
@@ -129,4 +131,56 @@ class HeroPage(context: Context, private val choose: (Hero) -> Unit, private val
     }
 
     private companion object { const val COLUMNS = 5 }
+}
+
+/** Low, Medium and High, and what each of them is made of. */
+@SuppressLint("ViewConstructor")
+class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Unit, close: () -> Unit) : LinearLayout(context) {
+    private var graphics = GardenGraphics()
+    private val speed = Ui.text(context, "", 15f, Ui.ink, true).apply { maxLines = 1 }
+    private val lights = ArrayList<() -> Unit>()
+    private val reset = Ui.button(context, "Reset preset") { set(graphics.reset()) }
+
+    init {
+        orientation = VERTICAL
+        below(Ui.slab(context, Ui.red) { below(Ui.spread(context, Ui.text(context, "Graphics", 26f, Ui.accent, true), speed), 0) }, 0)
+        val presets = Preset.entries.map { p -> p to Ui.button(context, p.title) { set(graphics.with(p)) } }
+        lights += { presets.forEach { (p, view) -> Ui.choose(view, p == graphics.preset) } }
+        below(Ui.row(context, *presets.map { it.second }.toTypedArray()), 8)
+        val options = LinearLayout(context).apply { orientation = VERTICAL }
+        options.option("Resolution", Look.RESOLUTIONS, { if (it == 1) "1x native" else "${it}x" }, { it.resolution }) { copy(resolution = it) }
+        options.option("Anti-aliasing", Smoothing.entries, { it.title }, { it.smoothing }) { copy(smoothing = it) }
+        options.option("Shadows", Look.SHADOWS, { if (it == 1) "1x native" else "${it}x" }, { it.shadows }) { copy(shadows = it) }
+        options.option("Depth of field", Blur.entries, { it.title }, { it.blur }) { copy(blur = it) }
+        addView(ScrollView(context).apply { addView(options) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
+        below(Ui.row(context, Ui.button(context, "Back", true, close), reset), 8)
+        light()
+    }
+
+    private fun <T> LinearLayout.option(name: String, values: List<T>, title: (T) -> String, now: (Look) -> T, with: Look.(T) -> Look) {
+        val buttons = values.map { v ->
+            v to Ui.button(context, title(v)) { set(graphics.with(graphics.look.with(v))) }.apply {
+                textSize = 12f
+                minHeight = Ui.dp(context, 48)
+                maxLines = 1
+                setPadding(Ui.dp(context, 2), Ui.dp(context, 3), Ui.dp(context, 4), Ui.dp(context, 5))
+                contentDescription = "$name ${title(v)}"
+            }
+        }
+        lights += { buttons.forEach { (v, view) -> Ui.choose(view, v == now(graphics.look)) } }
+        val line = Ui.row(context, *buttons.map { it.second }.toTypedArray())
+        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 92), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
+        below(line, 4)
+    }
+
+    fun show(graphics: GardenGraphics) { this.graphics = graphics; light() }
+
+    fun speed(text: String, color: Int) { speed.text = text; speed.setTextColor(color) }
+
+    private fun set(graphics: GardenGraphics) { show(graphics); change(graphics) }
+
+    private fun light() {
+        lights.forEach { it() }
+        reset.visibility = if (graphics.custom) VISIBLE else INVISIBLE
+    }
 }

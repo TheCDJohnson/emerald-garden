@@ -50,6 +50,7 @@
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/Touch/InputOverrider.h"
 #include "UICommon/UICommon.h"
+#include "VideoCommon/EmeraldGarden.h"
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/Present.h"
 #include "VideoCommon/VideoEvents.h"
@@ -278,7 +279,6 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   Config::SetBase(Config::MAIN_OSD_MESSAGES, false);
   Config::SetBase(Config::MAIN_WIIMOTE_CONTINUOUS_SCANNING, false);
   Config::SetBase(Config::MAIN_GFX_BACKEND, JString(env, backend));
-  Config::SetBase(Config::GFX_EFB_SCALE, 1);
   Config::SetBase(Config::GFX_ASPECT_RATIO, wide ? AspectMode::ForceWide : AspectMode::Auto);
   Config::SetBase(Config::MAIN_ENABLE_CHEATS, static_cast<bool>(wide));
   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::AsynchronousUberShaders);
@@ -413,6 +413,41 @@ JNIEXPORT void JNICALL FN(setFast)(JNIEnv*, jclass, jboolean fast)
 {
   s_muted = fast;
   Config::SetCurrent(Config::MAIN_EMULATION_SPEED, fast ? 0.0f : 1.0f);
+}
+
+// Where the game ends its scene and where it copies to around its shadows. Call before run().
+JNIEXPORT void JNICALL FN(setScene)(JNIEnv*, jclass, jint scene_end, jint shadow_marker)
+{
+  EmeraldGarden::scene_end_function = static_cast<u32>(scene_end);
+  EmeraldGarden::shadow_marker = static_cast<u32>(shadow_marker);
+}
+
+// Any time after init(). resolution and shadows are times the console's, samples is 1 for no MSAA, and blur is a part of
+// the picture's height, 0 for none. Dolphin takes them over at its next frame.
+JNIEXPORT void JNICALL FN(setGraphics)(JNIEnv*, jclass, jint resolution, jint samples, jboolean every_sample,
+                                     jboolean smooth, jint shadows, jfloat blur)
+{
+  EmeraldGarden::shadow_scale = shadows;
+  EmeraldGarden::blur = blur;
+  const Config::ConfigChangeCallbackGuard guard;
+  Config::SetBase(Config::GFX_EFB_SCALE, static_cast<int>(resolution));
+  Config::SetBase(Config::GFX_MSAA, static_cast<u32>(samples));
+  Config::SetBase(Config::GFX_SSAA, static_cast<bool>(every_sample));
+  Config::SetBase(Config::GFX_ENHANCE_POST_SHADER, std::string(smooth ? "FXAA" : ""));
+}
+
+// The distance that stays sharp, or 0 for no blur right now.
+JNIEXPORT void JNICALL FN(setFocus)(JNIEnv*, jclass, jfloat distance)
+{
+  EmeraldGarden::focus = distance;
+}
+
+// For the report: the samples the device really gives, and how often the scene ended, was blurred, and had a shadow made larger.
+JNIEXPORT void JNICALL FN(graphicsWork)(JNIEnv* env, jclass, jintArray out)
+{
+  const jint values[4] = {static_cast<jint>(g_ActiveConfig.iMultisamples), static_cast<jint>(EmeraldGarden::scene_ends),
+                          static_cast<jint>(EmeraldGarden::blurs), static_cast<jint>(EmeraldGarden::shadows)};
+  env->SetIntArrayRegion(out, 0, 4, values);
 }
 
 // Frames per second, video fields per second, and percent of the console's speed, and the loudest sound since the

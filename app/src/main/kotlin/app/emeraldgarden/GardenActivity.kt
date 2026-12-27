@@ -45,6 +45,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override var chosenHero = Hero.SONIC; private set
     override val hero get() = guide.hero
     override val song get() = jukebox.want
+    @Volatile override var graphics = GardenGraphics(); private set
+    private lateinit var focus: GardenFocus
     /** Open the garden again after this visit, as another character. */
     private var comeBack = false
     private var sent = Hero.SONIC
@@ -92,10 +94,19 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             chosenHero = Hero.SONIC
         }
         choices.edit().putString("hero", chosenHero.id).putString("trying", sent.id.takeIf { profile.cast.create(sent) != null }).commit()
+        graphics = GardenGraphics.of(choices.getString("graphics", null))
+        // Still there when the garden stopped with these graphics: do not let them lock the player out.
+        if (choices.getBoolean("trying graphics", false)) {
+            log("the garden stopped with graphics $graphics")
+            Toast.makeText(this, "The garden did not run with the ${graphics.preset.title} graphics last time, so it uses Low now.", Toast.LENGTH_LONG).show()
+            graphics = graphics.with(Preset.LOW).reset()
+        }
+        choices.edit().putString("graphics", graphics.save()).putBoolean("trying graphics", graphics.look != Preset.LOW.own).commit()
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
         reader = ChaoReader(profile, Dolphin.memory)
+        focus = GardenFocus(profile, Dolphin.memory)
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
         jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
@@ -119,6 +130,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             files.backUp()
             files.gameSettings(profile.discId, if (wide) profile.wideSettings else null)
             Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, intent.getStringExtra(EXTRA_GRAPHICS)!!, wide)
+            Dolphin.setScene(profile.scene.end, profile.scene.shadowMarker)
+            Dolphin.draw(graphics.look)
             discName = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
             if (!discName.startsWith(profile.discId)) return@runCatching "This is $discName. The app needs the USA version of Sonic Adventure 2 Battle (${profile.discId})."
             cardFiles = files.stamps().size
@@ -127,6 +140,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 guide.onField()
                 camera.onField(guide.walking)
                 jukebox.onField(guide.walking)
+                Dolphin.setFocus(if (guide.walking && graphics.look.blur != Blur.OFF) focus.distance() else 0f)
                 care.getAndSet(null)?.let(::careForAll)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
@@ -143,7 +157,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         }.getOrElse { it.message ?: it.toString() }
         running = false
         // Dolphin came back in one piece, so the character did no harm.
-        choices.edit().remove("trying").commit()
+        choices.edit().remove("trying").remove("trying graphics").commit()
         main.post { if (reason != null) failed(reason) else closed() }
     }
 
@@ -189,6 +203,21 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         choices.edit().putInt("song", song ?: -1).apply()
     }
 
+    override fun draw(graphics: GardenGraphics) {
+        this.graphics = graphics
+        log("graphics: $graphics")
+        choices.edit().putString("graphics", graphics.save()).putBoolean("trying graphics", true).commit()
+        Dolphin.draw(graphics.look)
+        settle()
+    }
+
+    /** The graphics count as safe after they have run for a while. */
+    private fun settle() {
+        main.removeCallbacks(safe)
+        main.postDelayed(safe, 5000)
+    }
+    private val safe = Runnable { choices.edit().remove("trying graphics").apply() }
+
     override fun choose(hero: Hero) {
         chosenHero = hero
         choices.edit().putString("hero", hero.id).remove("trying").commit()
@@ -199,6 +228,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
             choices.edit().remove("trying").commit()
+            settle()
             if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
         }
         refresh()
@@ -225,7 +255,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** To the next level or back to the home screen. */
     private fun goOn() {
         if (isFinishing) return
-        if (quitting) choices.edit().remove("trying").commit()
+        if (quitting) choices.edit().remove("trying").remove("trying graphics").commit()
         if (comeBack) App.gardenAgain(this, chosenHero, thenPlay) else if (thenPlay) App.play(this)
         finish()
     }
@@ -337,6 +367,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
             appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
+            appendLine("Graphics: $graphics")
+            appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows" })
             appendLine("Song: ${song?.let { "$it, ${Songs.title(it)}" } ?: "the garden's own"}")
             appendLine("Memory card: $cardFiles files at the start")
             appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to the game, ${guide.stock} still carried, ${journal.pending.size} waiting now")

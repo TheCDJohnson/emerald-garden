@@ -27,6 +27,15 @@ object Dolphin {
     @JvmStatic external fun setControl(control: Int, value: Float)
     /** As fast as it can and silent, or at the console's speed. */
     @JvmStatic external fun setFast(fast: Boolean)
+    /** Where the game ends its scene, and where it copies to around its shadows. Before [run]. */
+    @JvmStatic external fun setScene(end: Int, shadowMarker: Int)
+    @JvmStatic private external fun setGraphics(resolution: Int, samples: Int, everySample: Boolean, smooth: Boolean, shadows: Int, blur: Float)
+    /** Any time after [init]. Dolphin takes it over at its next frame. */
+    fun draw(look: Look) = look.run { setGraphics(resolution, smoothing.samples, smoothing.everySample, smoothing.filter, shadows, blur.radius) }
+    /** The distance that stays sharp, or 0 to blur nothing right now. */
+    @JvmStatic external fun setFocus(distance: Float)
+    /** Fills in the samples in use, and how often the scene ended, was blurred, and had a shadow drawn larger. */
+    @JvmStatic external fun graphicsWork(out: IntArray)
     /** Fills in frames per second, fields per second and percent of the console's speed, and the loudest sound since the last call. */
     @JvmStatic external fun speed(out: FloatArray)
 

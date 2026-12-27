@@ -281,6 +281,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
   - **Character**: Sonic, Tails, Knuckles, Amy, Tikal, Shadow, Rouge, Eggman, Metal Sonic or Chaos. The app remembers the choice and gives the garden menus that character's color. The four walkers are left out, because the game cannot bring them into Chao World.
   - **Jukebox**: any of SA2B's 156 songs in the lobby and the gardens, or the garden's own music. The app remembers the choice.
   - **Chao settings**: make all chao hungry, or wake all chao and take away their need for sleep.
+  - **Graphics**: a Low, Medium or High preset. Each has its own resolution (1x to 4x), anti-aliasing (off, FXAA, MSAA 2x or 4x, SSAA 4x), shadow resolution (1x to 8x) and depth of field (off, soft, strong). The player can change any of them, and each preset remembers it. Low is the console's own picture and the start. Changes show at once.
   - **Swap screens** and the details of the visit.
 - The Chao Garden choice needs only the SA2B disc, so it works before any Sonic game is added.
 

@@ -31,6 +31,9 @@ interface GardenActions {
     /** The number of the chosen song, or null for the garden's own music. */
     val song: Int?
     fun play(song: Int?)
+    val graphics: GardenGraphics
+    /** Draws the garden like this from now on. */
+    fun draw(graphics: GardenGraphics)
     /** Who is in the garden now, and who comes next time. */
     val hero: Hero
     val chosenHero: Hero
@@ -62,6 +65,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val chaoPage: ChaoPage = ChaoPage(context, actions::care) { turn(settings) }.also(::fit)
     private val jukebox: JukeboxPage = JukeboxPage(context, actions::play) { turn(settings) }.also(::fit)
     private val heroes: HeroPage = HeroPage(context, ::choose, actions::changeNow) { turn(settings) }.also(::fit)
+    private val graphics: GraphicsPage = GraphicsPage(context, actions::draw) { turn(settings) }.also(::fit)
     private val wipe = Wipe(context).also { addView(it) }
     private val head = Ui.slab(context, Ui.red) { below(Ui.spread(context, phase, tally), 0); below(problem, 2) }
 
@@ -88,8 +92,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         settings.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Settings", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) }, 14)
-            below(Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }, 10)
+            below(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, 14)
+            below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
+                Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
             below(Ui.button(context, "Chao settings") { chaoPage.tell(null); turn(chaoPage) }, 10)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
@@ -115,7 +120,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     /** Changes the page behind the bands. */
     private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }
 
-    private fun show(page: View) { for (p in listOf(visit, details, naming, settings, chaoPage, jukebox, heroes)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private fun show(page: View) { for (p in listOf(visit, details, naming, settings, chaoPage, jukebox, heroes, graphics)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
 
     private fun choose(hero: Hero) {
         actions.choose(hero)
@@ -140,7 +145,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         items.visibility = if (s.items.isEmpty()) GONE else VISIBLE
         news.visibility = if (s.items.isEmpty() && s.waiting.isEmpty()) GONE else VISIBLE
         speed.text = "%.0f fps, %.0f%% speed".format(s.fps, s.speed)
-        speed.setTextColor(if (here && s.speed < 97) Ui.warn else Ui.ink)
+        val pace = if (here && s.speed < 97) Ui.warn else Ui.ink
+        speed.setTextColor(pace)
+        graphics.speed(if (here) "%.0f%% speed".format(s.speed) else "", pace)
         saved.text = when {
             s.onDisk -> "The garden was saved."
             s.saved -> "Saving your garden"

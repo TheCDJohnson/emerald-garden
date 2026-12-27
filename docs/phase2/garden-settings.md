@@ -34,7 +34,29 @@ writes the name of another song there and sets mode 0. Names come from the game'
 - The character is made on the way into Chao World, so a new choice counts from the next visit. **Save and change** saves, closes and comes back.
 - If the garden stops before Chao World with one of the four, Sonic goes the next time.
 
+## Graphics
+
+**Built in 0.29, not yet seen in the real game.**
+
+| Preset | Resolution | Anti-aliasing | Shadows | Depth of field |
+| --- | --- | --- | --- | --- |
+| Low, the console's own picture | 1x | Off | 1x | Off |
+| Medium | 2x | FXAA | 2x | Off |
+| High | 3x | MSAA 4x | 4x | Soft |
+
+- A change counts at once, and each preset remembers its own. Dolphin builds its shaders again after a change of MSAA or SSAA, so the picture can halt.
+- Resolution and anti-aliasing are Dolphin's own settings. Shadows and depth of field are in `garden/patches/dolphin.patch`.
+- **Shadows**: the game draws each shadow into a corner of the frame and copies it to a texture. Between the two marker copies in `DrawTaskShadowPass`
+  the patch draws and copies them larger. 512 pixels times the resolution is the most that fits.
+- **Depth of field**: a hook on `RunLevelTaskDelayedDisplay` ends the scene before the names and windows are drawn. The patch then blurs by the game's own
+  depth. The distance from the game's eye to the player stays sharp. When that distance makes no sense, nothing is blurred.
+- If the garden stops while it loads, or within 5 seconds of a change, it opens with Low the next time.
+- "Graphics work" in the report counts the samples in use, the scenes, the blurred ones and the larger shadows. 0 scenes means the hook's address is wrong.
+
 ## To test on the Thor
+
+- [ ] Each preset: the picture and the speed in a garden with many chao
+- [ ] Shadows at 1x and 8x, depth of field soft and strong, with names and menus still sharp
 
 - [ ] All chao hungry, all chao awake
 - [ ] A song in the lobby and a garden, a race and back, the garden's own music again, and the same song at the next visit

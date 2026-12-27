@@ -129,3 +129,469 @@ index 5cc6b66ca6..7bc403ce3f 100644
 +  target_link_libraries(inputcommon PRIVATE
 +    androidcommon
 +  )
+diff --git a/Source/Core/Core/HLE/HLE.cpp b/Source/Core/Core/HLE/HLE.cpp
+--- a/Source/Core/Core/HLE/HLE.cpp
++++ b/Source/Core/Core/HLE/HLE.cpp
+@@ -14,19 +14,34 @@
+ #include "Core/GeckoCode.h"
+ #include "Core/HLE/HLE_Misc.h"
+ #include "Core/HLE/HLE_OS.h"
++#include "Core/HW/GPFifo.h"
+ #include "Core/HW/Memmap.h"
+ #include "Core/Host.h"
+ #include "Core/PowerPC/PPCSymbolDB.h"
+ #include "Core/PowerPC/PowerPC.h"
+ #include "Core/System.h"
++#include "VideoCommon/EmeraldGarden.h"
+ 
+ namespace HLE
+ {
+ // Map addresses to the HLE hook index
+ static std::map<u32, u32> s_hooked_addresses;
+ 
++static void EmeraldGardenSceneEnd(const Core::CPUThreadGuard& guard)
++{
++  auto& system = guard.GetSystem();
++  if (system.GetPPCState().gpr[3] != 0)
++    return;
++  ++EmeraldGarden::scene_ends;
++  if (EmeraldGarden::blur <= 0.0f)
++    return;
++  auto& fifo = system.GetGPFifo();
++  fifo.Write8(0x61);
++  fifo.Write32(u32{EmeraldGarden::BPMEM_SCENE_END} << 24);
++}
++
+ // clang-format off
+-constexpr std::array<Hook, 23> os_patches{{
++constexpr std::array<Hook, 24> os_patches{{
+     // Placeholder, os_patches[0] is the "non-existent function" index
+     {"FAKE_TO_SKIP_0",               HLE_Misc::UnimplementedFunction,       HookType::Replace, HookFlag::Generic},
+ 
+@@ -58,7 +73,8 @@
+ 
+     {"GeckoCodehandler",             HLE_Misc::GeckoCodeHandlerICacheFlush, HookType::Start,   HookFlag::Fixed},
+     {"GeckoHandlerReturnTrampoline", HLE_Misc::GeckoReturnTrampoline,       HookType::Replace, HookFlag::Fixed},
+-    {"AppLoaderReport",              HLE_OS::HLE_GeneralDebugPrint,         HookType::Start,   HookFlag::Fixed} // apploader needs OSReport-like function
++    {"AppLoaderReport",              HLE_OS::HLE_GeneralDebugPrint,         HookType::Start,   HookFlag::Fixed}, // apploader needs OSReport-like function
++    {"EmeraldGardenSceneEnd",        EmeraldGardenSceneEnd,                 HookType::Start,   HookFlag::Fixed}
+ }};
+ // clang-format on
+ 
+@@ -81,6 +97,9 @@
+ 
+ void PatchFixedFunctions(Core::System& system)
+ {
++  if (const u32 address = EmeraldGarden::scene_end_function)
++    Patch(system, address, "EmeraldGardenSceneEnd");
++
+   // MIOS puts patch data in low MEM1 (0x1800-0x3000) for its own use.
+   // Overwriting data in this range can cause the IPL to crash when launching games
+   // that get patched by MIOS. See https://bugs.dolphin-emu.org/issues/11952 for more info.
+diff --git a/Source/Core/VideoCommon/BPFunctions.cpp b/Source/Core/VideoCommon/BPFunctions.cpp
+--- a/Source/Core/VideoCommon/BPFunctions.cpp
++++ b/Source/Core/VideoCommon/BPFunctions.cpp
+@@ -16,6 +16,7 @@
+ #include "VideoCommon/AbstractGfx.h"
+ #include "VideoCommon/BPMemory.h"
+ #include "VideoCommon/EFBInterface.h"
++#include "VideoCommon/EmeraldGarden.h"
+ #include "VideoCommon/FramebufferManager.h"
+ #include "VideoCommon/VertexManagerBase.h"
+ #include "VideoCommon/VertexShaderManager.h"
+@@ -185,6 +186,11 @@
+                                                        scissor_offset, viewport);
+   auto native_rc = result.Best();
+ 
++  const int shadow = EmeraldGarden::ShadowDraw(native_rc.rect.GetWidth(),
++                                               static_cast<int>(frame_buffer_manager->GetEFBScale()));
++  native_rc.rect.right *= shadow;
++  native_rc.rect.bottom *= shadow;
++
+   auto target_rc = frame_buffer_manager->ConvertEFBRectangle(native_rc.rect);
+   auto converted_rc = g_gfx->ConvertFramebufferRectangle(target_rc, g_gfx->GetCurrentFramebuffer());
+   g_gfx->SetScissorRect(converted_rc);
+@@ -193,6 +199,13 @@
+   float raw_y = (viewport.yOrig - native_rc.y_off) + viewport.ht;
+   float raw_width = 2.0f * viewport.wd;
+   float raw_height = -2.0f * viewport.ht;
++  if (shadow != 1)
++  {
++    raw_x *= shadow;
++    raw_y *= shadow;
++    raw_width *= shadow;
++    raw_height *= shadow;
++  }
+   if (g_ActiveConfig.UseVertexRounding())
+   {
+     // Round the viewport to match full 1x IR pixels as well.
+diff --git a/Source/Core/VideoCommon/BPStructs.cpp b/Source/Core/VideoCommon/BPStructs.cpp
+--- a/Source/Core/VideoCommon/BPStructs.cpp
++++ b/Source/Core/VideoCommon/BPStructs.cpp
+@@ -23,6 +23,7 @@
+ #include "VideoCommon/BPFunctions.h"
+ #include "VideoCommon/BPMemory.h"
+ #include "VideoCommon/BoundingBox.h"
++#include "VideoCommon/EmeraldGarden.h"
+ #include "VideoCommon/Fifo.h"
+ #include "VideoCommon/FramebufferManager.h"
+ #include "VideoCommon/GeometryShaderManager.h"
+@@ -298,6 +299,24 @@
+     const u32 copy_width = srcRect.GetWidth();
+     const u32 copy_height = srcRect.GetHeight();
+ 
++    // The shadow pass starts and ends with a copy to the same place. A pixel format with alpha means it starts.
++    const u32 shadow_marker = EmeraldGarden::shadow_marker & 0x01FFFFFF;
++    const bool is_shadow_marker = PE_copy.copy_to_xfb == 0 && shadow_marker != 0 && destAddr == shadow_marker;
++    if (is_shadow_marker || PE_copy.copy_to_xfb == 1)
++    {
++      EmeraldGarden::in_shadows =
++          is_shadow_marker && bpmem.zcontrol.pixel_format == PixelFormat::RGBA6_Z24;
++    }
++    else if (EmeraldGarden::in_shadows && srcRect.left == 0 && srcRect.top == 0 &&
++             copy_width == copy_height)
++    {
++      const int shadow = EmeraldGarden::ShadowDraw(
++          static_cast<int>(copy_width), static_cast<int>(g_framebuffer_manager->GetEFBScale()));
++      srcRect.right *= shadow;
++      srcRect.bottom *= shadow;
++      ++EmeraldGarden::shadows;
++    }
++
+     if (destStride != 0)
+     {
+       // Check if we are to copy from the EFB or draw to the XFB
+@@ -377,6 +396,12 @@
+     // Clear the rectangular region after copying it.
+     if (PE_copy.clear)
+     {
++      // Larger shadows need more than the part the game clears for them.
++      if (is_shadow_marker && EmeraldGarden::shadow_scale != 0)
++      {
++        srcRect.right = EFB_WIDTH;
++        srcRect.bottom = EFB_HEIGHT;
++      }
+       const bool color_enable = bpmem.blendmode.color_update != 0;
+       const bool alpha_enable = bpmem.blendmode.alpha_update != 0;
+       const bool z_enable = bpmem.zmode.update_enable != 0;
+@@ -394,6 +419,9 @@
+ 
+     return;
+   }
++  case EmeraldGarden::BPMEM_SCENE_END:
++    g_framebuffer_manager->BlurByDepth();
++    return;
+   case BPMEM_LOADTLUT0:  // This updates bpmem.tmem_config.tlut_src, no need to do anything here.
+     return;
+   case BPMEM_LOADTLUT1:  // Load a Texture Look Up Table
+diff --git a/Source/Core/VideoCommon/EmeraldGarden.h b/Source/Core/VideoCommon/EmeraldGarden.h
+--- /dev/null
++++ b/Source/Core/VideoCommon/EmeraldGarden.h
+@@ -0,0 +1,45 @@
++// Emerald Garden: sharper shadows and depth of field for the Chao Garden.
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#pragma once
++
++#include <algorithm>
++#include <atomic>
++
++#include "Common/CommonTypes.h"
++
++namespace EmeraldGarden
++{
++// An unused BP register. The scene hook writes it, so the video thread sees it between the scene and the menus.
++constexpr u8 BPMEM_SCENE_END = 0x5B;
++
++// Set before the game starts. 0 switches the feature off.
++// The function that draws one task level's delayed parts. Its first call each frame, with level 0, ends the scene.
++inline std::atomic<u32> scene_end_function{0};
++// The throw-away copy the game makes right before and right after it draws the shadow textures.
++inline std::atomic<u32> shadow_marker{0};
++
++// May change while the game runs.
++// Shadow textures this many times as wide and high as the console's. 0 leaves them to the internal resolution.
++inline std::atomic<int> shadow_scale{0};
++// The largest blur as a part of the picture's height, 0 for none, and the sharp distance, 0 when not known.
++inline std::atomic<float> blur{0.0f};
++inline std::atomic<float> focus{0.0f};
++
++// How often the scene hook ran and the blur was drawn, for the report.
++inline std::atomic<u32> scene_ends{0};
++inline std::atomic<u32> blurs{0};
++inline std::atomic<u32> shadows{0};
++
++// Only the video thread uses this.
++inline bool in_shadows = false;
++
++// How much larger than the game asks a shadow of this native size is drawn into the EFB.
++inline int ShadowDraw(int size, int efb_scale)
++{
++  const int wanted = shadow_scale;
++  if (!in_shadows || wanted == 0 || size <= 0 || size > 256)
++    return 1;
++  return std::clamp((wanted + efb_scale - 1) / efb_scale, 1, 512 / size);
++}
++}  // namespace EmeraldGarden
+diff --git a/Source/Core/VideoCommon/FramebufferManager.cpp b/Source/Core/VideoCommon/FramebufferManager.cpp
+--- a/Source/Core/VideoCommon/FramebufferManager.cpp
++++ b/Source/Core/VideoCommon/FramebufferManager.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "VideoCommon/FramebufferManager.h"
+ 
++#include <array>
++#include <cmath>
+ #include <fmt/format.h>
+ #include <memory>
+ 
+@@ -19,12 +21,14 @@
+ #include "VideoCommon/AbstractTexture.h"
+ #include "VideoCommon/BPFunctions.h"
+ #include "VideoCommon/DriverDetails.h"
++#include "VideoCommon/EmeraldGarden.h"
+ #include "VideoCommon/FramebufferShaderGen.h"
+ #include "VideoCommon/PixelShaderManager.h"
+ #include "VideoCommon/Present.h"
+ #include "VideoCommon/VertexManagerBase.h"
+ #include "VideoCommon/VideoCommon.h"
+ #include "VideoCommon/VideoConfig.h"
++#include "VideoCommon/XFMemory.h"
+ 
+ // Maximum number of pixels poked in one batch * 6
+ constexpr size_t MAX_POKE_VERTICES = 32768;
+@@ -405,6 +409,89 @@
+   return true;
+ }
+ 
++void FramebufferManager::BlurByDepth()
++{
++  const float blur = EmeraldGarden::blur;
++  const float focus = EmeraldGarden::focus;
++  const auto& projection = xfmem.projection.rawProjection;
++  if (blur <= 0.0f || focus <= 0.0f || !m_depth_blur_pipeline || !m_efb_depth_resolve_framebuffer ||
++      xfmem.projection.type != ProjectionType::Perspective || projection[5] == 0.0f)
++  {
++    return;
++  }
++
++  const auto all = m_efb_framebuffer->GetRect();
++  AbstractTexture* color = ResolveEFBColorTexture(all);
++
++  // The depth buffer stays in use while this draws, so it needs a copy of it.
++  g_gfx->BeginUtilityDrawing();
++  m_efb_depth_texture->FinishedRendering();
++  g_gfx->SetAndDiscardFramebuffer(m_efb_depth_resolve_framebuffer.get());
++  if (IsEFBMultisampled())
++  {
++    g_gfx->SetPipeline(m_efb_depth_resolve_pipeline.get());
++  }
++  else
++  {
++    constexpr std::array<float, 4> whole = {{0.0f, 0.0f, 1.0f, 1.0f}};
++    g_vertex_manager->UploadUtilityUniforms(&whole, sizeof(whole));
++    g_gfx->SetPipeline(m_efb_depth_cache.copy_pipeline.get());
++  }
++  g_gfx->SetTexture(0, m_efb_depth_texture.get());
++  g_gfx->SetSamplerState(0, RenderState::GetPointSamplerState());
++  g_gfx->SetViewportAndScissor(all);
++  g_gfx->Draw(0, 3);
++  m_efb_depth_resolve_texture->FinishedRendering();
++
++  // The game draws 640x480 of the EFB.
++  constexpr int HEIGHT = 480;
++  const auto view = g_gfx->ConvertFramebufferRectangle(ConvertEFBRectangle({0, 0, EFB_WIDTH, HEIGHT}),
++                                                       m_efb_framebuffer.get());
++  const float width = static_cast<float>(GetEFBWidth());
++  const float height = static_cast<float>(GetEFBHeight());
++  struct Uniforms
++  {
++    float view[4];
++    float radius[2];
++    float offset;
++    float scale;
++    float focus;
++    float padding[3];
++  };
++  Uniforms uniforms{};
++  uniforms.view[0] = (view.left + 0.5f) / width;
++  uniforms.view[1] = (view.top + 0.5f) / height;
++  uniforms.view[2] = (view.right - 0.5f) / width;
++  uniforms.view[3] = (view.bottom - 0.5f) / height;
++  // The picture is 16:9 or 4:3 on the screen, and always 640 wide here.
++  const float aspect = std::abs(projection[2] / projection[0]);
++  uniforms.radius[1] = blur * HEIGHT / EFB_HEIGHT;
++  uniforms.radius[0] = blur / std::max(aspect, 1.0f);
++  // On the console depth is 1 + z / w, and z / w is -projection[4] + projection[5] / distance. Backends without a
++  // reversed depth range keep one minus that.
++  const float one = g_backend_info.bSupportsReversedDepthRange ? 1.0f : -1.0f;
++  uniforms.scale = one / projection[5];
++  uniforms.offset = (projection[4] - (one > 0 ? 1.0f : 0.0f)) / projection[5];
++  uniforms.focus = focus;
++
++  color->FinishedRendering();
++  g_vertex_manager->UploadUtilityUniforms(&uniforms, sizeof(uniforms));
++  // Not discarded, because that would throw the depth buffer away too.
++  g_gfx->SetFramebuffer(m_efb_convert_framebuffer.get());
++  g_gfx->SetViewportAndScissor(all);
++  g_gfx->SetPipeline(m_depth_blur_pipeline.get());
++  g_gfx->SetTexture(0, color);
++  g_gfx->SetTexture(1, m_efb_depth_resolve_texture.get());
++  g_gfx->SetSamplerState(0, RenderState::GetLinearSamplerState());
++  g_gfx->SetSamplerState(1, RenderState::GetPointSamplerState());
++  g_gfx->Draw(0, 3);
++  std::swap(m_efb_color_texture, m_efb_convert_color_texture);
++  std::swap(m_efb_framebuffer, m_efb_convert_framebuffer);
++  g_gfx->EndUtilityDrawing();
++  InvalidatePeekCache(true);
++  ++EmeraldGarden::blurs;
++}
++
+ bool FramebufferManager::CompileConversionPipelines()
+ {
+   for (u32 i = 0; i < NUM_EFB_REINTERPRET_TYPES; i++)
+@@ -670,6 +757,20 @@
+     }
+   }
+ 
++  // Emerald Garden's depth of field. Without it the game still runs.
++  if (auto blur_shader = g_gfx->CreateShaderFromSource(
++          ShaderStage::Pixel, FramebufferShaderGen::GenerateDepthBlurPixelShader(), nullptr,
++          "Depth blur pixel shader"))
++  {
++    AbstractPipelineConfig blur_config = config;
++    blur_config.depth_state = RenderState::GetNoDepthTestingDepthState();
++    blur_config.framebuffer_state = GetEFBFramebufferState();
++    blur_config.framebuffer_state.per_sample_shading = false;
++    blur_config.vertex_shader = g_shader_cache->GetScreenQuadVertexShader();
++    blur_config.pixel_shader = blur_shader.get();
++    m_depth_blur_pipeline = g_gfx->CreatePipeline(blur_config);
++  }
++
+   // EFB restore pipeline
+   auto restore_shader = g_gfx->CreateShaderFromSource(
+       ShaderStage::Pixel, FramebufferShaderGen::GenerateEFBRestorePixelShader(), nullptr,
+@@ -692,6 +793,7 @@
+ void FramebufferManager::DestroyReadbackPipelines()
+ {
+   m_efb_depth_resolve_pipeline.reset();
++  m_depth_blur_pipeline.reset();
+   m_efb_depth_cache.copy_pipeline.reset();
+   m_efb_color_cache.copy_pipeline.reset();
+ }
+diff --git a/Source/Core/VideoCommon/FramebufferManager.h b/Source/Core/VideoCommon/FramebufferManager.h
+--- a/Source/Core/VideoCommon/FramebufferManager.h
++++ b/Source/Core/VideoCommon/FramebufferManager.h
+@@ -105,6 +105,8 @@
+   // Assumes no render pass is currently in progress.
+   // Swaps EFB framebuffers, so re-bind afterwards.
+   bool ReinterpretPixelData(EFBReinterpretType convtype);
++  // Emerald Garden: blurs what is far from the sharp distance, by the game's own depth.
++  void BlurByDepth();
+   PixelFormat GetPrevPixelFormat() const { return m_prev_efb_format; }
+   void StorePixelFormat(PixelFormat new_format) { m_prev_efb_format = new_format; }
+ 
+@@ -209,6 +211,7 @@
+   std::unique_ptr<AbstractFramebuffer> m_efb_depth_resolve_framebuffer;
+   std::unique_ptr<AbstractPipeline> m_efb_color_resolve_pipeline;
+   std::unique_ptr<AbstractPipeline> m_efb_depth_resolve_pipeline;
++  std::unique_ptr<AbstractPipeline> m_depth_blur_pipeline;
+ 
+   // Pipeline for restoring the contents of the EFB from a save state
+   std::unique_ptr<AbstractPipeline> m_efb_restore_pipeline;
+diff --git a/Source/Core/VideoCommon/FramebufferShaderGen.cpp b/Source/Core/VideoCommon/FramebufferShaderGen.cpp
+--- a/Source/Core/VideoCommon/FramebufferShaderGen.cpp
++++ b/Source/Core/VideoCommon/FramebufferShaderGen.cpp
+@@ -372,6 +372,54 @@
+   return code.GetBuffer();
+ }
+ 
++std::string GenerateDepthBlurPixelShader()
++{
++  ShaderCode code;
++  EmitUniformBufferDeclaration(code);
++  code.Write("{{\n"
++             "  float4 u_view;\n"    // The drawn part of the EFB: least and greatest coordinates.
++             "  float2 u_radius;\n"  // The largest blur, in coordinates.
++             "  float u_offset;\n"   // One over the distance is depth * u_scale + u_offset.
++             "  float u_scale;\n"
++             "  float u_focus;\n"
++             "}};\n");
++  EmitSamplerDeclarations(code, 0, 2, false);
++  EmitPixelMainDeclaration(code, 1, 0, "float4",
++                           "float nearness(float2 uv) {\n"
++                           "  float depth = textureLod(samp1, float3(uv, v_tex0.z), 0.0).r;\n"
++                           "  return max(depth * u_scale + u_offset, 0.0) * u_focus;\n"
++                           "}\n"
++                           // None in a good part around the sharp distance, all of it far away.
++                           "float amount(float n) {\n"
++                           "  return n < 1.0 ? smoothstep(0.3, 0.95, 1.0 - n)\n"
++                           "                 : 0.6 * smoothstep(0.7, 2.5, n - 1.0);\n"
++                           "}\n");
++  code.Write("{{\n"
++             "  float4 middle = textureLod(samp0, v_tex0, 0.0);\n"
++             "  float here = nearness(v_tex0.xy);\n"
++             "  float blur = amount(here);\n"
++             "  ocol0 = middle;\n"
++             "  if (blur > 0.04)\n"
++             "  {{\n"
++             "    float3 sum = middle.rgb;\n"
++             "    float total = 1.0;\n"
++             "    for (int i = 1; i <= 20; i++)\n"
++             "    {{\n"
++             "      float angle = float(i) * 2.3999632;\n"
++             "      float2 way = float2(cos(angle), sin(angle)) * sqrt(float(i) / 20.0);\n"
++             "      float2 uv = clamp(v_tex0.xy + way * blur * u_radius, u_view.xy, u_view.zw);\n"
++             "      float there = nearness(uv);\n"
++             // Sharp things in front must not bleed into what is behind them.
++             "      float weight = there > here * 1.1 ? amount(there) : 1.0;\n"
++             "      sum += textureLod(samp0, float3(uv, v_tex0.z), 0.0).rgb * weight;\n"
++             "      total += weight;\n"
++             "    }}\n"
++             "    ocol0.rgb = sum / total;\n"
++             "  }}\n"
++             "}}\n");
++  return code.GetBuffer();
++}
++
+ std::string GenerateClearVertexShader()
+ {
+   ShaderCode code;
+diff --git a/Source/Core/VideoCommon/FramebufferShaderGen.h b/Source/Core/VideoCommon/FramebufferShaderGen.h
+--- a/Source/Core/VideoCommon/FramebufferShaderGen.h
++++ b/Source/Core/VideoCommon/FramebufferShaderGen.h
+@@ -17,6 +17,7 @@
+ std::string GenerateTextureCopyPixelShader();
+ std::string GenerateResolveColorPixelShader(u32 samples);
+ std::string GenerateResolveDepthPixelShader(u32 samples);
++std::string GenerateDepthBlurPixelShader();
+ std::string GenerateClearVertexShader();
+ std::string GenerateEFBPokeVertexShader();
+ std::string GenerateColorPixelShader();
+diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCommon/TextureCacheBase.cpp
+--- a/Source/Core/VideoCommon/TextureCacheBase.cpp
++++ b/Source/Core/VideoCommon/TextureCacheBase.cpp
+@@ -40,6 +40,7 @@
+ #include "VideoCommon/Assets/CustomTextureData.h"
+ #include "VideoCommon/Assets/TextureAssetUtils.h"
+ #include "VideoCommon/BPMemory.h"
++#include "VideoCommon/EmeraldGarden.h"
+ #include "VideoCommon/FramebufferManager.h"
+ #include "VideoCommon/GraphicsModSystem/Runtime/FBInfo.h"
+ #include "VideoCommon/GraphicsModSystem/Runtime/GraphicsModActionData.h"
+@@ -2232,7 +2233,14 @@
+     scaled_tex_h /= 2;
+   }
+ 
+-  if (!is_xfb_copy && !g_ActiveConfig.bCopyEFBScaled)
++  if (EmeraldGarden::in_shadows && !is_xfb_copy && EmeraldGarden::shadow_scale != 0)
++  {
++    const u32 scale = std::min<u32>(EmeraldGarden::shadow_scale,
++                                    g_framebuffer_manager->EFBToScaledX(srcRect.GetWidth()) / width);
++    scaled_tex_w = tex_w * scale;
++    scaled_tex_h = tex_h * scale;
++  }
++  else if (!is_xfb_copy && !g_ActiveConfig.bCopyEFBScaled)
+   {
+     // No upscaling
+     scaled_tex_w = tex_w;
