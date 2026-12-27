@@ -59,6 +59,14 @@ class TrailerFrames {
         shoot(content, "top", 230, content.width, content.height)
     }
 
+    @Test fun sign() {
+        val app = RuntimeEnvironment.getApplication()
+        val picture = Bitmap.createBitmap(1200, 1200, Bitmap.Config.ARGB_8888)
+        app.getDrawable(R.drawable.sign)!!.apply { setBounds(0, 0, 1200, 1200); draw(Canvas(picture)) }
+        File("build/trailer").mkdirs()
+        File("build/trailer/sign.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun bottom() {
         RuntimeEnvironment.setQualifiers("w472dp-h411dp-420dpi")
         val host = Robolectric.buildActivity(Activity::class.java).setup().get()

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A bar and a disc. Own simple drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#11111C" android:pathData="M4,5 H11.5 V43 H4 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,5 A14,14 0 1 1 30,33 A14,14 0 1 1 30,5 Z" />
+</vector>

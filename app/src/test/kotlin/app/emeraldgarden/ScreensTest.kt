@@ -211,6 +211,21 @@ class ScreensTest {
 
     @Test fun chaoScreen() = sizes.forEach { size -> screen(size, "chao-screen") { c -> ChaoScreen(c).apply { enter() } } }
 
+    /** What a launcher makes of the app's icon, only to look at. */
+    @Test fun icon() = screen(Size("large", 1200, 500, 2f), "icon") { c ->
+        object : View(c) { override fun onDraw(canvas: Canvas) {
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val icon = c.getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
+            for ((x, size, round) in listOf(Triple(40f, 400f, 200f), Triple(480f, 400f, 96f), Triple(920f, 96f, 48f), Triple(1050f, 96f, 23f))) {
+                canvas.save(); canvas.translate(x, 50f)
+                canvas.clipPath(android.graphics.Path().apply { addRoundRect(0f, 0f, size, size, round, round, android.graphics.Path.Direction.CW) })
+                val over = (size / 4).toInt()
+                for (layer in listOf(icon.background, icon.foreground)) { layer.setBounds(-over, -over, size.toInt() + over, size.toInt() + over); layer.draw(canvas) }
+                canvas.restore()
+            }
+        } }
+    }
+
     @Test fun naming() = sizes.forEach { size ->
         screen(size, "naming") { c -> NamePage(c, { _, _ -> }, {}).apply { setBackgroundColor(Ui.green); val pad = Ui.dp(c, 14); setPadding(pad, pad, pad, pad); open(chao("a", "Momo", 1)) } }
         screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }

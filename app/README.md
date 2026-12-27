@@ -55,7 +55,7 @@ The app's id is `app.emeraldgarden`. The official build is signed with a key tha
 `alias`, in `~/.emerald-garden` or wherever `EMERALD_GARDEN_SIGNING` points. Without it the build uses your own debug key, and an APK signed with another key
 will not install over it. Make a backup under Files and settings, uninstall, and restore it.
 
-Up to 0.36 the id was `app.emeraldgarden.phase0`. `-PoldId` builds 0.37 with that id and the debug key, so that players can back up from it.
+Up to 0.36 the id was `app.emeraldgarden.phase0`. `-PoldId` builds the app with that id and the debug key, so that players can back up from it.
 For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
 
 `tools/test-wide.sh` tests the drawing of the 16:9 picture and of the pictures for 120 fps on made-up levels. `tools/check-apk.sh` checks a finished APK.

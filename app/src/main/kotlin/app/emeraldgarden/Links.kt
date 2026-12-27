@@ -8,7 +8,7 @@ enum class Link(val title: String, val icon: Int, val color: Int, val address: S
     YOUTUBE("YouTube", R.drawable.link_youtube, Color.rgb(214, 24, 34), "https://www.youtube.com/@CDsRetroCorner"),
     DISCORD("Discord", R.drawable.link_discord, Color.rgb(88, 101, 242), "https://discord.gg/64fM2rACRE"),
     X("X", R.drawable.link_x, Color.rgb(17, 17, 28), null),
-    COFFEE("Buy Me a Coffee", R.drawable.link_coffee, Color.rgb(255, 221, 0), "https://buymeacoffee.com/cdsretro"),
+    PATREON("Patreon", R.drawable.link_patreon, Color.rgb(249, 104, 84), "https://www.patreon.com/c/CDsRetroCorner"),
 }
 
 /** A new issue on GitHub, already filled in. The player sends it, or does not. A long [report] loses its middle, because GitHub refuses long addresses. */

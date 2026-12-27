@@ -1,13 +1,21 @@
 """Puts the teaser together: the app's drifting backdrop, the floor's shadow, the filmed Thor, the title, and the sound.
 
     python trailer/edit.py <Thor's frames> <shadow's frames> <menu.ogg> <out.mp4> [one frame's number, to only make a picture of it]
+
+TALL=1 makes the upright cut for YouTube Shorts from the same frames. SIGN is the app's sign as a picture. With OLD, NEW and CORNERS
+(two sets of the upper screen's pictures, and corners.json from thor.py) the upper screen gets the new pictures without filming again.
 """
-import math, subprocess, sys, tempfile
+import json, math, os, subprocess, sys, tempfile
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 THOR, SHADOW, MUSIC, OUT = sys.argv[1:5]
-W, H, FPS, COUNT, LIT = 1920, 1080, 60, 300, 84
+TALL = bool(os.environ.get("TALL"))
+W, H = (1080, 1920) if TALL else (1920, 1080)
+FPS, COUNT, LIT = 60, 300, 84
+SIGN = Image.open(os.environ["SIGN"]).convert("RGBA")
+OLD, NEW = os.environ.get("OLD"), os.environ.get("NEW")
+CORNERS = json.load(open(os.environ["CORNERS"])) if OLD else None
 SLANT, SS = .24, 2
 YELLOW, RED, BLUE, GREEN, DARK, WHITE = (255, 206, 0), (232, 42, 62), (36, 112, 228), (30, 158, 92), (17, 17, 28), (255, 255, 255)
 font = lambda size: ImageFont.truetype('/usr/share/fonts/opentype/inter/InterDisplay-BlackItalic.otf', size * SS)
@@ -26,7 +34,7 @@ def backdrop(color, t):
     x = -H - 260 + t * 60 % 260
     while x < W: lean(d, x, 0, x + 130 + H * SLANT, H, mix(color, WHITE, .1)); x += 260
     def arcs(r, wide, n, sweep, turn):
-        cx, cy = 610, 500
+        cx, cy = (540, 1180) if TALL else (610, 500)
         for i in range(n): a = turn + i * 360 / n; d.arc([(cx - r) * SS, (cy - r) * SS, (cx + r) * SS, (cy + r) * SS], a, a + sweep, mix(color, (0, 0, 0), .13), int(wide * SS))
     arcs(640, 115, 8, 31, t * 12); arcs(445, 38, 3, 84, -t * 20)
     d.polygon([(0, 0), (H * SLANT * SS, 0), (0, H * SS)], fill=mix(color, (0, 0, 0), .22))
@@ -44,6 +52,40 @@ def tile(d, y, h, text, size, box, edge, t, x0):
     for s, c in text: d.text((p * SS, (y + h / 2) * SS), s, c, f, anchor='lm'); p += d.textlength(s, f) / SS
 
 
+def linear(im): a = np.asarray(im, np.float32) / 255; return np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4)
+def patch(thor, n):
+    """The screens only add their light to the picture, so the difference between two pictures can be added too."""
+    on = n - LIT
+    if not OLD or on <= 0: return thor
+    size = (720, 405); new, old = (linear(Image.open(f'{d}/{on:04d}.jpg').convert('RGB')) for d in (NEW, OLD))
+    delta = (new - old) * 1.05 * min(1, on / 10); delta[np.abs(new - old).max(2) < .012] = 0
+    rows = []
+    for (x, y), (u, v) in zip(CORNERS[str(n)], ((0, 0), (size[0], 0), size, (0, size[1]))): rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y, -u], [0, 0, 0, x, y, 1, -v * x, -v * y, -v]]
+    m = np.linalg.svd(np.array(rows, float))[2][-1]; m = (m / m[-1])[:8]
+    a = np.asarray(thor).copy(); light = linear(a[..., :3])
+    for i in range(3):
+        c = Image.fromarray(delta[..., i]).resize(size, Image.BOX).transform(thor.size, Image.PERSPECTIVE, m, Image.BICUBIC, fillcolor=0)
+        light[..., i] += np.asarray(c)
+    light = np.clip(light, 0, 1); shown = np.where(light <= .0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - .055)
+    changed = np.abs(shown * 255 - a[..., :3]).max(2) > 1.5
+    a[..., :3][changed] = np.round(shown * 255)[changed]; return Image.fromarray(a)
+
+
+def put(im, picture, n):
+    """The films are wide. In the tall cut the camera's move to the side is taken back, which keeps the Thor in the middle."""
+    if not TALL: return picture
+    k = min(1, max(0, (n / FPS - 1.9) / 1.2)); side = .2 * 1920 * k * k * k * (k * (6 * k - 15) + 10)
+    s, x, y = 1.1, 960 + side, 575
+    return picture.transform((W, H), Image.AFFINE, (1 / s, 0, x - W / 2 / s, 0, 1 / s, y - 1200 / s), Image.BICUBIC)
+
+
+def sign(layer, t, x, y, size):
+    if t <= 0: return
+    k = max(0, 1.9 + (1 - 1.9) * over(t, 1.6)); s = int(size * k * SS); im = SIGN.resize((s, s), Image.LANCZOS)
+    if t < 1: im.putalpha(im.getchannel('A').point(lambda v: int(v * min(1, t * 1.5))))
+    layer.alpha_composite(im, (max(0, int(x * SS - s / 2)), max(0, int(y * SS - s / 2))))
+
+
 def frame(n):
     t = n / FPS
     sweep = ease((n - LIT) / 26)
@@ -56,14 +98,24 @@ def frame(n):
             for off, c in ((0, YELLOW), (70, RED)):
                 x = (W + by) * sweep + off; lean(d, x - by - 1, 0, x + 70, H, c, by)
     im = im.resize((W, H), Image.LANCZOS)
-    a = Image.open(f'{SHADOW}/{n:04d}.png').getchannel('A').resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(5))
+    a = Image.open(f'{SHADOW}/{n:04d}.png').getchannel('A').resize((1920, 1080), Image.BICUBIC).filter(ImageFilter.GaussianBlur(5))
+    if TALL:  # the film ends here, the picture does not
+        fade = np.clip((1080 - np.arange(1080)) / 90, 0, 1)[:, None]; a = Image.fromarray((np.asarray(a) * fade).astype(np.uint8))
+    a = put(im, a, n)
     im.paste((0, 8, 20), (0, 0), a.point(lambda v: int(v * .8)))
-    thor = Image.open(f'{THOR}/{n:04d}.png').convert('RGBA'); im.paste(thor, (0, 0), thor)
+    thor = Image.open(f'{THOR}/{n:04d}.png').convert('RGBA'); thor = put(im, patch(thor, n), n); im.paste(thor, (0, 0), thor)
     if n >= 140 or n < 32:
         layer = Image.new('RGBA', (W * SS, H * SS), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
-        tile(d, 330, 138, [('EMERALD', WHITE)], 118, DARK, RED, (t - 2.4) / .42, 118)
-        tile(d, 484, 138, [('GARDEN', YELLOW)], 118, DARK, RED, (t - 2.5) / .42, 80)
-        tile(d, 640, 62, [('TWO SCREENS. ONE ADVENTURE.', DARK)], 35, YELLOW, WHITE, (t - 2.8) / .42, 62)
+        if TALL:
+            tile(d, 400, 124, [('EMERALD', WHITE)], 106, DARK, RED, (t - 2.4) / .42, 222)
+            tile(d, 538, 124, [('GARDEN', YELLOW)], 106, DARK, RED, (t - 2.5) / .42, 189)
+            tile(d, 676, 60, [('TWO SCREENS. ONE ADVENTURE.', DARK)], 34, YELLOW, WHITE, (t - 2.8) / .42, 170)
+            sign(layer, (t - 2.95) / .3, 540, 245, 290)
+        else:
+            tile(d, 420, 138, [('EMERALD', WHITE)], 118, DARK, RED, (t - 2.4) / .42, 118)
+            tile(d, 574, 138, [('GARDEN', YELLOW)], 118, DARK, RED, (t - 2.5) / .42, 80)
+            tile(d, 730, 62, [('TWO SCREENS. ONE ADVENTURE.', DARK)], 35, YELLOW, WHITE, (t - 2.8) / .42, 62)
+            sign(layer, (t - 2.95) / .3, 440, 255, 300)
         if n < 32:  # opens like the app's change of page
             by = H * SLANT
             for i, c in enumerate((YELLOW, RED, DARK)):
@@ -93,6 +145,7 @@ def sound():
     whoosh(0, .55, .32); whoosh(.5, 1.0, .3, 2200)
     click(.52, 420, .3); click(1.5, 260, .42)
     chime(LIT / FPS, (587.3, 740, 880, 1174.7), .085); whoosh(LIT / FPS - .05, .5, .25, 6000)
+    click(3.2, 330, .3)
     for i in range(3): whoosh((2.3, 2.42, 2.72)[i], .32, .16, 5000)
     # The menu's own tune comes in on a bar's first beat, with the lights.
     bar = 60 / 100 * 4; start = int(8 * bar * RATE); lead = int(.012 * RATE); at = int(LIT / FPS * RATE)

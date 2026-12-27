@@ -168,7 +168,7 @@ class HomeActivity : Activity() {
                 if (across) addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.END
-                    addView(ImageView(context).apply { setImageResource(R.drawable.leaf) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(ImageView(context).apply { setImageResource(R.drawable.sign) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
                     addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
@@ -330,7 +330,9 @@ class HomeActivity : Activity() {
                 contentDescription = link.title
                 Ui.paint(this, link.color)
                 val pad = Ui.dp(context, 11)
-                setPadding(pad + Ui.dp(context, 2), pad - Ui.dp(context, 1), pad, pad + Ui.dp(context, 1))
+                // In the middle of the slab itself, which leaves room for its shadow at the right and below.
+                val shadow = Ui.dp(context, 3)
+                setPadding(pad, pad - shadow / 2, pad + shadow, pad + shadow - shadow / 2)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { visit(link.address!!) }

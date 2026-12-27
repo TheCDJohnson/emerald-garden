@@ -289,6 +289,16 @@ def closely():
 
 
 os.makedirs(OUT, exist_ok=True)
+if os.environ.get('PASS') == 'corners':
+    # Where the picture on the upper screen lies in each frame, to change it later without filming again.
+    import json
+    from bpy_extras.object_utils import world_to_camera_view as see
+    top, all_ = scene.objects['top'], {}
+    for f in range(FIRST, LAST):
+        pose(f); bpy.context.view_layer.update()
+        at = [see(scene, eye, top.matrix_world @ v.co) for v in top.data.vertices]
+        all_[f] = [(p.x * r.resolution_x, (1 - p.y) * r.resolution_y) for p in at]
+    json.dump(all_, open(f'{OUT}/corners.json', 'w')); sys.exit()
 step = int(os.environ.get('STEP', 1))
 import time
 for f in range(FIRST, LAST, step):
