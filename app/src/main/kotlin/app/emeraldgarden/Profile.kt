@@ -76,6 +76,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** Goes up by one each frame a level runs, except while [paused] is not 0. */
     val frameCounter = memory.hex("frameCounter")
     val paused = memory.hex("paused")
+    /** The game first fades out the screen before the act, and sets [frameCounter] to 0 after that. */
+    val fadesFirst = memory.optBoolean("fadesFirst")
     val lives = memory.hex("lives")
     val lastCheckpoint = memory.hex("lastCheckpoint")
     val rings = memory.hex("rings")

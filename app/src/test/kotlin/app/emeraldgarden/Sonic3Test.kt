@@ -59,7 +59,7 @@ class Sonic3Test {
                 mode == 0 && clock > 100 -> write(p.gameMode, 4, 1)
                 mode == 4 && clock > 200 && guide.pressStart -> write(p.gameMode, 0x4C, 1)
                 mode == 0x4C && clock > 300 && guide.pressStart -> { write(p.zone, 0, 2); write(p.shownAct, 0, 2); load() }
-                loading > 0 -> if (--loading == 0) {
+                loading > 0 -> if (--loading == 10) write(p.frameCounter, 0, 2) else if (loading == 0) {
                     for (i in p.tableStart until p.tableStart + p.slots * p.stride) write(i, 0, 1)
                     write(p.restart, 0, 2); write(p.gameMode, p.levelMode, 1); write(o.routine, o.playing, 1)
                 }

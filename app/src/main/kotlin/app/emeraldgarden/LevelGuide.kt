@@ -103,7 +103,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
             mode() != p.levelMode -> pressStart = frames % START_EVERY < START_HELD
             // A paused game does not look at the request until it goes on.
             !titleCard() && asked && ram.u16(p.paused) != 0 -> pressStart = frames % START_EVERY < START_HELD
-            titleCard() && inAct() -> {
+            // What is left of the screen before stays out of sight.
+            titleCard() && inAct() -> if (!p.fadesFirst || ram.u16(p.frameCounter) == 0) {
                 ram.write(p.lives, p.startLives, 1)
                 phase = LevelPhase.PLAYING
                 log("start ${act.name}")

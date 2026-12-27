@@ -15,8 +15,8 @@ android {
         applicationId = "app.emeraldgarden.phase0"
         minSdk = 29
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.22"
+        versionCode = 23
+        versionName = "0.23"
         ndk { abiFilters += abis }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.31.6" } }

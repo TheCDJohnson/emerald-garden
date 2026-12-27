@@ -7,6 +7,7 @@
 #include <jni.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -54,9 +55,20 @@ static int64_t now(void) {
 
 // ---- libretro callbacks ----
 
+// What the core complains about also goes to a file, which outlives the process (Report.kt).
 static void core_log(enum retro_log_level level, const char *fmt, ...) {
     if (level < RETRO_LOG_WARN) return;
     va_list a;
+    static int said;
+    char path[1100];
+    snprintf(path, sizeof path, "%s/said.txt", dir);
+    FILE *f = said++ < 30 ? fopen(path, "a") : NULL;
+    if (f) {
+        va_start(a, fmt);
+        vfprintf(f, fmt, a);
+        va_end(a);
+        fclose(f);
+    }
     va_start(a, fmt);
     __android_log_vprint(ANDROID_LOG_WARN, "eg-core", fmt, a);
     va_end(a);

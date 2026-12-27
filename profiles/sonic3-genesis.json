@@ -4,11 +4,11 @@
   "title": "Sonic 3",
   "system": "genesis",
   "headerVersion": "GM MK-1079 -00",
-  "sha1": "TODO: from the user's verified ROM",
+  "sha1": "75e9c4705259d84112b3e697a6c00a0813d47d71",
   "status": "UNVERIFIED: read from the skdisasm source (s3.asm) and its object layouts, not yet confirmed in a running game",
   "memory": {
     "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x34", "endingMode": "0x20",
-    "zone": "0xFE10", "act": "0xFE11", "shownAct": "0xEE4E", "restart": "0xFE02", "frameCounter": "0xFE04", "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE2A", "rings": "0xFE20",
+    "zone": "0xFE10", "act": "0xFE11", "shownAct": "0xEE4E", "restart": "0xFE02", "frameCounter": "0xFE04", "fadesFirst": true, "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE2A", "rings": "0xFE20",
     "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xEE0A"
   },
   "player": {

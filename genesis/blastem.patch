@@ -91,3 +91,35 @@
  	gen->frame_end = vdp_cycles_to_frame_end(v_context);
  	context->sync_cycle = gen->frame_end;
  	//printf("Set sync cycle to: %d @ %d, vcounter: %d, hslot: %d\n", context->sync_cycle, context->cycles, v_context->vcounter, v_context->hslot);
+--- a/config.c
++++ b/config.c
+@@ -7,6 +7,7 @@
+ #include "util.h"
+ #include "paths.h"
+ #include "config.h"
++#include "genesis.h" // Emerald Garden
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -715,7 +716,20 @@
+ 
+ void machine_freeze(tern_node *config, debug_callback callback, void *data, char *format, ...)
+ {
+-#ifdef ISLIB
++#ifdef IS_LIB
++	//Emerald Garden: this said ISLIB, which nothing sets, so a game that touched an address with nothing behind it ended the whole
++	//process. Say what happened, and go on.
++	static uint8_t said;
++	if (said < 20) {
++		said++;
++		char what[200];
++		va_list list;
++		va_start(list, format);
++		vsnprintf(what, sizeof(what), format, list);
++		va_end(list);
++		what[strcspn(what, "\n")] = 0;
++		warning("%s, 68K at %X\n", what, ((genesis_context *)data)->m68k->pc);
++	}
+ 	return;
+ #else
+ 	static uint8_t freeze_choice;

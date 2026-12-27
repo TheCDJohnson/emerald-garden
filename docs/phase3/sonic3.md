@@ -41,7 +41,18 @@ counter, pause, lives, rings and timer.
 - **Menus:** title, then the save screen, both with Start. The save goes nowhere, because the app does not keep it.
 - **Enemy counts** are the enemies in each act's own object layout. Angel Island Act 1 has some more in the map of act 2.
 
+## Checks so far
+
+- **AYN Thor, 0.22:** no act loads. The process ends soon after the act begins, and Angel Island Act 1 shows the game's save screen first. **Cause not known yet.**
+- **The user's own file on a computer (2026-12-27):** the ARM64 core and the app's `LevelGuide` started all 12 acts and ran about 13 seconds of each without a crash.
+  A checkpoint and enemies counted. The Android parts of the app (picture, sound, screens) were not in that run, so the cause may be there.
+  `RealGameTest` does this. It is skipped unless it is given a game file.
+- **0.23:** the save screen stays hidden (`fadesFirst`). The core no longer ends the process when a game uses an address with nothing behind it. That was
+  a wrong name in BlastEm (`ISLIB`), and was not seen to be the cause. The level report now says how the process ended.
+
 ## Still to do
+
+- [ ] Find the crash on the Thor from a 0.23 report.
 
 - [ ] Play every act on the Thor: it starts, enemies drop once, it ends, and the next one follows.
 - [ ] 16:9: other places for camera, layout and blocks. Until then Sonic 3 is 4:3.

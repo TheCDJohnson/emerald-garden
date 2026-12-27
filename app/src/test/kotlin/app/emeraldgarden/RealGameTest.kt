@@ -1,0 +1,56 @@
+package app.emeraldgarden
+
+import org.junit.Assume
+import org.junit.Test
+import java.io.DataInputStream
+import java.io.File
+
+/** The guide against a real game file, run by the emulator in another program. Needs EG_BRIDGE, EG_ROM and EG_OUT, and is skipped without them. */
+class RealGameTest {
+    @Test fun run() {
+        val bridge = System.getenv("EG_BRIDGE"); Assume.assumeTrue(bridge != null)
+        val rom = File(System.getenv("EG_ROM")); val out = File(System.getenv("EG_OUT"))
+        val p = Profile(File("../profiles/${System.getenv("EG_PROFILE") ?: "sonic3-genesis.json"}").readText(), rom.readBytes())
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val picked = System.getenv("EG_ACTS")?.split(',')
+        p.acts.filter { picked == null || it.key in picked }.map { act -> pool.submit { one(p, act, bridge, rom, out) } }.forEach { it.get() }
+    }
+
+    private fun one(p: Profile, act: Act, bridge: String, rom: File, out: File) {
+        val name = act.name.replace(' ', '_')
+        val log = File(out, "$name.log").printWriter()
+        val proc = ProcessBuilder("qemu-aarch64-static", bridge, rom.path).directory(out).redirectError(File(out, "$name.err")).start()
+        val to = proc.outputStream.buffered(); val from = DataInputStream(proc.inputStream)
+        val bytes = java.nio.ByteBuffer.allocate(0x10000); var n = 0
+        val ram = object : GameRam {
+            override fun u8(address: Int) = bytes.get(address).toInt() and 0xFF
+            override fun u16(address: Int) = bytes.getShort(address).toInt() and 0xFFFF
+            override fun write(address: Int, value: Int, size: Int) = repeat(size) { i ->
+                val b = value shr 8 * (size - 1 - i); bytes.put(address + i, b.toByte())
+                val a = (address + i) and 0xFFFF; to.write('P'.code); to.write(a shr 8); to.write(a); to.write(b)
+            }
+        }
+        val events = object : LevelEvents { override fun enemyDefeated(spawnId: Int) = Unit; override fun checkpoint() = Unit; override fun death() = Unit }
+        val guide = LevelGuide(p, ram, events) { log.println("$n $it") }
+        try {
+            guide.invincible = System.getenv("EG_CHEAT") != "off"
+            guide.start(act)
+            var since = 0; var stuck = 0; var lastX = 0
+            while (since < (System.getenv("EG_FRAMES") ?: "2400").toInt()) {
+                val playing = guide.phase == LevelPhase.PLAYING
+                // Run right, and jump when stuck and now and then.
+                val pad = if (!playing) (if (guide.pressStart) 8 else 0) else (1 shl 7) or (if (since % 50 < 18 && (stuck > 5 || since % 200 < 50)) 1 else 0)
+                to.write('F'.code); to.write(pad shr 8); to.write(pad); to.flush()
+                from.readFully(bytes.array()); n++
+                val was = guide.phase
+                guide.onFrame()
+                if (was != guide.phase) { log.println("$n ${guide.phase}"); if (guide.phase == LevelPhase.PLAYING) to.write('S'.code) }
+                if (guide.phase == LevelPhase.PLAYING) {
+                    since++; val x = ram.u16(p.player.x); if (x == lastX) stuck++ else stuck = 0; lastX = x
+                    if (since % 400 == 0) { to.write('X'.code); to.write("$name\n".toByteArray()); log.println("$n x %04X y %04X routine %d rings %d lives %d mode %02X zone %04X defeated %d".format(x, ram.u16(p.player.y), ram.u8(p.player.routine), ram.u16(p.rings), ram.u8(p.lives), ram.u8(p.gameMode), ram.u16(p.zone), guide.defeated)) }
+                } else if (guide.phase != LevelPhase.STARTING) break
+            }
+        } catch (e: Throwable) { log.println("$n FAILED $e"); e.stackTrace.take(6).forEach { log.println("   $it") } }
+        log.close(); proc.destroy()
+    }
+}

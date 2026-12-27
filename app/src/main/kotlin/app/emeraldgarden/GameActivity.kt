@@ -58,7 +58,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val p = g.profile
         val file = widen(g)
         arrange()
-        val dir = File(cacheDir, "core").apply { mkdirs() }
+        Crash.watch(this)
+        val dir = Crash.coreFolder(this)
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
         engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null) }, ::onStatus, ::failed).also {
             it.invincible = invincible
