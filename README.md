@@ -30,4 +30,6 @@ none may be committed. Copy `local.properties.example` to `local.properties` and
 
 Unofficial fan project, not affiliated with SEGA. Licensed under GPLv3, see [LICENSE](LICENSE).
 
+**Making your own version?** You are welcome to, under its own name and logo and with credit. [NOTICE.md](NOTICE.md) has the terms.
+
 Based on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari: the Dolphin module and the second-screen handling.
