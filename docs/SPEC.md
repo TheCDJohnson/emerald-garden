@@ -9,7 +9,7 @@ An Android app for dual-screen handhelds that plays the user’s own 2D Sonic ga
 1. The player runs a 2D Sonic level on the top screen.
 2. Every defeated enemy drops an animal or a crystal, which fill slots on the bottom screen: up to 10 in total.
 3. After the level, the app moves the player into the SA2B Chao Garden as Sonic, holding what they collected.
-4. The player gives the items to their chao, leaves, and starts the next level.
+4. The player gives the items to their chao and leaves, back to the main menu, where the next level is one tap away.
 
 “Crystals” are SA2B’s Chaos Drives. This spec uses “crystal” in the interface and `drive` in code.
 
@@ -230,7 +230,7 @@ Circle: animal. Diamond: crystal.
 
 The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
 
-During the garden visit, the bottom screen shows the items still to deliver, the chao’s five main stats and a “Next level” button.
+During the garden visit, the bottom screen shows the items still to deliver, the chao’s five main stats and a “Save and quit” button. Leaving the garden always goes back to the main menu.
 
 Use original artwork for items and icons, or read it from the user’s own disc at runtime.
 
@@ -268,7 +268,8 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - **The very first playthrough always starts with Sonic 1, Green Hill Act 1.** Without Sonic 1 it is Emerald Hill Act 1 of Sonic 2, and without both the first act of Sonic 3. Nothing else is open until it is cleared. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
-- The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music can be switched off.
+- The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music fades in over a few seconds, and can be switched off.
+- Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X and Ko-fi pages. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it.
 - Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.
 - A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled, nor can the last one on the list.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
@@ -301,7 +302,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 
 ### Requirements
 
-- Wait for the act’s score tally to finish before leaving the 2D game. On return, start a new random act.
+- Wait for the act’s score tally to finish before leaving the 2D game. On return, show the main menu.
 - The page after an act goes to the garden by itself after 10 seconds. Its garden button counts down, with a shaded part that grows. The player can go sooner, or pick the next level or the home screen instead.
 - Let the player choose a garden visit after every act (default) or after every zone. In zone mode, hauls queue in the journal.
 - Skip SA2B’s intro and menus with a runtime patch that opens Chao World with Sonic selected. Generate patches from addresses; do not ship modified game code.
@@ -329,7 +330,7 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | 1. One loop | Sonic 2’s nine acts without a boss, plain slots, checkpoint banking, cheats menu, garden trip and return | Every item in the first milestone passes on the Thor |
 | 2. Companion screen | Home screen (level select, random, Chao Garden), final layout, menu music, naming a chao, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
 | 3. Full Sonic 1, Sonic 2 and Sonic 3 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
-| 4. Release of version 1 | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
+| 4. Release of version 1 (the app stays private and the name open until the owner decides) | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
 | 5. More games | Sonic Advance 1, 2 and 3, and Sonic 3 & Knuckles | Each game ships only with a complete, tested profile |
 
 A native garden to replace Dolphin is a separate later project. Consider it only if garden start time or performance is still a problem after phase 3.

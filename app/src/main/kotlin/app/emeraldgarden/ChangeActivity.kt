@@ -33,7 +33,7 @@ class ChangeActivity : Activity() {
     private fun look() {
         val garden = intent.getBooleanExtra(EXTRA_GARDEN, false)
         if ((if (garden) App.gardenRuns(this) else App.levelRuns(this)) && left-- > 0) { main.postDelayed(::look, 50); return }
-        if (garden) App.garden(this, intent.getBooleanExtra(GardenActivity.EXTRA_THEN_PLAY, false)) else App.play(this, intent)
+        if (garden) App.garden(this) else App.play(this, intent)
         finish()
     }
 

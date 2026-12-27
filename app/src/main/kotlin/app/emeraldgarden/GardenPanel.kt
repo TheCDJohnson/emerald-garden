@@ -17,8 +17,6 @@ class GardenStatus(
 )
 
 interface GardenActions {
-    /** Saves if there is something to save, and goes on to a level. Null when the player has not added a game. */
-    val nextLevel: (() -> Unit)?
     /** Saves if there is something to save, and goes to the home screen. */
     fun quit()
     /** Null when there is only one screen. */
@@ -51,8 +49,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val chao = ChaoCard(context) { naming.open(it); turn(naming) }
     private val row = ItemRow(context)
     private val items = Ui.text(context, "", 14f, Ui.dim)
-    private val next = Ui.button(context, SKIP, true) { actions.nextLevel?.invoke() }
-    private val quit = Ui.button(context, "Quit") { actions.quit() }
+    private val quit = Ui.button(context, "Quit", true) { actions.quit() }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
@@ -81,10 +78,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
-                val buttons = listOfNotNull(
-                    if (actions.nextLevel != null) next to 1.25f else null, quit to 1.45f,
-                    Ui.button(context, "Settings") { turn(settings) } to 1.2f,
-                )
+                val buttons = listOf(quit to 1.45f, Ui.button(context, "Settings") { turn(settings) } to 1.2f)
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
@@ -134,9 +128,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         tally.show(emblems, s.rings)
         val here = s.phase == GardenPhase.CHAO_WORLD
         phase.text = if (s.saving) "Saving your garden" else s.phase.text
-        next.text = if (here || s.saving) "Next level" else SKIP
         quit.text = if (s.saving) "Saving" else if (here) "Save and quit" else "Quit"
-        for (button in listOf(next, quit)) { button.isEnabled = !s.saving; button.alpha = if (s.saving) 0.4f else 1f }
+        quit.isEnabled = !s.saving
+        quit.alpha = if (s.saving) 0.4f else 1f
         problem.text = s.problem
         problem.visibility = if (s.problem != null) VISIBLE else GONE
         s.chao?.let(chao::show)
@@ -156,6 +150,4 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         events.text = s.events.takeLast(60).reversed().joinToString("\n")
     }
-
-    private companion object { const val SKIP = "Skip" }
 }

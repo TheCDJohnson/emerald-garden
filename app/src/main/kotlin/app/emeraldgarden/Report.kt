@@ -14,6 +14,9 @@ object Report {
 
     fun last(context: Context, name: String): String? = File(context.filesDir, name).takeIf { it.exists() }?.readText()
 
+    /** Which of the two reports is newer, or null without any. */
+    fun latest(context: Context): String? = listOf(SONIC, GARDEN).filter { File(context.filesDir, it).exists() }.maxByOrNull { File(context.filesDir, it).lastModified() }
+
     /** The device, for the top of every report. */
     private fun device(context: Context) = buildString {
         val soc = if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE

@@ -16,6 +16,18 @@ class SmallPartsTest {
         "GM 00000000-01".toByteArray().copyInto(b, 0x180)
     }
 
+    @Test fun `a bug report fits into a link and keeps both ends`() {
+        val short = BugReport("0.31", "Game: A & B #1\nEvents: 100%")
+        assertFalse(short.cut)
+        assertTrue(short.address, short.address.startsWith("https://github.com/TheCDJohnson/emerald-garden/issues/new?title=Bug%20in%200.31%3A%20&body="))
+        assertTrue("A%20%26%20B%20%231%0AEvents%3A%20100%25" in short.address)
+        assertFalse(BugReport("0.31", null).address.contains("Report"))
+        val long = BugReport("0.31", "FIRST" + "\nline, 1.0: é".repeat(5000) + "LAST")
+        assertTrue(long.cut)
+        assertTrue(long.address.length < 7000)
+        assertTrue("FIRST" in long.address && "LAST" in long.address)
+    }
+
     @Test fun `frame times are summed up`() {
         val s = FrameStats(16_700_000)
         repeat(99) { s.add(2_000_000) }

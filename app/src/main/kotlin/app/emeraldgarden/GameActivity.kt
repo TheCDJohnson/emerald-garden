@@ -267,7 +267,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         if (isFinishing) return
         countdown = null
         engine?.running = false
-        App.garden(this, thenPlay = true)
+        App.garden(this)
         finish()
     }
 

@@ -158,9 +158,8 @@ class ScreensTest {
     private fun chao(id: String, name: String, points: Int) = Chao(id, name, false, 1, ChaoStat.entries.associateWith { StatValue(12 + it.ordinal * 9, 40, points + it.ordinal * 311, it.ordinal + 1) })
 
     @Test fun garden() = sizes.forEach { size ->
-        for (game in listOf(true, false)) screen(size, if (game) "garden" else "garden-no-game") { c ->
+        screen(size, "garden") { c ->
             val doors = object : GardenActions {
-                override val nextLevel = if (game) ({}) else null
                 override fun quit() = Unit
                 override val swapScreens = {}
                 override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
@@ -187,7 +186,7 @@ class ScreensTest {
     }
 
     private class Doors(override val hero: Hero = Hero.SONIC, override val song: Int? = null) : GardenActions {
-        override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
+        override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
         override fun care(care: Care) = Unit; override fun play(song: Int?) = Unit
         override var graphics = GardenGraphics(); override fun draw(graphics: GardenGraphics) { this.graphics = graphics }
         override var chosenHero = hero; override fun choose(hero: Hero) { chosenHero = hero }; override fun changeNow() = Unit

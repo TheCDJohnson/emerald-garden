@@ -236,7 +236,17 @@ diff --git a/Source/Core/VideoCommon/BPStructs.cpp b/Source/Core/VideoCommon/BPS
  #include "VideoCommon/Fifo.h"
  #include "VideoCommon/FramebufferManager.h"
  #include "VideoCommon/GeometryShaderManager.h"
-@@ -298,6 +299,24 @@
+@@ -84,7 +85,8 @@
+           bp.address == BPMEM_PE_TOKEN_ID || bp.address == BPMEM_PE_TOKEN_INT_ID ||
+           bp.address == BPMEM_LOADTLUT0 || bp.address == BPMEM_LOADTLUT1 ||
+           bp.address == BPMEM_TEXINVALIDATE || bp.address == BPMEM_PRELOAD_MODE ||
+-          bp.address == BPMEM_CLEAR_PIXEL_PERF))
++          bp.address == BPMEM_CLEAR_PIXEL_PERF ||
++          bp.address == EmeraldGarden::BPMEM_SCENE_END))
+     {
+       return;
+     }
+@@ -298,6 +300,24 @@
      const u32 copy_width = srcRect.GetWidth();
      const u32 copy_height = srcRect.GetHeight();
  
@@ -261,7 +271,7 @@ diff --git a/Source/Core/VideoCommon/BPStructs.cpp b/Source/Core/VideoCommon/BPS
      if (destStride != 0)
      {
        // Check if we are to copy from the EFB or draw to the XFB
-@@ -377,6 +396,12 @@
+@@ -377,6 +397,12 @@
      // Clear the rectangular region after copying it.
      if (PE_copy.clear)
      {
@@ -274,7 +284,7 @@ diff --git a/Source/Core/VideoCommon/BPStructs.cpp b/Source/Core/VideoCommon/BPS
        const bool color_enable = bpmem.blendmode.color_update != 0;
        const bool alpha_enable = bpmem.blendmode.alpha_update != 0;
        const bool z_enable = bpmem.zmode.update_enable != 0;
-@@ -394,6 +419,9 @@
+@@ -394,6 +420,9 @@
  
      return;
    }

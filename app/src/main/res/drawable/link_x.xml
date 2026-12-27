@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letter X, one stroke wide and hollow. Own simple drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M5,6 H17 L43,42 H31 Z M11,9.2 L32.5,38.8 H37 L15.5,9.2 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M38,6 H42.5 L28,22.6 L25.8,19.6 Z M6,42 L20.6,25.3 L22.8,28.3 L10.5,42 Z" />
+</vector>

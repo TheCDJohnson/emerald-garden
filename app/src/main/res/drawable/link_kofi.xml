@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A cup with a heart. Own simple drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M4,10 H37 C43,10 46,14 46,19.5 C46,25 42,29 36,29 C35,35 31,39 25,39 H14 C8,39 4,35 4,29 Z M37,15 V24 C39.8,24 41.2,22.2 41.2,19.5 C41.2,16.8 39.8,15 37,15 Z" />
+    <path android:fillColor="#FF5E5B" android:pathData="M20,33 L12,25 C9.5,22.3 10.6,17.5 14.5,17 C17,16.7 19,18 20,20 C21,18 23,16.7 25.5,17 C29.4,17.5 30.5,22.3 28,25 Z" />
+</vector>

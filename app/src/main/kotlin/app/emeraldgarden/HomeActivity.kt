@@ -2,6 +2,9 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -101,7 +104,7 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else go(Page.FILES, it) }
         pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { go(if (games.isNotEmpty()) Page.LEVELS else Page.FILES, it) }
-        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this, thenPlay = false) } else go(Page.FILES, it) }
+        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this) } else go(Page.FILES, it) }
         settings = Tile(this, R.drawable.settings, "Files and settings", Ui.purple) { go(Page.FILES, it) }
         settings.show("Files and settings", "Your games, the picture and the sound.", true)
         tally = Tally(this)
@@ -139,15 +142,22 @@ class HomeActivity : Activity() {
             // The choices stand along the slant.
             val column = SlantLayout(context).apply {
                 clipChildren = false
-                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 6) }
+                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 3) }
             }
             clipChildren = false
+            val links = links()
             addView(LinearLayout(context).apply {
                 clipChildren = false
                 gravity = Gravity.CENTER_VERTICAL
                 addView(column, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f))
-                if (across) addView(ImageView(context).apply { setImageResource(R.drawable.leaf) }, LinearLayout.LayoutParams(0, Ui.dp(context, 230), 1.6f).apply { marginStart = Ui.dp(context, 24) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+                if (across) addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.END
+                    addView(ImageView(context).apply { setImageResource(R.drawable.leaf) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
+            if (!across) addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END; topMargin = Ui.dp(context, 3) })
         }
         val files = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -166,6 +176,7 @@ class HomeActivity : Activity() {
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
             part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
+            part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it.", 15f, Ui.dim), Ui.button(context, "Report a bug") { reportBug() }.apply { Ui.paint(this, Ui.card) }, Ui.blue)
             below(Ui.row(context, shareSonic, shareGarden), 10)
         }
         backdrop = Backdrop(this, Page.HOME.color)
@@ -219,7 +230,8 @@ class HomeActivity : Activity() {
         Fly.blink(chosen) {
             if (!here) return@blink
             music.fade()
-            wipe.over(stay = true) { if (here) start() }
+            // The player comes back to the main menu, also from the level select.
+            wipe.over(stay = true) { if (here) { start(); show(Page.HOME) } }
         }
     }
 
@@ -248,6 +260,39 @@ class HomeActivity : Activity() {
             setPadding(pad, pad, pad, pad)
             addView(content, LinearLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels - 2 * pad, Ui.dp(context, most)), LinearLayout.LayoutParams.MATCH_PARENT))
         })
+    }
+
+    /** The creator's own pages. */
+    private fun links() = LinearLayout(this).apply {
+        Link.entries.forEachIndexed { i, link ->
+            addView(ImageView(context).apply {
+                setImageResource(link.icon)
+                contentDescription = link.title
+                Ui.paint(this, link.color)
+                val pad = Ui.dp(context, 11)
+                setPadding(pad + Ui.dp(context, 2), pad - Ui.dp(context, 1), pad, pad + Ui.dp(context, 1))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { if (link.address == null) say("The ${link.title} link is not set yet.") else visit(link.address) }
+                setOnFocusChangeListener { v, on -> v.animate().scaleX(if (on) 1.15f else 1f).scaleY(if (on) 1.15f else 1f).setDuration(if (Ui.moving) 120 else 0).start() }
+            }, LinearLayout.LayoutParams(Ui.dp(context, 54), Ui.dp(context, 50)).apply { if (i > 0) marginStart = Ui.dp(context, 6) })
+        }
+    }
+
+    private fun say(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun visit(address: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) } catch (_: ActivityNotFoundException) { say("There is no browser to open this link.") }
+    }
+
+    private fun reportBug() {
+        val last = Report.latest(this)?.let { if (it == Report.SONIC) Report.last(this, it)!!.let { r -> r + Crash.describe(this) + Crash.earlier(this, r) } else Report.last(this, it)!! }
+        val bug = BugReport(packageManager.getPackageInfo(packageName, 0).versionName ?: "", last)
+        if (bug.cut) {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Emerald Garden report", last))
+            say("The report is too long for the link. All of it is copied, so you can paste it into the issue.")
+        }
+        visit(bug.address)
     }
 
     private fun title(text: String, vararg last: View) = Ui.slab(this, Ui.red) {

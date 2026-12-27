@@ -47,11 +47,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override val song get() = jukebox.want
     @Volatile override var graphics = GardenGraphics(); private set
     private lateinit var focus: GardenFocus
+    @Volatile private var lastSharp = 0f
     /** Open the garden again after this visit, as another character. */
     private var comeBack = false
     private var sent = Hero.SONIC
-    /** Go on to a level after the garden, else to the home screen. The buttons change it. */
-    private var thenPlay = false
     private var disc: ParcelFileDescriptor? = null
     private var discName = ""
     private var panel: GardenPanel? = null
@@ -110,7 +109,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
         jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
-        thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false)
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
         thread(name = "dolphin", block = ::play)
@@ -140,7 +138,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 guide.onField()
                 camera.onField(guide.walking)
                 jukebox.onField(guide.walking)
-                Dolphin.setFocus(if (guide.walking && graphics.look.blur != Blur.OFF) focus.distance() else 0f)
+                val sharpAt = if (guide.walking && graphics.look.blur != Blur.OFF) focus.distance() else 0f
+                if (sharpAt > 0f) lastSharp = sharpAt
+                Dolphin.setFocus(sharpAt)
                 care.getAndSet(null)?.let(::careForAll)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
@@ -223,7 +223,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         choices.edit().putString("hero", hero.id).remove("trying").commit()
     }
 
-    override fun changeNow() { comeBack = true; thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false); end() }
+    override fun changeNow() { comeBack = true; end() }
 
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
@@ -252,18 +252,17 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         }
     }
 
-    /** To the next level or back to the home screen. */
+    /** Back to the main menu, which waits below, or into the garden again as another character. */
     private fun goOn() {
         if (isFinishing) return
         if (quitting) choices.edit().remove("trying").remove("trying graphics").commit()
-        if (comeBack) App.gardenAgain(this, chosenHero, thenPlay) else if (thenPlay) App.play(this)
+        if (comeBack) App.gardenAgain(this, chosenHero)
         finish()
     }
 
-    override val nextLevel get() = if (App.hasGame(this)) ({ comeBack = false; thenPlay = true; end() }) else null
     override var swapScreens: (() -> Unit)? = null
     override fun shareResults() = share(report())
-    override fun quit() { comeBack = false; thenPlay = false; end() }
+    override fun quit() { comeBack = false; end() }
 
     override val quitHint get() = if (guide.phase == GardenPhase.CHAO_WORLD) "Press back again to save and quit" else super.quitHint
 
@@ -352,7 +351,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private fun askToQuit(problem: String) {
         if (isFinishing) return
         AlertDialog.Builder(this).setTitle("Your garden is not saved").setMessage(problem)
-            .setPositiveButton("Keep playing") { _, _ -> comeBack = false; thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false) }.setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
+            .setPositiveButton("Keep playing") { _, _ -> comeBack = false }.setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
     }
 
     override fun cover(context: Context) = LoadingCover(context).also { cover = it; it.with(chosenHero).show(coverText()) }
@@ -368,7 +367,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Profile: ${profile.id}")
             appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
             appendLine("Graphics: $graphics")
-            appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows" })
+            appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows, sharp at %.1f".format(lastSharp) })
             appendLine("Song: ${song?.let { "$it, ${Songs.title(it)}" } ?: "the garden's own"}")
             appendLine("Memory card: $cardFiles files at the start")
             appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to the game, ${guide.stock} still carried, ${journal.pending.size} waiting now")
@@ -460,8 +459,6 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         /** How many video fields lie between two looks at the chao. */
         private const val CHAO_FIELDS = 30L
         const val PROFILE = "sa2b-gamecube-usa.json"
-        /** Go on to the next level once the garden is saved. */
-        const val EXTRA_THEN_PLAY = "then play"
         const val EXTRA_GRAPHICS = "graphics"
         /** Show the picture 16:9. */
         const val EXTRA_WIDE = "wide"
