@@ -308,8 +308,8 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | 0. Risk tests | Three throwaway tests: Genesis core on ARM64; Dolphin opening the garden as Sonic; adding one animal and one crystal to Sonic’s inventory | Each test has a written result with measured speed, and the core and garden approach are chosen |
 | 1. One loop | Sonic 2’s nine acts without a boss, plain slots, checkpoint banking, cheats menu, garden trip and return | Every item in the first milestone passes on the Thor |
 | 2. Companion screen | Home screen (level select, random, Chao Garden), final layout, menu music, naming a chao, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
-| 3. Full Sonic 2 and Sonic Advance 2 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
-| 4. Remaining four games | Sonic 1, Sonic 3, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
+| 3. Full Sonic 2, Sonic 3 and Sonic Advance 2 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
+| 4. Remaining three games | Sonic 1, Sonic Advance 1 and Sonic Advance 3 | Each game ships only with a complete, tested profile |
 | 5. Release | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
 
 A native garden to replace Dolphin is a separate later project. Consider it only if garden start time or performance is still a problem after phase 3.
