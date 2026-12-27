@@ -20,6 +20,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         val pending: List<Item> = emptyList(), val rings: Int = 0, val attempts: Map<String, Snapshot> = emptyMap(),
         val visit: Visit? = null, val lastCleared: String? = null, val special: List<Item> = emptyList(), val emblems: Int = 0,
         val bank: Int = 0, val recent: List<String> = emptyList(), val cleared: Set<String> = emptySet(),
+        val knockedOut: Set<String> = emptySet(),
     )
     private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>)
 
@@ -42,6 +43,11 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
     /** Every act cleared at least once. */
     val cleared: Set<String> get() = read().cleared
 
+    /** The acts cleared since the random list last began anew. */
+    val knockedOut: Set<String> get() = read().knockedOut
+    /** Puts [acts] back on the random list. */
+    fun newRound(acts: Collection<String>) = change { it.copy(knockedOut = it.knockedOut - acts.toSet()) }
+
     /** The acts played, the latest last, each once. */
     val recent: List<String> get() = read().recent
 
@@ -58,6 +64,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
     fun actCleared(act: String, items: List<Item>, rings: Int, won: Item? = null) = change {
         it.copy(
             pending = it.pending + items, rings = minOf(maxRings, it.rings + rings), attempts = it.attempts - act, lastCleared = act, cleared = it.cleared + act,
+            knockedOut = it.knockedOut + act,
             special = it.special + listOfNotNull(won), emblems = minOf(maxEmblems, it.emblems + 1),
         )
     }
@@ -99,6 +106,9 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         if (!file.exists()) return State()
         val root = JSONObject(file.readText())
         val attempts = root.getJSONObject("attempts")
+        // Missing in a journal from version 0.14 or older. It knew only the last act cleared and which ones were played, so give those the benefit of the doubt.
+        val cleared = root.optJSONArray("cleared")?.strings()?.toSet() ?: root.optString("lastCleared").ifEmpty { null }
+            ?.let { last -> root.optJSONArray("recent")?.strings().orEmpty().filter { !attempts.has(it) }.toSet() + last }.orEmpty()
         return State(
             root.getJSONArray("pending").strings().map(Item::parse),
             // The rings are missing in a journal from version 0.5 or older.
@@ -111,9 +121,9 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             // These two are missing in a journal from version 0.8 or older.
             root.optInt("bank"),
             root.optJSONArray("recent")?.strings() ?: listOfNotNull(root.optString("lastCleared").ifEmpty { null }),
-            // Missing in a journal from version 0.14 or older. It knew only the last act cleared and which ones were played, so give those the benefit of the doubt.
-            root.optJSONArray("cleared")?.strings()?.toSet() ?: root.optString("lastCleared").ifEmpty { null }
-                ?.let { last -> root.optJSONArray("recent")?.strings().orEmpty().filter { !attempts.has(it) }.toSet() + last }.orEmpty(),
+            cleared,
+            // Missing in a journal from version 0.18 or older. What was cleared by then is off the list already.
+            root.optJSONArray("knockedOut")?.strings()?.toSet() ?: cleared,
         )
     }
 
@@ -129,6 +139,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             .put("bank", s.bank)
             .put("recent", JSONArray(s.recent))
             .put("cleared", JSONArray(s.cleared.toList()))
+            .put("knockedOut", JSONArray(s.knockedOut.toList()))
             .put("attempts", JSONObject(s.attempts.mapValues { it.value.toJson() }))
         s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)
             .put("special", JSONArray(it.special.map(Item::toString)))) }

@@ -13,7 +13,8 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 ## Play
 
 - The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Files and settings**.
-- The first level ever is Emerald Hill Act 1. A random level is never one of the last 5 you played.
+- The first level ever is Emerald Hill Act 1. After that, random levels are a knockout: each one you clear is off the list,
+  and none comes back until you have done them all. The level select marks them with a ✓.
 - **Level select** shows all 20 acts. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
   never comes up at random and opens once Wing Fortress is cleared.
 - Acts with a boss end when you beat it.

@@ -262,6 +262,20 @@ class HaulTest {
         assertEquals(listOf("b", "c", "a"), Journal(file).recent)
     }
 
+    @Test fun clearingKnocksALevelOffTheListUntilItBeginsAnew() {
+        val file = File(folder.root, "journal")
+        file.writeText("""{"pending":[],"attempts":{},"lastCleared":"a","cleared":["a","b"]}""")
+        val journal = Journal(file)
+        assertEquals("from an older version", setOf("a", "b"), journal.knockedOut)
+        journal.levelStarted("c")
+        assertEquals("only played", setOf("a", "b"), journal.knockedOut)
+        journal.actCleared("c", emptyList(), 0, null)
+        journal.actCleared("other game", emptyList(), 0, null)
+        journal.newRound(listOf("a", "b", "c"))
+        assertEquals(setOf("other game"), Journal(file).knockedOut)
+        assertEquals("they stay open in the level select", setOf("a", "b", "c", "other game"), Journal(file).cleared)
+    }
+
     @Test fun remembersWhichLevelsWereCleared() {
         val file = File(folder.root, "journal")
         val journal = Journal(file)

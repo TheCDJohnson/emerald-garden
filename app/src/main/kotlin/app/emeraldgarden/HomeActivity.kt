@@ -88,7 +88,7 @@ class HomeActivity : Activity() {
     private lateinit var shareSonic: TextView
     private var rom: Rom? = null
     private var profile: Profile? = null
-    private var listed: Pair<Profile?, Set<String>>? = null
+    private var listed: Triple<Profile?, Set<String>, Set<String>>? = null
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
     private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple) }
@@ -258,15 +258,15 @@ class HomeActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (page == Page.HOME) @Suppress("DEPRECATION") super.onBackPressed() else go(Page.HOME) }
 
-    /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. */
-    private fun listLevels(p: Profile?, cleared: Set<String>) {
+    /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */
+    private fun listLevels(p: Profile?, cleared: Set<String>, out: Set<String>) {
         levels.removeAllViews()
         if (p == null) { levels.below(title("Level select"), 0); return }
         levels.below(title("Level select", Ui.text(this, "${p.acts.count { it.key in cleared }} / ${p.acts.size}", 19f, Ui.accent, true)
             .apply { contentDescription = "${p.acts.count { it.key in cleared }} of ${p.acts.size} levels cleared" }), 0)
         levels.below(Ui.slab(this, Ui.accent) {
             below(Ui.text(context, p.title, 18f, Ui.accent, true), 0)
-            below(Ui.text(context, "Clear a level once to play it here whenever you like. Random level brings you the new ones.", 14f, Ui.dim), 0)
+            below(Ui.text(context, "Clear a level to play it here whenever you like. Random level leaves out the ones with a ✓ until you have done them all.", 14f, Ui.dim), 0)
         }, 8)
         val zones = p.acts.groupBy { it.zoneName }.map { (zone, acts) ->
             val color = Color.parseColor(acts.first().color)
@@ -274,7 +274,7 @@ class HomeActivity : Activity() {
             Ui.slab(this, if (open) color else Ui.card) {
                 setPadding(Ui.dp(context, 11), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 8))
                 below(Ui.text(context, zone, 16f, if (open) Ui.ink else LOCKED, true).apply { maxLines = 1 }, 0)
-                below(Ui.row(context, *acts.map { act -> levelButton(p, act, if (acts.size == 1) "Play" else act.actName, p.open(act, cleared), color) }.toTypedArray()), 4)
+                below(Ui.row(context, *acts.map { act -> levelButton(p, act, if (acts.size == 1) "Play" else act.actName, p.open(act, cleared), act.key in out, color) }.toTypedArray()), 4)
             }
         }
         val across = if (Ui.wide(this)) 3 else 2
@@ -283,11 +283,11 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun levelButton(p: Profile, act: Act, label: String, open: Boolean, color: Int) = Ui.button(this, label) {}.apply {
+    private fun levelButton(p: Profile, act: Act, label: String, open: Boolean, out: Boolean, color: Int) = Ui.button(this, if (open && out) "$label ✓" else label) {}.apply {
         textSize = 14f
         setPadding(Ui.dp(context, 4), paddingTop, Ui.dp(context, 6), paddingBottom)
         Ui.paint(this, if (open) color else Ui.card)
-        contentDescription = act.name + if (open) "" else ", locked"
+        contentDescription = act.name + if (!open) ", locked" else if (out) ", done" else ""
         if (open) return@apply setOnClickListener { leave(this) { App.play(this@HomeActivity, act.key) } }
         setTextColor(LOCKED)
         text = SpannableString("${label.uppercase()}  ").apply {
@@ -375,7 +375,11 @@ class HomeActivity : Activity() {
         play.show(if (firstDone || p == null) "Random level" else "Play", when {
             p == null -> "Add your Sonic 2 to play."
             !firstDone -> "Your first level is ${p.firstAct.name}."
-            else -> "A random act from your games."
+            else -> when (val left = LevelPicker.left(p, journal.knockedOut).size) {
+                0 -> "You did them all. The list starts over."
+                1 -> "One level left on your list."
+                else -> "One of the $left levels left on your list."
+            }
         }, p != null)
         val cleared = journal.cleared
         pick.show("Level select", if (p == null) "Add your Sonic 2 to play." else "${p.acts.count { it.key in cleared }} of ${p.acts.size} levels cleared.", p != null)
@@ -384,7 +388,8 @@ class HomeActivity : Activity() {
             waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
             else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
         }, disc != null)
-        if (listed != (p to cleared)) { listed = p to cleared; listLevels(p, cleared) }
+        val out = journal.knockedOut
+        if (listed != Triple(p, cleared, out)) { listed = Triple(p, cleared, out); listLevels(p, cleared, out) }
         sonicText.text = rom?.let { "${it.title}\n${it.version}" } ?: "None yet. Use your own copy, as .md, .gen, .bin or a ZIP."
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."
         saveText.text = garden.describe()

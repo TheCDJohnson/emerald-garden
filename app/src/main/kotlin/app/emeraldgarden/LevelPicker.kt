@@ -2,17 +2,24 @@ package app.emeraldgarden
 
 import kotlin.random.Random
 
-/** Chooses what to play. The very first playthrough always begins with the profile's first act, and every level after it is random. */
+/**
+ * Chooses what to play. The very first playthrough always begins with the profile's first act. After that it is a
+ * knockout: a random act that is still on the list, and clearing it takes it off. Once the list is empty all acts are back.
+ */
 object LevelPicker {
+    /** The acts still to do, when the ones in [done] are off the list. */
+    fun left(profile: Profile, done: Set<String>): List<Act> = profile.acts.filter { it.random && it.key !in done }
+
     /**
-     * A random act that is none of the last [apart] in [recent], which has the latest last, and none of [skipped], the
-     * ones the player just turned down. If that leaves nothing, only the last of [skipped] stays out, and then the
-     * oldest of [recent] come back first.
+     * A random act that is not in [done]. Among those it is none of the last [apart] in [recent], which has the latest
+     * last, and none of [skipped], the ones the player just turned down. If that leaves nothing, only the last of
+     * [skipped] stays out, and then the oldest of [recent] come back first, and at the very end the last of [skipped] too.
      */
-    fun next(profile: Profile, firstLevelDone: Boolean, recent: List<String>, apart: Int, skipped: List<String> = emptyList(), random: Random = Random): Act {
+    fun next(profile: Profile, firstLevelDone: Boolean, done: Set<String>, recent: List<String>, apart: Int, skipped: List<String> = emptyList(), random: Random = Random): Act {
         if (!firstLevelDone) return profile.firstAct
+        val list = left(profile, done).ifEmpty { left(profile, emptySet()) }
         val played = recent.takeLast(apart)
-        val without = listOf(played + skipped) + (0..played.size).map { played.drop(it) + skipped.takeLast(1) }
-        return without.map { out -> profile.acts.filter { it.random && it.key !in out } }.first { it.isNotEmpty() }.random(random)
+        val without = listOf(played + skipped) + (0..played.size).map { played.drop(it) + skipped.takeLast(1) } + listOf(emptyList())
+        return without.map { out -> list.filter { it.key !in out } }.first { it.isNotEmpty() }.random(random)
     }
 }

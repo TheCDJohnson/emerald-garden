@@ -248,15 +248,15 @@ The app opens on a home screen with three ways to play: play a random level, cho
 | Choice | What it does |
 | --- | --- |
 | Level select | Shows every level of every Sonic game the user has added, grouped by game and zone. Levels the player has cleared can be chosen. The others are greyed out |
-| Random level | Starts one act at random from all added games |
+| Random level | Starts an act at random that is still on the knockout list, from all added games |
 | Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
 
 - **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music can be switched off.
-- Random never picks one of the last 5 levels played.
-- A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled.
+- Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.
+- A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled, nor can the last one on the list.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
 - A picked or random level starts at its beginning with empty slots, and follows the same drop, checkpoint and garden rules as any other level.
 - A level started from here never overwrites the player’s progress in that game’s normal playthrough.

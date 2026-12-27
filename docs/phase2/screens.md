@@ -5,7 +5,7 @@ music are from 0.15 and 0.16 and not yet tested there.**
 
 ## Home screen
 
-- **Random level** starts a random act. Until the first act is cleared it is called **Play** and starts Emerald Hill Act 1.
+- **Random level** starts a random act that is still on the knockout list (`knockedOut` in the journal). An empty list begins anew at the next pick. Until the first act is cleared it is called **Play** and starts Emerald Hill Act 1.
 - **Level select** shows the acts in the profile of the added game, by zone. Cleared acts can be played, the others are greyed out with a lock.
   A chosen act counts as played for the random choice. The journal keeps the cleared acts. One from before 0.15 has no such list, so there the
   last cleared act counts, and those of the last 30 played that were not left with an attempt unfinished.

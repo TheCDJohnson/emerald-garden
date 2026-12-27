@@ -9,6 +9,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import android.widget.Toast
 import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.Snapshot
@@ -79,8 +80,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun chosen(p: Profile): Act? = p.acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) && p.open(it, journal.cleared) }?.also { journal.levelStarted(it.key) }
 
     /** Chooses the next act and notes it as played. */
-    private fun pick(p: Profile): Act =
-        LevelPicker.next(p, journal.lastCleared != null, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
+    private fun pick(p: Profile): Act {
+        if (LevelPicker.left(p, journal.knockedOut).isEmpty()) journal.newRound(p.acts.map { it.key })
+        return LevelPicker.next(p, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
+    }
+
+    /** True when the list has a level to do besides [act]. */
+    private fun others(act: Act) = profile?.let { p -> LevelPicker.left(p, journal.knockedOut).let { left -> left.isEmpty() || left.any { it.key != act.key } } } == true
 
     override fun onSurface(surface: Surface?) = Core.surface(surface)
 
@@ -129,7 +135,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         when (s.phase) {
             LevelPhase.GAME_OVER -> show(gameOverPage(s))
             LevelPhase.STUCK -> show(EndPage("The level did not start", "Please share the results from the home screen.", listOf("Back to the home screen" to ::home)))
-            LevelPhase.BROKEN -> show(brokenPage())
+            LevelPhase.BROKEN -> show(brokenPage(s))
             else -> Unit
         }
         report()
@@ -150,12 +156,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun gameOverPage(s: LevelStatus) = EndPage(
         "Game over", if (s.slots.isEmpty()) "No items were safe." else "The items from your last checkpoint are safe for your next try at this act.",
-        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 
-    private fun brokenPage() = EndPage(
+    private fun brokenPage(s: LevelStatus) = EndPage(
         "Sonic 2 stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",
-        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 
     private fun show(page: EndPage?) {
@@ -194,6 +200,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun reroll() {
         val s = status ?: return
         if (s.phase != LevelPhase.PLAYING) return
+        if (!others(s.act)) return Toast.makeText(this, "This is the last level on your list. Clear it, and all of them are back.", Toast.LENGTH_LONG).show()
         if (!playing) journal.levelSkipped(s.act.key)
         skipped += s.act.key
         val act = pick(profile ?: return)

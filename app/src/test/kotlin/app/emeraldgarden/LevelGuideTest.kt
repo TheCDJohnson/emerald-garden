@@ -247,8 +247,8 @@ class LevelGuideTest {
     }
 
     @Test fun onlyTheVeryFirstLevelIsFixed() {
-        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, emptyList(), 5, random = Random(it))) }
-        val first = (1..500).map { LevelPicker.next(p, true, emptyList(), 5, random = Random(it)).key }.toSet()
+        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, emptySet(), emptyList(), 5, random = Random(it))) }
+        val first = (1..500).map { LevelPicker.next(p, true, emptySet(), emptyList(), 5, random = Random(it)).key }.toSet()
         assertEquals("Death Egg has no enemies, so it does not come up", p.acts.filter { it.name != "Death Egg" }.map { it.key }.toSet(), first)
     }
 
@@ -263,9 +263,38 @@ class LevelGuideTest {
     @Test fun noLevelComesBackWithinFive() {
         val random = Random(3)
         val played = mutableListOf<String>()
-        repeat(2000) { played += LevelPicker.next(p, true, played, 5, random = random).key }
+        repeat(2000) { played += LevelPicker.next(p, true, emptySet(), played, 5, random = random).key }
         assertTrue(played.windowed(6).all { it.toSet().size == 6 })
         assertEquals("all of them still come up", p.acts.count { it.random }, played.toSet().size)
+    }
+
+    /** As the app does it: clearing knocks out, and an empty list begins anew. */
+    @Test fun everyLevelComesOnceBeforeAnyComesBack() {
+        val all = p.acts.filter { it.random }.map { it.key }.toSet()
+        for (seed in 1..50) {
+            val random = Random(seed)
+            val played = mutableListOf(p.firstAct.key)
+            var done = setOf(p.firstAct.key)
+            repeat(all.size * 4 - 1) {
+                if (LevelPicker.left(p, done).isEmpty()) done = emptySet()
+                val act = LevelPicker.next(p, true, done, played, 5, random = random).key
+                assertFalse(act in done)
+                played += act
+                done = done + act
+            }
+            played.chunked(all.size).forEach { assertEquals(all, it.toSet()) }
+            assertTrue("also not right after the list began anew", played.windowed(6).all { it.toSet().size == 6 })
+        }
+    }
+
+    @Test fun aLevelLeftUnfinishedStaysOnTheList() {
+        val keys = p.acts.filter { it.random }.map { it.key }
+        val done = keys.drop(2).toSet()
+        // Two are left. The one played last waits, and the other comes.
+        assertEquals(keys[1], LevelPicker.next(p, true, done, listOf(keys[0]), 5).key)
+        assertEquals(keys[0], LevelPicker.next(p, true, done, listOf(keys[0], keys[1]), 5, listOf(keys[1])).key)
+        // Only one is left, so it comes again whatever happened to it.
+        assertEquals(keys[0], LevelPicker.next(p, true, done + keys[1], listOf(keys[0]), 5, listOf(keys[0])).key)
     }
 
     @Test fun rerollsGoThroughWhatIsLeftBeforeAnythingComesBack() {
@@ -274,13 +303,13 @@ class LevelGuideTest {
         for (seed in 1..100) {
             val random = Random(seed)
             val skipped = mutableListOf<String>()
-            repeat(keys.size - 5) { skipped += LevelPicker.next(p, true, recent, 5, skipped, random).key }
+            repeat(keys.size - 5) { skipped += LevelPicker.next(p, true, emptySet(), recent, 5, skipped, random).key }
             assertEquals("each of the others once", keys.drop(5).toSet(), skipped.toSet())
-            val again = LevelPicker.next(p, true, recent, 5, skipped, random).key
+            val again = LevelPicker.next(p, true, emptySet(), recent, 5, skipped, random).key
             assertTrue("still none of the last five, and not the one just turned down", again !in recent && again != skipped.last())
         }
         // More levels to keep apart than there are.
-        assertEquals(keys.first(), LevelPicker.next(p, true, keys, 50).key)
+        assertEquals(keys.first(), LevelPicker.next(p, true, emptySet(), keys, 50).key)
     }
 
     @Test fun skyChasePaysForEveryEnemyThoughTheyHaveNoNumbers() {

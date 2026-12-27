@@ -24,7 +24,7 @@ class HaulConfig(json: String) {
     val maxEmblems = root.getInt("maxEmblems")
     /** How long the page after an act waits before it goes to the garden by itself. */
     val gardenCountdownSeconds = root.getDouble("gardenCountdownSeconds")
-    /** A random level is never one of this many played last. */
+    /** A random level is none of this many played last, as long as the list of levels to do has others. */
     val levelsBeforeRepeat = root.getInt("levelsBeforeRepeat")
     /** A level that was left sooner than this does not count as played. */
     val playedAfterSeconds = root.getInt("playedAfterSeconds")
