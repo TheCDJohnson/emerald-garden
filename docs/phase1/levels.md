@@ -45,7 +45,8 @@ he stood, and further back if he dies there again.
 
 ## Acts
 
-Counts, checkpoints, start and signpost come from the object layouts. Acts with a boss and Sky Chase are left out.
+Counts, checkpoints, start and signpost come from the object layouts. All 20 acts are in, since 0.15. The new
+ones are UNVERIFIED: read from source code, not yet seen running.
 
 | Act | Enemies |
 | --- | --- |
@@ -58,5 +59,24 @@ Counts, checkpoints, start and signpost come from the object layouts. Acts with 
 | Oil Ocean 1 | 22 |
 | Metropolis 1 | 34 |
 | Metropolis 2 | 31 |
+| Emerald Hill 2 | 29 |
+| Chemical Plant 2 | 5 |
+| Aquatic Ruin 2 | 53 |
+| Casino Night 2 | 6 |
+| Hill Top 2 | 23 |
+| Mystic Cave 2 | 20 |
+| Oil Ocean 2 | 28 |
+| Metropolis 3 | 58 |
+| Sky Chase | 52 |
+| Wing Fortress | 10 |
+| Death Egg | 0 |
 
-Every enemy drops one item, so Casino Night gives at most 2.
+Every enemy drops one item, so Casino Night Act 1 gives at most 2. Bosses drop nothing.
+
+### Acts that work differently
+
+- **Sky Chase:** its enemies have no spawn ID, so each defeat counts once (`enemiesHaveIds`). Sonic always stands on the plane, so Invincible
+  Sonic puts him back above it (`carrier`). The turtles themselves cannot be destroyed, only their riders.
+- **Sky Chase and Wing Fortress** go on to the next act without counting the score.
+- **Death Egg** ends in the game's ending (mode `0x20`), which counts as cleared. The game does not come back from there, so the app loads the state
+  from the start of the act before it starts another level. It has no enemies, so it is not in the random choice (`random`).

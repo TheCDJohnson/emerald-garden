@@ -139,6 +139,31 @@ class ChaoTest {
         focus.turn(1)
     }
 
+    @Test fun givesAChaoANewName() {
+        chao(0, "Momo")
+        chao(1, "Abcdefg")
+        val (momo, other) = reader.read().all
+        val untouched = ram.ram.toMap()
+        assertTrue(reader.rename(other.id, "Bo 2"))
+        assertEquals(listOf("Momo", "Bo 2"), reader.read().all.map { it.name })
+        // Nothing but the seven letters changed.
+        assertEquals((0..6).map { record(1) + 0x12 + it }.toSet(), ram.ram.filter { (at, v) -> (untouched[at] ?: 0) != v }.keys)
+        assertTrue(reader.rename(momo.id, "Sapphir"))
+        assertEquals("Sapphir", reader.read().all[0].name)
+    }
+
+    @Test fun refusesABadNameOrAChaoThatLeft() {
+        chao(0, "Momo")
+        val momo = reader.read().all[0]
+        for (bad in listOf("", "   ", "Eightlet", "\u00C9t\u00E9")) assertFalse(bad, reader.rename(momo.id, bad))
+        // Another chao has its place now.
+        ram.write(record(0) + 0x9C, 77, 4)
+        assertFalse(reader.rename(momo.id, "Bo"))
+        ram.write(record(0) + 0x80, 0, 1)
+        assertFalse(reader.rename(momo.id, "Bo"))
+        assertEquals('M'.code - 0x20, ram.u8(record(0) + 0x12))
+    }
+
     @Test fun knowsTheGamesLetters() {
         assertEquals("Chao 1!", ChaoReader.name("Chao 1!".map { if (it == ' ') 0x5F else it.code - 0x20 }))
         assertEquals("\u00C9t\u00E9", ChaoReader.name(listOf(0xC9 - 0x60, 't'.code - 0x20, 0xE9 - 0x60)))

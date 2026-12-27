@@ -75,8 +75,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         return if (wide) copy else own
     }
 
-    /** The act picked on the home screen. The very first playthrough has its fixed level. */
-    private fun chosen(p: Profile): Act? = p.acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) && journal.lastCleared != null }?.also { journal.levelStarted(it.key) }
+    /** The act picked on the home screen, one that is open there. */
+    private fun chosen(p: Profile): Act? = p.acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) && p.open(it, journal.cleared) }?.also { journal.levelStarted(it.key) }
 
     /** Chooses the next act and notes it as played. */
     private fun pick(p: Profile): Act =
@@ -96,7 +96,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             LevelPhase.GAME_OVER -> "Game over"
             LevelPhase.STUCK -> "The level did not start"
             LevelPhase.BROKEN -> "Sonic 2 stopped working"
-        }, working = s == null || s.phase == LevelPhase.STARTING)
+        }, working = s == null || s.phase == LevelPhase.STARTING, color = s?.act?.color)
     }
 
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {

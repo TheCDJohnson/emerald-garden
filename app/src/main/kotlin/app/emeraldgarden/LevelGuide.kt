@@ -57,16 +57,20 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var lastCount = 0
     private var still = 0
 
-    /** Goes to [act], from power-on or from the end of another act. */
-    fun start(act: Act) {
+    /** The game went on to its ending, and does not come back from there by itself. */
+    var ended = false; private set
+
+    /** Goes to [act], from power-on or from the end of another act. [loaded] tells that the app just put the game back to the start of the last one. */
+    fun start(act: Act, loaded: Boolean = false) {
         this.act = act
         val wasPlaying = phase == LevelPhase.PLAYING
         phase = LevelPhase.STARTING
         asked = false
         frames = 0
+        ended = false
         // After an act the game is about to load its own next one. Ask before it gets there.
         // An act given up while its title card is still up is different: the game is loading it and would forget the request, so it waits.
-        if (mode() == p.levelMode && !(titleCard() && wasPlaying)) ask()
+        if (mode() == p.levelMode && !(titleCard() && (wasPlaying || loaded))) ask()
     }
 
     /** The app put the game back to the start of the act. */
@@ -123,12 +127,13 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         still = 0
         defeated = 0
         rings = 0
-        cheat.reset()
+        cheat.reset(act.carrier)
     }
 
     private fun playing() {
         val mode = mode()
         if (mode == p.specialStageMode) { primed = false; return }
+        if (mode == p.endingMode && act.next == Profile.ENDING) { ended = true; return end(LevelPhase.CLEARED) }
         if (mode != p.levelMode) return end(LevelPhase.GAME_OVER)
         // The game picks the next act only once the score has been counted.
         if (!inAct()) {
@@ -190,6 +195,11 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         when {
             id !in p.enemyIds -> log("not on the list: $where")
             status and p.byPlayer == 0 -> log("blew itself up: $where")
+            spawn == 0 && !act.enemiesHaveIds -> {
+                defeated++
+                log("defeated $where")
+                events.enemyDefeated(NO_ID + defeated)
+            }
             // Without a spawn ID it cannot be told from others, and could pay for ever.
             spawn == 0 -> log("no spawn ID: $where")
             else -> {
@@ -201,6 +211,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     }
 
     private companion object {
+        /** Above every spawn ID. */
+        const val NO_ID = 0x1000
         const val START_EVERY = 30
         const val START_HELD = 4
         /** One minute of the game's time. */
@@ -219,8 +231,11 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
     private val safe = ArrayDeque<Place>()
     private var frame = 0
     private var lastRescue = -RESCUE_GAP
+    private var carrier = 0
 
-    fun reset() {
+    /** [carrier] is the object the player rides through the act, or 0. */
+    fun reset(carrier: Int) {
+        this.carrier = carrier
         safe.clear()
         lastRescue = frame - RESCUE_GAP
     }
@@ -247,7 +262,7 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
     private fun rescue(): Boolean {
         // Dead again right after a rescue means that place was not safe. Go further back.
         if (frame - lastRescue < RESCUE_GAP && safe.size > 1) safe.removeLast()
-        val place = safe.lastOrNull() ?: return false
+        val place = onCarrier() ?: safe.lastOrNull() ?: return false
         lastRescue = frame
         val o = p.player
         ram.write(o.x, place.x, 2)
@@ -264,7 +279,16 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
         return true
     }
 
+    /** Just above what carries the player. Every object keeps its place where the player does. */
+    private fun onCarrier(): Place? {
+        if (carrier == 0) return null
+        val o = p.player
+        val at = (0 until p.slots).map { p.tableStart + it * p.stride }.firstOrNull { ram.u8(it + p.idOffset) == carrier } ?: return null
+        return Place(ram.u16(at + o.x - o.base), ram.u16(at + o.y - o.base) - ABOVE_CARRIER, ram.u16(o.artTile), ram.u16(o.solidBits))
+    }
+
     private companion object {
+        const val ABOVE_CARRIER = 0x30
         const val REMEMBER_EVERY = 15
         const val PLACES = 8
         const val RESCUE_GAP = 120

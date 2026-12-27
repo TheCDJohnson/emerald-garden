@@ -24,15 +24,17 @@ interface GardenActions {
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
     fun shareResults()
+    /** Gives chao [id] the name [name]. */
+    fun rename(id: String, name: String)
 }
 
 /** The second screen during a garden visit: a chao's stats, what Sonic brings, and the ways out. */
 @SuppressLint("ViewConstructor")
 class GardenPanel(context: Context, private val emblems: Int, private val actions: GardenActions) : FrameLayout(context) {
     private val tally = Tally(context)
-    private val phase = Ui.text(context, "Getting Dolphin ready", 20f, Ui.accent, true)
-    private val problem = Ui.text(context, "", 14f, Ui.warn, true).apply { visibility = GONE }
-    private val chao = ChaoCard(context)
+    private val phase = Ui.text(context, "Getting Dolphin ready", 18f, Ui.accent, true)
+    private val problem = Ui.text(context, "", 14f, Ui.warn).apply { visibility = GONE }
+    private val chao = ChaoCard(context) { naming.open(it); turn(naming) }
     private val row = ItemRow(context)
     private val items = Ui.text(context, "", 14f, Ui.dim)
     private val next = Ui.button(context, SKIP, true) { actions.nextLevel?.invoke() }
@@ -40,32 +42,37 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
+    // It stands still, so the garden has the whole device.
+    private val backdrop = Backdrop(context, Ui.green, moves = false).also { addView(it) }
     private val visit = page()
     private val details = page()
+    private val naming: NamePage = NamePage(context, actions::rename) { turn(visit) }.also(::fit)
+    private val wipe = Wipe(context).also { addView(it) }
+    private val head = Ui.slab(context, Ui.red) { below(Ui.spread(context, phase, tally), 0); below(problem, 2) }
+
+    private var news: View = visit
 
     init {
-        setBackgroundColor(Ui.background)
         // The game has the buttons.
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         val gap = Ui.dp(context, 8)
-        val news = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; below(row, 0); below(items, 2) }
+        val news = Ui.slab(context, Ui.blue) { below(row, 0); below(items, 2) }.also { this.news = it }
         visit.apply {
-            below(Ui.spread(context, phase, tally), 0)
-            below(problem, 2)
+            below(head, 0)
             // Beside each other on a wide screen, else below each other.
             val wide = actions.swapScreens != null && Ui.wide(context)
             addView(LinearLayout(context).apply {
                 orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 val fill = LinearLayout.LayoutParams.MATCH_PARENT
                 addView(chao, if (wide) LinearLayout.LayoutParams(0, fill, 3f) else LinearLayout.LayoutParams(fill, 0, 1f))
-                addView(news, if (wide) LinearLayout.LayoutParams(0, fill, 2f).apply { marginStart = gap * 2 }
+                addView(news, if (wide) LinearLayout.LayoutParams(0, fill, 2f).apply { marginStart = gap }
                     else LinearLayout.LayoutParams(fill, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             addView(LinearLayout(context).apply {
                 val buttons = listOfNotNull(
                     if (actions.nextLevel != null) next to 1.25f else null, quit to 1.45f,
                     actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) to 0.9f },
-                    Ui.button(context, "More") { show(details) } to 0.9f,
+                    Ui.button(context, "More") { turn(details) } to 0.9f,
                 )
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
@@ -73,22 +80,25 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         }
         details.apply {
-            below(speed, 0)
-            below(saved, 2)
-            addView(ScrollView(context).apply { addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
-            below(Ui.row(context, Ui.button(context, "Back", true) { show(visit) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
+            below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
+            addView(ScrollView(context).apply { background = Slab(context, Ui.background, shadow = false); val pad = Ui.dp(context, 18); setPadding(pad, pad / 2, pad, pad / 2); addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+            below(Ui.row(context, Ui.button(context, "Back", true) { turn(visit) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }
         show(visit)
     }
 
-    private fun page() = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
+    private fun page() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; fit(this) }
+
+    private fun fit(page: View) {
         val pad = Ui.dp(context, 14)
-        setPadding(pad, pad, pad, pad)
-        this@GardenPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        page.setPadding(pad, pad, pad, pad)
+        addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    private fun show(page: View) { for (p in listOf(visit, details)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    /** Changes the page behind the bands. */
+    private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }
+
+    private fun show(page: View) { for (p in listOf(visit, details, naming)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
 
     fun show(s: GardenStatus) {
         tally.show(emblems, s.rings)
@@ -103,6 +113,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         row.show(s.waiting)
         items.text = s.items
         items.visibility = if (s.items.isEmpty()) GONE else VISIBLE
+        news.visibility = if (s.items.isEmpty() && s.waiting.isEmpty()) GONE else VISIBLE
         speed.text = "%.0f fps, %.0f%% speed".format(s.fps, s.speed)
         speed.setTextColor(if (here && s.speed < 97) Ui.warn else Ui.ink)
         saved.text = when {
@@ -114,5 +125,5 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         events.text = s.events.takeLast(60).reversed().joinToString("\n")
     }
 
-    private companion object { const val SKIP = "Skip garden" }
+    private companion object { const val SKIP = "Skip" }
 }

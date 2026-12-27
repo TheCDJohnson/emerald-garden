@@ -81,8 +81,10 @@ class Engine(
     private fun prepare(act: Act, kept: Snapshot) {
         this.act = act
         haul = Haul(config, Random.Default, kept)
+        val canLoad = hasStart
         hasStart = false
-        guide.start(act)
+        // The ending does not listen, so go back to where the last act began and on from there.
+        guide.start(act, loaded = guide.ended && canLoad && Core.load())
     }
 
     private fun log(text: String) {

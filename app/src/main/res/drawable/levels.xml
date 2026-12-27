@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A hill with a signpost on it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#2E9E6B" android:pathData="M3,42 C10,24 20,24 27,33 C32,27 41,28 45,42 Z" />
+    <path android:fillColor="#1E9E5C" android:pathData="M3,42 C10,24 20,24 27,33 C32,27 41,28 45,42 Z" />
     <path android:strokeColor="#ECF4F0" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M18,28 V8" />
-    <path android:fillColor="#4CD694" android:pathData="M18,7 H36 L31.5,12.5 L36,18 H18 Z" />
+    <path android:fillColor="#FFCE00" android:pathData="M18,7 H36 L31.5,12.5 L36,18 H18 Z" />
 </vector>

@@ -36,14 +36,16 @@ class ScreensTest {
     private val config = HaulConfig(File("../config/haul.json").readText())
     private val profile = Profile(File("../profiles/sonic2-genesis-rev00.json").readText())
 
-    private fun screen(size: Size, name: String, make: (Activity) -> View) {
+    private fun screen(size: Size, name: String, settle: Boolean = true, make: (Activity) -> View) {
         RuntimeEnvironment.setQualifiers("w${(size.width / size.density).toInt()}dp-h${(size.height / size.density).toInt()}dp-${(size.density * 160).toInt()}dpi")
         val host = Robolectric.buildActivity(Activity::class.java).setup().get()
-        check(host, size, name, make(host))
+        check(host, size, name, make(host), settle)
     }
 
-    private fun check(host: Activity, size: Size, name: String, view: View) {
+    private fun check(host: Activity, size: Size, name: String, view: View, settle: Boolean = true) {
         if (view.parent == null) host.setContentView(view)
+        // Lets everything finish flying in.
+        if (settle) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500))
         val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
         view.measure(exact(size.width), exact(size.height))
         view.layout(0, 0, size.width, size.height)
@@ -117,7 +119,7 @@ class ScreensTest {
                 override val nextLevel = if (game) ({}) else null
                 override fun quit() = Unit
                 override val swapScreens = {}
-                override fun shareResults() = Unit
+                override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
             }
             GardenPanel(c, 250, doors).apply {
                 show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), null), ""))
@@ -127,13 +129,18 @@ class ScreensTest {
             }
         }
         screen(size, "garden-loading") { c ->
-            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit })
+            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit })
                 .apply { show(garden(GardenPhase.CHOOSE_FILE, slots().take(4).map(Slot::item), null, "Sonic is bringing 4 items")) }
         }
     }
 
+    @Test fun naming() = sizes.forEach { size ->
+        screen(size, "naming") { c -> NamePage(c, { _, _ -> }, {}).apply { setBackgroundColor(Ui.green); val pad = Ui.dp(c, 14); setPadding(pad, pad, pad, pad); open(chao("a", "Momo", 1)) } }
+        screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }
+    }
+
     /** One moment of each animation, only to look at. */
-    @Test fun motion() = screen(bottom, "motion") { c ->
+    @Test fun motion() = screen(bottom, "motion", settle = false) { c ->
         SlotsView(c, config.slots) {}.apply {
             show(slots().map { it.copy(banked = false) }.take(7))
             show(slots().take(8).mapIndexed { i, s -> s.copy(banked = i < 4, serial = if (i < 4) s.serial else 50 + i) }, animate = true)
@@ -168,9 +175,10 @@ class ScreensTest {
         val journal = App.journal(app)
         journal.actCleared(profile.firstAct.key, slots().map(Slot::item), 152, Item(ItemType.FRUIT, "heart fruit"))
         page("home", null) { App.prefs(app).edit().putString("disc", "content://disc").putString("discName", "game.rvz").commit() }
-        val levels = page("home-levels", "Pick a level") {}
-        val last = find(levels, "Oil Ocean")
-        assertTrue(last != null)
+        for (name in listOf("Chemical Plant Act 1", "Chemical Plant Act 2", "Casino Night Act 1", "Sky Chase")) journal.actCleared(profile.acts.first { it.name == name }.key, emptyList(), 0, null)
+        val levels = page("home-levels", "Level select") {}
+        assertTrue(find(levels, "Death Egg") != null)
+        assertTrue(find(levels, "5 / 20") != null)
         page("home-files", "Files and settings") {}
         App.romFile(app).delete()
         File(app.filesDir, "journal.json").delete()

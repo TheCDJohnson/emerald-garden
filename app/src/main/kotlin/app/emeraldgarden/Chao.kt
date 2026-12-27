@@ -15,12 +15,11 @@ data class Chao(val id: String, val name: String, val egg: Boolean, val place: I
 /** All chao of the player, and which one Sonic holds. [known] is false when the records are not where the profile says. */
 class ChaoList(val all: List<Chao>, val held: String?, val known: Boolean = true)
 
-/** Reads the chao from the game's memory. Only reads, so it cannot harm a garden. Use it while the game stands still. */
+/** Reads the chao from the game's memory, and writes nothing but a new name. Use it while the game stands still. */
 class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
     fun read(): ChaoList {
         val b = p.bought
-        val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
-        val first = memory.i32(p.moduleBss) + p.saveRecord + card * p.floorCard + b.chaoType - p.record.type
+        val first = first()
         val held = held()
         val all = ArrayList<Chao>()
         var inHand: String? = null
@@ -32,6 +31,21 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
             if (at == held) inHand = chao.id
         }
         return ChaoList(all, inHand)
+    }
+
+    /** The record of the first place. */
+    private fun first(): Int {
+        val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
+        return memory.i32(p.moduleBss) + p.saveRecord + card * p.floorCard + p.bought.chaoType - p.record.type
+    }
+
+    /** Gives chao [id] the name [name], as the fortune teller in the game does it. False when that chao is not there any more. */
+    fun rename(id: String, name: String): Boolean {
+        val codes = codes(name) ?: return false
+        val place = id.substringBefore(':').toInt()
+        val at = first() + place * p.bought.chaoStride
+        if (!read().known || memory.u8(at + p.record.type) == 0 || chao(place, at)?.id != id) return false
+        return (0 until p.record.nameLength).all { memory.write(at + p.record.name + it, codes.getOrElse(it) { 0 }, 1) }
     }
 
     private fun chao(place: Int, at: Int): Chao? {
@@ -57,6 +71,14 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
 
     companion object {
         private val JAPANESE = Charset.forName("Shift_JIS")
+
+        /** [name] in the game's letters, or null when it is empty, too long or has something else than plain letters, digits and signs. */
+        fun codes(name: String): List<Int>? {
+            val plain = name.trim()
+            if (plain.isEmpty() || plain.length > NAME_LENGTH || plain.any { it !in ' '..'~' }) return null
+            return plain.map { if (it == ' ') 0x5F else it.code - 0x20 }
+        }
+        const val NAME_LENGTH = 7
 
         /** The game's own letters for chao names. The last 16 are special marks the app does not know. */
         fun name(codes: List<Int>): String = codes.takeWhile { it != 0 }.joinToString("") { c ->

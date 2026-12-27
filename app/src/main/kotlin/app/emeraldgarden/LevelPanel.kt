@@ -2,6 +2,7 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -35,10 +36,10 @@ class EndPage(
 /** The second screen during a level: how far the player has come and what they carry, plus a cheats menu. */
 @SuppressLint("ViewConstructor")
 class LevelPanel(context: Context, private val slotCount: Int, private val actions: LevelActions) : FrameLayout(context) {
-    private val name = Ui.text(context, "", 22f, Ui.ink, true)
-    private val numbers = Ui.text(context, "", 16f, Ui.dim)
+    private val name = Ui.text(context, "", 17f, Ui.ink, true)
+    private val numbers = Ui.text(context, "", 15f, Ui.dim)
     private val track = ProgressTrack(context)
-    private val count = Ui.text(context, "", 16f, Ui.dim)
+    private val count = Ui.text(context, "", 15f, Ui.dim)
     private val cheating = Ui.text(context, "\u2605", 20f, Ui.warn, true).apply { contentDescription = "Invincible" }
     private val slots = SlotsView(context, slotCount, actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
@@ -47,59 +48,67 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val calmDown = Runnable { sure(false) }
     private var sure = false
     private var actName = ""
+    private var actColor = Ui.green
+    private val backdrop = Backdrop(context, Ui.green).also { addView(it) }
     private val level = page()
     private val cheats = page()
     private val end = page()
-    private val endTitle = Ui.text(context, "", 26f, Ui.accent, true)
-    private val endText = Ui.text(context, "", 17f, Ui.dim)
+    private val wipe = Wipe(context).also { addView(it) }
+    private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
+    private val endText = Ui.text(context, "", 15f, Ui.dim)
     private val endSlots = SlotsView(context, slotCount, null)
     private val machine = MachineWindow(context, ::prize)
-    private val prizeText = Ui.text(context, "", 13f, Ui.ink, true).apply { gravity = Gravity.CENTER; setLines(2) }
-    private val special = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        below(Ui.text(context, "Special items", 14f, Ui.accent, true).apply { gravity = Gravity.CENTER }, 0)
+    private val prizeText = Ui.text(context, "", 12f, Ui.ink).apply { gravity = Gravity.CENTER; setLines(2) }
+    private val special = Ui.slab(context) {
+        setPadding(Ui.dp(context, 12), Ui.dp(context, 6), Ui.dp(context, 12), Ui.dp(context, 6))
+        below(Ui.text(context, "Special items", 12f, Ui.accent, true).apply { gravity = Gravity.CENTER }, 0)
         addView(machine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 2) })
         below(prizeText, 2)
     }
     private val tallies = List(2) { Tally(context) }
+    private val levelTitle = Ui.slab(context, Ui.red) { below(Ui.spread(context, name, cheating, tallies[0]), 0) }
+    private lateinit var hud: View
+    private val levelButtons = Ui.row(context, *listOfNotNull(
+        Ui.button(context, "Cheats") { turn(cheats) }, if (actions.canReroll) reroll else null,
+        actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) },
+        Ui.button(context, "Quit", onClick = actions::home),
+    ).toTypedArray())
+    private val endHead = Ui.slab(context, Ui.red) { below(Ui.spread(context, endTitle, tallies[1]), 0); below(endText, 2) }
+    private val endMiddle = LinearLayout(context).apply {
+        addView(endSlots, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        addView(special, LinearLayout.LayoutParams(Ui.dp(context, 128), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
+    }
     private var reel: Reel? = null
     private var counting: Pair<TextView, (Float) -> Unit>? = null
     private var countingLabel = ""
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
-        setBackgroundColor(Ui.background)
         // The game has the buttons.
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         // Drops fall in from the top edge of the screen, past everything above the slots.
         level.clipChildren = false
         level.apply {
-            below(Ui.spread(context, name, cheating, tallies[0]), 0)
-            addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 36)).apply { topMargin = Ui.dp(context, 4) })
-            below(Ui.spread(context, count, numbers), 2)
-            below(hint, 2)
+            below(levelTitle, 0)
+            below(Ui.slab(context, Ui.accent) {
+                addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 28)))
+                below(Ui.spread(context, count, numbers), 0)
+                below(hint, 0)
+            }.also { hud = it }, 5)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
-            below(Ui.row(context, *listOfNotNull(
-                Ui.button(context, "Cheats") { show(cheats) }, if (actions.canReroll) reroll else null,
-                actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) },
-                Ui.button(context, "Quit", onClick = actions::home),
-            ).toTypedArray()), 6)
+            below(levelButtons, 6)
         }
         cheats.apply {
-            below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0)
-            below(invincible, 14)
-            below(Ui.text(context, "Nothing hurts Sonic, and a fall puts him back where he last stood. Items still drop.", 16f, Ui.dim), 8)
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0) }, 0)
+            below(invincible, 10)
+            below(Ui.slab(context) { below(Ui.text(context, "Nothing hurts Sonic, and a fall puts him back where he last stood. Items still drop.", 16f, Ui.dim), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            below(Ui.button(context, "Back to the level", true) { show(level) }, 12)
+            below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
         }
         end.apply {
-            below(Ui.spread(context, endTitle, tallies[1]), 0)
-            below(endText, 4)
-            addView(LinearLayout(context).apply {
-                addView(endSlots, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-                addView(special, LinearLayout.LayoutParams(Ui.dp(context, 128), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
-            below(endChoices, 8)
+            below(endHead, 0)
+            addView(endMiddle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
+            below(endChoices, 6)
         }
         show(level)
         refresh()
@@ -113,6 +122,15 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     }
 
     private fun show(page: View) { for (p in listOf(level, cheats, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+
+    /** Changes the page behind the bands. */
+    private fun turn(page: View) = wipe.over { show(page); if (page === level) enter() }
+
+    /** The page of the level comes flying in, its name first. */
+    private fun enter() {
+        Fly.into(listOf(levelTitle, hud))
+        Fly.into(listOf(levelButtons), fromRight = true, after = 110)
+    }
 
     private fun refresh() {
         val on = actions.invincible
@@ -131,7 +149,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private fun sure(on: Boolean) {
         sure = on
         reroll.text = if (on) "Sure?" else REROLL
-        Ui.choose(reroll, on)
+        Ui.paint(reroll, if (on) Ui.accent else Ui.background)
+        reroll.setTextColor(if (on) Ui.background else Ui.ink)
         removeCallbacks(calmDown)
         if (on) postDelayed(calmDown, SURE_MS)
     }
@@ -139,7 +158,13 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     fun show(s: LevelStatus) {
         // A tap meant for one level must not give up the next.
         val same = s.act.name == actName && s.phase == LevelPhase.PLAYING
-        if (s.act.name != actName) { actName = s.act.name; sure(false) }
+        if (s.act.name != actName) {
+            actName = s.act.name
+            sure(false)
+            actColor = Color.parseColor(s.act.color)
+            if (end.visibility != VISIBLE) backdrop.turnTo(actColor)
+            if (level.visibility == VISIBLE) enter()
+        }
         reroll.isEnabled = s.phase == LevelPhase.PLAYING
         reroll.alpha = if (reroll.isEnabled) 1f else 0.4f
         name.text = s.act.name
@@ -181,7 +206,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         machine.show(reel)
         special.visibility = if (reel != null) View.VISIBLE else View.GONE
         prizeText.text = ""
-        if (page == null) return show(level)
+        if (page == null) {
+            show(level)
+            backdrop.turnTo(actColor)
+            return enter()
+        }
         endTitle.text = page.title
         endText.text = page.text
         endChoices.removeAllViews()
@@ -189,8 +218,13 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         countingLabel = page.choices.first().first
         counting = if (page.countdown) buttons.first().let { it to Ui.fill(it) } else null
         endChoices.below(buttons.first(), 0)
-        if (buttons.size > 1) endChoices.below(Ui.row(context, *buttons.drop(1).toTypedArray()), 8)
+        if (buttons.size > 1) endChoices.below(Ui.row(context, *buttons.drop(1).toTypedArray()), 4)
         show(end)
+        backdrop.turnTo(if (page.reel != null) Ui.sun else Ui.red)
+        Fly.into(listOf(endHead))
+        Fly.slam(endTitle, 200)
+        Fly.into(listOf(endMiddle), fromRight = true, after = 160)
+        Fly.into((0 until endChoices.childCount).map(endChoices::getChildAt), after = 260)
     }
 
     private companion object {

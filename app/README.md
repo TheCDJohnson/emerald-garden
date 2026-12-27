@@ -12,8 +12,11 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 
 ## Play
 
-- The home screen has **Random level**, **Pick a level** and **Chao Garden**. Your files are under **Files and settings**.
-- The first level ever is Emerald Hill Act 1. Once you clear it you can pick any level. A random level is an act without a boss, and never one of the last 5 you played.
+- The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Files and settings**.
+- The first level ever is Emerald Hill Act 1. A random level is never one of the last 5 you played.
+- **Level select** shows all 20 acts. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
+  never comes up at random and opens once Wing Fortress is cleared.
+- Acts with a boss end when you beat it.
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
 - Every enemy drops an item. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
@@ -23,9 +26,9 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
-- The picture is 16:9. **Picture** under Files and settings goes back to 4:3.
+- The picture is 16:9. **Picture** under Files and settings goes back to 4:3. **Menu music** is there too.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
-- The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others.
+- The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
 - In Chao World, **Next level** saves and starts a level, and **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
 **Share level results** and **Share garden results** under Files and settings give a text with your device model, timings, events and the game's

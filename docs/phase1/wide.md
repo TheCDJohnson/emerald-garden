@@ -8,8 +8,8 @@
 draws the rest:
 
 - **Level:** from the map in RAM (layout `0x8000`, chunks `0x0000`, blocks `0x9000`). Video memory holds only 16 pixels beyond the console's screen.
-- **Background:** from video memory. Metropolis, Chemical Plant and Aquatic Ruin draw their background a column at a time, so there it comes
-  from the map wherever the line follows one of the background cameras.
+- **Background:** from video memory. Metropolis, Chemical Plant, Aquatic Ruin, Hill Top, Sky Chase, Wing Fortress and Death Egg draw their background a
+  column at a time, so there it comes from the map wherever the line follows one of the background cameras.
 - **Sprites:** from the sprite table, without the console's limit per line.
 
 At the start of a level there is nothing to the left, so the extra width moves to the right side. 400 x 224 fills 16:9 with square pixels.

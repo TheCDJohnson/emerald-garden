@@ -50,7 +50,7 @@ class ProgressTrack(context: Context) : View(context) {
         paint.strokeWidth = 5 * d
         paint.color = Ui.card
         c.drawLine(left, y, right, y, paint)
-        paint.color = Ui.accent
+        paint.color = Ui.safe
         c.drawLine(left, y, at(drawn), y, paint)
         a.checkpoints.forEachIndexed { i, x ->
             paint.color = if (i < reached) Ui.accent else Ui.dim
@@ -130,7 +130,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
     }
 
     override fun onDraw(c: Canvas) {
-        val round = 10 * density
+        val round = 3 * density
         val now = SystemClock.uptimeMillis()
         val out = if (onSlot != null) slots.nextOut(count) else null
         for (i in 0 until count) {
@@ -140,7 +140,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             fill.color = if (slot?.banked == true) Ui.card else Ui.background
             c.drawRoundRect(box, round, round, fill)
             val line = if (slot?.banked == true || slot?.locked == true) solid else dashed
-            line.color = if (i == out) Ui.warn else if (slot?.locked == true) Ui.ink else if (slot != null) Ui.accent else Ui.card
+            line.color = if (i == out) Ui.warn else if (slot?.locked == true) Ui.ink else if (slot != null) Ui.safe else Ui.dim
             c.drawRoundRect(box, round, round, line)
             val safe = secured[i]?.let { (now - it) / SECURE_MS } ?: 1f
             if (safe < 1) { line.color = Ui.ink; line.alpha = ((1 - safe) * 255).toInt(); c.drawRoundRect(box, round, round, line) } else secured.remove(i)

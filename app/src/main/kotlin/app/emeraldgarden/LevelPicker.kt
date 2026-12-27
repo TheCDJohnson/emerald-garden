@@ -13,6 +13,6 @@ object LevelPicker {
         if (!firstLevelDone) return profile.firstAct
         val played = recent.takeLast(apart)
         val without = listOf(played + skipped) + (0..played.size).map { played.drop(it) + skipped.takeLast(1) }
-        return without.map { out -> profile.acts.filter { it.key !in out } }.first { it.isNotEmpty() }.random(random)
+        return without.map { out -> profile.acts.filter { it.random && it.key !in out } }.first { it.isNotEmpty() }.random(random)
     }
 }

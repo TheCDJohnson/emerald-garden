@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three sliders. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M7,13 H41 M7,24 H41 M7,35 H41" />
+    <path android:fillColor="#FFCE00" android:pathData="M15,7 h7 v12 h-7 Z M29,18 h7 v12 h-7 Z M12,29 h7 v12 h-7 Z" />
+</vector>

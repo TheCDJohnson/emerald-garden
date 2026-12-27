@@ -15,26 +15,28 @@ import app.emeraldgarden.haul.Item
 
 /** One chao with its five stats. The arrows turn to the next one, and picking up a chao in the garden turns to that one. */
 @SuppressLint("ViewConstructor")
-class ChaoCard(context: Context) : LinearLayout(context) {
+class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic holds. */ private val onName: (Chao) -> Unit) : LinearLayout(context) {
     private val focus = ChaoFocus()
     private var news: ChaoList? = null
     private val name = Ui.text(context, "", 20f, Ui.ink, true).apply { maxLines = 1 }
     private val where = Ui.text(context, "", 14f, Ui.dim).apply { maxLines = 1 }
     private val face = ImageView(context).apply { setImageResource(R.drawable.chao) }
     private val stats = StatsView(context)
+    private val rename = Ui.button(context, "Name", true) { focus.current?.let(onName) }
     private val before = turn("\u25C0", "Previous chao", -1)
     private val after = turn("\u25B6", "Next chao", 1)
 
     init {
         orientation = VERTICAL
         val pad = Ui.dp(context, 10)
-        setPadding(pad, pad, pad, pad)
-        Ui.paint(this, Ui.card)
+        setPadding(pad * 2, pad, pad * 2, pad)
+        Ui.paint(this, Ui.background, Ui.accent)
         val words = LinearLayout(context).apply { orientation = VERTICAL; below(name, 0); below(where, 0) }
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(face, LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)))
             addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 10) })
+            addView(rename, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6) })
             for (v in listOf(before, after)) addView(v, LayoutParams(Ui.dp(context, 52), Ui.dp(context, 48)).apply { marginStart = Ui.dp(context, 6) })
         }, 0)
         addView(stats, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
@@ -43,7 +45,8 @@ class ChaoCard(context: Context) : LinearLayout(context) {
 
     private fun turn(sign: String, says: String, by: Int) = Ui.button(context, sign) { focus.turn(by); draw() }.apply {
         contentDescription = says
-        Ui.paint(this, Ui.background)
+        setPadding(0, 0, Ui.dp(context, 3), Ui.dp(context, 3))
+        Ui.paint(this, Ui.card)
     }
 
     fun show(news: ChaoList) {
@@ -58,6 +61,7 @@ class ChaoCard(context: Context) : LinearLayout(context) {
         val several = if (focus.count > 1) View.VISIBLE else View.GONE
         before.visibility = several
         after.visibility = several
+        rename.visibility = if (chao != null && focus.holding) View.VISIBLE else View.GONE
         stats.visibility = if (chao != null) View.VISIBLE else View.INVISIBLE
         val n = news
         name.text = if (chao != null) chao.name.ifEmpty { "No name yet" } else if (n?.known == false) "Could not read your chao" else if (n == null) "Your chao" else "No chao yet"
@@ -113,7 +117,7 @@ class StatsView(context: Context) : View(context) {
             say(v.letter, grade, y, Ui.dim, true, Paint.Align.CENTER)
             say("${v.level}", level, y, Ui.ink, true, Paint.Align.RIGHT)
             val h = size * 0.27f
-            bar.color = Ui.background
+            bar.color = Ui.card
             c.drawRoundRect(left, y - h, right, y + h, h, h, bar)
             // Each level is one part of 99, and the way to the next one a part of that.
             val part = ((v.level + v.progress / 100f) / 99f).coerceIn(0f, 1f)

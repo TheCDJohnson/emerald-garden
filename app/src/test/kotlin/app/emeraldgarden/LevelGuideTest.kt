@@ -119,7 +119,7 @@ class LevelGuideTest {
     @Test fun aGameThatWentWrongIsNotACleared() {
         for (act in p.acts) {
             val good = FakeSonic().play(act)
-            good.clear(act.next shr 8, act.next and 0xFF)
+            if (act.next == Profile.ENDING) { good.write(p.gameMode, p.endingMode, 1); good.guide.onFrame() } else good.clear(act.next shr 8, act.next and 0xFF)
             assertEquals(act.name, LevelPhase.CLEARED, good.guide.phase)
             val bad = FakeSonic().play(act)
             bad.write(p.zone, 0x9D, 1); bad.guide.onFrame()
@@ -238,14 +238,26 @@ class LevelGuideTest {
     @Test fun bothRevisionsListTheSameActs() {
         val other = Profile(File("../profiles/sonic2-genesis-rev01.json").readText())
         assertEquals(p.acts.map { it.key to it.enemyCount }, other.acts.map { it.key to it.enemyCount })
-        assertEquals(9, p.acts.size)
-        assertTrue(p.acts.all { it.checkpoints == it.checkpoints.sorted() && it.startX < it.checkpoints.first() && it.checkpoints.last() < it.endX })
+        assertEquals("all of the game", 20, p.acts.size)
+        assertEquals(p.acts.size, p.acts.map { it.key }.toSet().size)
+        // Oil Ocean Act 2 numbers its first two the other way round.
+        assertTrue(p.acts.all { a -> a.checkpoints.all { it in a.startX..a.endX } && (a.checkpoints == a.checkpoints.sorted() || a.name == "Oil Ocean Act 2") })
+        // Each act leads to the one after it in the game.
+        assertEquals(p.acts.drop(1).map { (it.zone shl 8) or it.act } + Profile.ENDING, p.acts.map { it.next })
     }
 
     @Test fun onlyTheVeryFirstLevelIsFixed() {
         repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, emptyList(), 5, random = Random(it))) }
         val first = (1..500).map { LevelPicker.next(p, true, emptyList(), 5, random = Random(it)).key }.toSet()
-        assertEquals(p.acts.map { it.key }.toSet(), first)
+        assertEquals("Death Egg has no enemies, so it does not come up", p.acts.filter { it.name != "Death Egg" }.map { it.key }.toSet(), first)
+    }
+
+    @Test fun deathEggOpensAfterWingFortress() {
+        val egg = act("Death Egg")
+        assertFalse(p.open(egg, setOf(act("Sky Chase").key)))
+        assertTrue(p.open(egg, setOf(act("Wing Fortress").key)))
+        assertFalse(p.open(act("Wing Fortress"), setOf(act("Sky Chase").key)))
+        assertTrue(p.open(egg, setOf(egg.key)))
     }
 
     @Test fun noLevelComesBackWithinFive() {
@@ -253,11 +265,11 @@ class LevelGuideTest {
         val played = mutableListOf<String>()
         repeat(2000) { played += LevelPicker.next(p, true, played, 5, random = random).key }
         assertTrue(played.windowed(6).all { it.toSet().size == 6 })
-        assertEquals("all of them still come up", p.acts.size, played.toSet().size)
+        assertEquals("all of them still come up", p.acts.count { it.random }, played.toSet().size)
     }
 
     @Test fun rerollsGoThroughWhatIsLeftBeforeAnythingComesBack() {
-        val keys = p.acts.map { it.key }
+        val keys = p.acts.filter { it.random }.map { it.key }
         val recent = keys.take(5)
         for (seed in 1..100) {
             val random = Random(seed)
@@ -269,6 +281,57 @@ class LevelGuideTest {
         }
         // More levels to keep apart than there are.
         assertEquals(keys.first(), LevelPicker.next(p, true, keys, 50).key)
+    }
+
+    @Test fun skyChasePaysForEveryEnemyThoughTheyHaveNoNumbers() {
+        val game = FakeSonic().play(act("Sky Chase"))
+        game.beat(20, 0x99, 0)
+        game.beat(20, 0xAC, 0)
+        game.beat(21, 0x9B, 0, status = 0)
+        val seen = game.seen.filter { it.startsWith("enemy") }
+        assertEquals(2, seen.size)
+        assertEquals("each its own drop", 2, seen.toSet().size)
+        assertEquals(2, game.guide.defeated)
+        game.clear(6, 0)
+        assertEquals(LevelPhase.CLEARED, game.guide.phase)
+    }
+
+    @Test fun invincibleComesBackAboveThePlaneInSkyChase() {
+        val game = FakeSonic()
+        game.guide.invincible = true
+        game.play(act("Sky Chase"))
+        game.slot(30, 0xB2)
+        val at = p.tableStart + 30 * p.stride
+        game.write(at + 8, 0x700, 2); game.write(at + 0xC, 0x120, 2)
+        game.stand(0x6F0, 0x300)
+        game.kill()
+        assertEquals(listOf(0x700, 0x120 - 0x30), listOf(game.u16(o.x), game.u16(o.y)))
+        assertFalse("death" in game.seen)
+    }
+
+    @Test fun theEndingClearsDeathEggAndALevelCanFollow() {
+        val game = FakeSonic().play(act("Death Egg"))
+        val start = game.bytes.array().copyOf()
+        game.write(p.gameMode, p.endingMode, 1)
+        game.guide.onFrame()
+        assertEquals(LevelPhase.CLEARED, game.guide.phase)
+        assertTrue(game.guide.ended)
+        // The app loads the state from the start of the act before it goes on.
+        game.bytes.position(0); game.bytes.put(start)
+        val other = act("Wing Fortress")
+        game.guide.start(other, loaded = true)
+        var n = 0
+        while (game.guide.phase == LevelPhase.STARTING) { game.frame(); check(++n < 4000) }
+        assertEquals(LevelPhase.PLAYING, game.guide.phase)
+        assertEquals(other.zone, game.u8(p.zone))
+        assertFalse(game.guide.ended)
+    }
+
+    @Test fun theEndingAfterAnyOtherLevelIsNotACleared() {
+        val game = FakeSonic().play(act("Wing Fortress"))
+        game.write(p.gameMode, p.endingMode, 1)
+        game.guide.onFrame()
+        assertEquals(LevelPhase.GAME_OVER, game.guide.phase)
     }
 
     @Test fun anotherLevelCanStartInTheMiddleOfOne() {

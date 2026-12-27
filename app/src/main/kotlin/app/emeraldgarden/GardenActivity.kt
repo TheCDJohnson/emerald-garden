@@ -14,6 +14,7 @@ import android.view.Surface
 import android.widget.Toast
 import app.emeraldgarden.haul.Item
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /** Runs the user's SA2B disc in Dolphin and takes Sonic straight to the Chao Garden. */
@@ -33,6 +34,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private lateinit var reader: ChaoReader
     @Volatile private var chao: ChaoList? = null
     private var chaoCount = -1
+    /** A chao and its new name, for the game's thread to write. */
+    private val newName = AtomicReference<Pair<String, String>?>()
     private var heldOne = false
     /** Go on to a level after the garden, else to the home screen. The buttons change it. */
     private var thenPlay = false
@@ -98,6 +101,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             Dolphin.fieldListener = {
                 val before = guide.phase
                 guide.onField()
+                newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
                 if (guide.phase != before) main.post(::refresh)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
@@ -121,6 +125,16 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (!now.known && chao?.known != false) log("the chao are not where the profile says")
         if (now.held != null && !heldOne) { heldOne = true; log("Sonic holds one of the chao") }
         chao = now
+    }
+
+    override fun rename(id: String, name: String) = newName.set(id to name)
+
+    /** On the game's thread, between two of its frames. The game saves the name with everything else. */
+    private fun nameChao(id: String, name: String) {
+        val done = guide.phase == GardenPhase.CHAO_WORLD && !guide.saving && reader.rename(id, name)
+        log(if (done) "a chao got a new name" else "a chao could not get its new name")
+        if (done) readChao()
+        main.post { if (done) refresh() else Toast.makeText(this, "The name did not change. Pick the chao up and try again.", Toast.LENGTH_LONG).show() }
     }
 
     /** Dolphin has stopped and the memory card is on the disk. */

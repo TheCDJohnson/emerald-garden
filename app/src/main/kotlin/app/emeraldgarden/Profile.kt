@@ -3,11 +3,20 @@ package app.emeraldgarden
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One act the app can start. Profiles list only acts without a boss, because any of them can come up at random. */
-class Act(val key: String, val name: String, val zone: Int, val act: Int, /** The zone and act the game goes to once this one is cleared, in one word. */ val next: Int, val enemyCount: Int, val startX: Int, val endX: Int, val checkpoints: List<Int>) {
+/** One act the app can start. */
+class Act(val key: String, val name: String, val zone: Int, val act: Int, /** The zone and act the game goes to once this one is cleared, in one word. */ val next: Int, val enemyCount: Int, val startX: Int, val endX: Int, val checkpoints: List<Int>,
+    /** The color the app gives the zone. */
+    val color: String = "#2E9E4F",
+    /** Can come up at random. */
+    val random: Boolean = true,
+    /** False when the game does not number the enemies here. Each then counts once, which is right where none comes back. */
+    val enemiesHaveIds: Boolean = true,
+    /** The object the player rides through the whole act, or 0. */
+    val carrier: Int = 0,
+) {
     /** The name without the act, for example "Hill Top", and then the act alone. */
     val zoneName get() = name.substringBeforeLast(" Act ")
-    val actName get() = "Act " + name.substringAfterLast(" Act ")
+    val actName get() = "Act " + name.substringAfterLast(" Act ", "1")
 
     /** How far along [x] is, from 0 to 1. */
     fun progress(x: Int) = ((x - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
@@ -30,6 +39,7 @@ class Profile(json: String) {
     val levelMode = memory.hex("levelMode")
     val titleCardFlag = memory.hex("titleCardFlag")
     val specialStageMode = memory.hex("specialStageMode")
+    val endingMode = memory.hex("endingMode")
     val zone = memory.hex("zone")
     val act = memory.hex("act")
     /** Not 0 makes the game load the level in [zone] and [act]. This is how it goes to the next act itself. */
@@ -69,8 +79,9 @@ class Profile(json: String) {
         val zone = it.hex("zone")
         val act = it.getInt("act")
         Act(
-            "${root.getString("game")}:$zone:$act", it.getString("name"), zone, act, it.hex("next"), it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
+            "${root.getString("game")}:$zone:$act", it.getString("name"), zone, act, it.getString("next").let { n -> if (n == "ending") ENDING else parseHex(n) }, it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
             it.getJSONArray("checkpoints").let { a -> (0 until a.length()).map { i -> parseHex(a.getString(i)) } },
+            it.getString("color"), it.optBoolean("random", true), it.optBoolean("enemiesHaveIds", true), it.optString("carrier").let { c -> if (c.isEmpty()) 0 else parseHex(c) },
         )
     }
     val wide = WidePicture(root.getJSONObject("wide"))
@@ -110,9 +121,17 @@ class Profile(json: String) {
         val backToSecond = o.getInt("backToSecond")
     }
 
-    private companion object {
-        fun parseHex(s: String) = s.removePrefix("0x").toInt(16)
-        fun JSONObject.hex(key: String) = parseHex(getString(key))
-        fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+    /** The act before [act] in the game. */
+    fun before(act: Act) = acts.getOrNull(acts.indexOf(act) - 1)
+
+    /** The player may pick [act]: it is in [cleared], or it never comes up at random and the act before it is. */
+    fun open(act: Act, cleared: Set<String>) = act.key in cleared || (!act.random && before(act)?.key in cleared)
+
+    companion object {
+        /** Stands for the game's ending as what comes after an act. */
+        const val ENDING = -1
+        private fun parseHex(s: String) = s.removePrefix("0x").toInt(16)
+        private fun JSONObject.hex(key: String) = parseHex(getString(key))
+        private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     }
 }

@@ -250,6 +250,20 @@ class HaulTest {
         assertEquals(listOf("b", "c", "a"), Journal(file).recent)
     }
 
+    @Test fun remembersWhichLevelsWereCleared() {
+        val file = File(folder.root, "journal")
+        val journal = Journal(file)
+        journal.actCleared("a", emptyList(), 0, null)
+        journal.actCleared("b", emptyList(), 0, null)
+        journal.levelStarted("c")
+        assertEquals(setOf("a", "b"), Journal(file).cleared)
+        // An older version kept no list. What it played and did not leave unfinished counts.
+        file.writeText("""{"pending":[],"attempts":{"c":{"items":[],"defeated":[]}},"lastCleared":"a","recent":["b","c","a"]}""")
+        assertEquals(setOf("a", "b"), Journal(file).cleared)
+        file.writeText("""{"pending":[],"attempts":{}}""")
+        assertEquals(emptySet<String>(), Journal(file).cleared)
+    }
+
     /** Rings in the lobby and items in a garden, with nothing saved in between. */
     private fun Journal.visit(count: Int, rings: Int, card: CardMark, special: List<Item> = emptyList()) {
         ringsHandedOver(rings, card)

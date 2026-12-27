@@ -68,7 +68,7 @@ class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(
     override fun onDraw(c: Canvas) {
         val r = reel ?: return
         val now = SystemClock.uptimeMillis()
-        val round = 12 * d
+        val round = 3 * d
         val done = r.done(now)
         fill.color = Ui.card
         c.drawRoundRect(box, round, round, fill)
