@@ -138,6 +138,32 @@ class ChaoTest {
         assertNull(reader.read().all[0].life)
     }
 
+    @Test fun growsChildrenFasterAndGivesTheRuleBack() {
+        // A step that has no rounding.
+        fun exact() { rules(); float(module - 0x972D0 + 0x2A50 + 0x58, 1 / 128f) }
+        val growth = ChaoGrowth(p, ram, reader)
+        growth.times = 20
+        assertFalse("not before the rules are there", growth.update())
+        exact()
+        chao(0, "Momo")
+        val before = HashMap(ram.ram)
+        assertEquals(128, reader.read().all[0].life!!.left)
+        assertTrue(growth.update())
+        assertFalse("not twice", growth.update())
+        assertEquals(7, reader.read().all[0].life!!.left)
+        growth.times = 5
+        assertTrue(growth.update())
+        assertEquals(26, reader.read().all[0].life!!.left)
+        // The game loads its rules anew.
+        exact()
+        assertTrue(growth.update())
+        assertEquals(26, reader.read().all[0].life!!.left)
+        growth.times = 1
+        assertTrue(growth.update())
+        assertEquals(before, ram.ram)
+        assertFalse(growth.update())
+    }
+
     @Test fun tellsHowFarAnAdultIs() {
         rules()
         chao(0, "Bo", type = 13); chao(1, "Chaos", type = 20); chao(2, "Egg", type = 1)

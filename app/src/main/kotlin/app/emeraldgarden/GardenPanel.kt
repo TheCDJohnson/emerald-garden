@@ -27,6 +27,9 @@ interface GardenActions {
     fun rename(id: String, name: String)
     /** The answer comes to [GardenPanel.cared]. */
     fun care(care: Care)
+    /** How many times as fast children grow up. */
+    val growth: Int
+    fun grow(times: Int)
     /** The number of the chosen song, or null for the garden's own music. */
     val song: Int?
     fun play(song: Int?)
@@ -61,7 +64,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val details = page()
     private val naming: NamePage = NamePage(context, actions::rename) { turn(visit) }.also(::fit)
     private val settings = page()
-    private val chaoPage: ChaoPage = ChaoPage(context, actions::care) { turn(settings) }.also(::fit)
+    private val chaoPage: ChaoPage = ChaoPage(context, actions::care, actions::grow) { turn(settings) }.also(::fit)
     private val jukebox: JukeboxPage = JukeboxPage(context, actions::play) { turn(settings) }.also(::fit)
     private val heroes: HeroPage = HeroPage(context, ::choose, actions::changeNow) { turn(settings) }.also(::fit)
     private val graphics: GraphicsPage = GraphicsPage(context, actions::draw) { turn(settings) }.also(::fit)
@@ -97,7 +100,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             below(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, 14)
             below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
                 Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
-            below(Ui.button(context, "Chao settings") { chaoPage.tell(null); turn(chaoPage) }, 10)
+            below(Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, 10)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 12)

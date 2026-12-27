@@ -165,7 +165,7 @@ class ScreensTest {
                 override fun quit() = Unit
                 override val swapScreens = {}
                 override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
-                override fun care(care: Care) = Unit; override val song = null; override fun play(song: Int?) = Unit
+                override fun care(care: Care) = Unit; override val growth = 5; override fun grow(times: Int) = Unit; override val song = null; override fun play(song: Int?) = Unit
                 override val graphics = GardenGraphics(); override fun draw(graphics: GardenGraphics) = Unit
                 override val hero = Hero.SONIC; override val chosenHero = Hero.SONIC; override fun choose(hero: Hero) = Unit; override fun changeNow() = Unit
             }
@@ -195,7 +195,7 @@ class ScreensTest {
 
     private class Doors(override val hero: Hero = Hero.SONIC, override val song: Int? = null) : GardenActions {
         override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
-        override fun care(care: Care) = Unit; override fun play(song: Int?) = Unit
+        override fun care(care: Care) = Unit; override val growth = 5; override fun grow(times: Int) = Unit; override fun play(song: Int?) = Unit
         override var graphics = GardenGraphics(); override fun draw(graphics: GardenGraphics) { this.graphics = graphics }
         override var chosenHero = hero; override fun choose(hero: Hero) { chosenHero = hero }; override fun changeNow() = Unit
     }
@@ -205,6 +205,7 @@ class ScreensTest {
             screen(size, name) { c -> GardenPanel(c, 3, doors).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); then(this) } }
         page("garden-settings", Doors(Hero.AMY)) {}
         page("garden-chao", Doors(Hero.SHADOW)) { press(it, "Chao settings"); it.cared("Your chao could not be found, so the app changed nothing. Please share the results.", false) }
+        page("garden-chao-growth", Doors()) { press(it, "Chao settings"); press(it, "20x") }
         page("garden-graphics", Doors(Hero.TAILS)) { press(it, "Graphics") }
         val doors = Doors(Hero.KNUCKLES)
         page("garden-graphics-high", doors) { press(it, "Graphics"); press(it, "High"); press(it, "SSAA 4x") }

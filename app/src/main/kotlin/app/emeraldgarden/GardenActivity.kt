@@ -59,6 +59,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var shownProblem: String? = null
     private var problem: String? = null
     private val clock = ChaoClock()
+    private lateinit var growing: ChaoGrowth
     @Volatile private var rules: Rules? = null
     /** What the chao have not taken yet, or null when that is not known. */
     @Volatile private var leftovers: List<Item>? = null
@@ -110,6 +111,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
         reader = ChaoReader(profile, Dolphin.memory)
+        growing = ChaoGrowth(profile, Dolphin.memory, reader)
+        growing.times = choices.getInt("growth", 1).takeIf { it in ChaoGrowth.CHOICES } ?: 1
         focus = GardenFocus(profile, Dolphin.memory)
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
@@ -168,6 +171,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     /** On the game's thread, twice a second. */
     private fun readChao() {
+        if (growing.update()) log("children grow ${growing.times}x")
         val area = guide.area
         val now = reader.read(area, clock.minutes(rules))
         clock.update(now, guide.fields, guide.walking)
@@ -206,6 +210,12 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             else -> (if (done == 1) "Your chao is " else "All $done chao are ") + if (care == Care.HUNGRY) "very hungry now." else "rested now."
         }
         main.post { panel?.cared(text, here && done != null) }
+    }
+
+    override val growth get() = growing.times
+    override fun grow(times: Int) {
+        growing.times = times
+        choices.edit().putInt("growth", times).apply()
     }
 
     override fun play(song: Int?) {
@@ -378,7 +388,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
             appendLine("Graphics: $graphics")
             appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows, sharp at %.1f".format(lastSharp) })
-            appendLine("Chao time: ${clock.ticks} ticks in ${clock.fields} fields, %.2f minutes for one older".format(clock.minutes(rules)))
+            appendLine("Chao time: ${clock.ticks} ticks in ${clock.fields} fields, %.2f minutes for one older, children grow ${growing.times}x".format(clock.minutes(rules)))
             chao?.all?.filter { it.life != null }?.forEachIndexed { i, one ->
                 val a = firstLives[one.id]?.life
                 val b = one.life!!

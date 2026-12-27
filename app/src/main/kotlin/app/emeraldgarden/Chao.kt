@@ -70,6 +70,29 @@ data class Life(
     }
 }
 
+/**
+ * Makes children grow up [times] as fast, for testing. It changes one rule in the game's memory, which is gone when the game
+ * closes: how much a child grows each time it gets older. Adults live as long as ever.
+ */
+class ChaoGrowth(private val p: GardenProfile, private val memory: GameMemory, private val reader: ChaoReader) {
+    @Volatile var times = 1
+    private var own: Float? = null
+    private var written: Float? = null
+
+    /** Gives true when it changed the rule. */
+    fun update(): Boolean {
+        val rules = reader.rules ?: return false
+        // Anything but the app's own number is the game's, also after the game loaded its rules anew.
+        if (rules.growthPerAge != written) own = rules.growthPerAge
+        val want = if (times == 1) own!! else minOf(own!! * times, rules.evolveAt / 2)
+        if (want == rules.growthPerAge) return false
+        written = want
+        return memory.write(memory.i32(p.activeModule) + p.life.rules + p.life.growthPerAge, want.toRawBits(), 4)
+    }
+
+    companion object { val CHOICES = listOf(1, 5, 20) }
+}
+
 /** Measures how fast the game's time passes for the chao, from what it finds in their records. */
 class ChaoClock {
     private var before = emptyMap<String, Long>()

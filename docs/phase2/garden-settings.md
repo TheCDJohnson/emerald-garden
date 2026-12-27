@@ -12,6 +12,10 @@ Each hatched chao's record has its needs from 0 to 10000 (`needs` in the profile
 
 They work while the player walks in the lobby or a garden. If one record holds something impossible, nothing is changed.
 
+- **Growing up** (0.36, for testing, not yet seen in the real game) lets children evolve 5 or 20 times as fast. The app multiplies one number of the
+  game's own rules, how much a child grows each time it gets older (`growthPerAge` under `life`), in memory only. Age, hunger and the life of adults stay
+  as they are. **Normal** gives the game its own number back. The choice stays for later visits, and the report names it under "Chao time".
+
 ## Jukebox
 
 The game keeps the name of the wanted song in its heap, in a piece with room for 31 letters, and starts it a few frames after "mode" becomes 0. The app

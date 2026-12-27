@@ -16,25 +16,31 @@ enum class Care { HUNGRY, AWAKE }
 private const val FULL = LinearLayout.LayoutParams.MATCH_PARENT
 private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
 
-/** Feeding time and waking up. */
+/** Feeding time, waking up, and how fast children grow up. */
 @SuppressLint("ViewConstructor")
-class ChaoPage(context: Context, care: (Care) -> Unit, close: () -> Unit) : LinearLayout(context) {
-    private val told = Ui.text(context, "", 16f, Ui.safe).apply { minLines = 4 }
+class ChaoPage(context: Context, care: (Care) -> Unit, private val grow: (Int) -> Unit, close: () -> Unit) : LinearLayout(context) {
+    private val told = Ui.text(context, "", 14f, Ui.safe).apply { minLines = 4 }
+    private val speeds: List<Pair<Int, TextView>> = ChaoGrowth.CHOICES.map { times -> times to Ui.button(context, if (times == 1) "Normal" else "${times}x") { show(times); tell(null); grow(times) } }
 
     init {
         orientation = VERTICAL
         below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Chao settings", 26f, Ui.accent, true), 0) }, 0)
-        below(Ui.button(context, "Make all chao hungry") { care(Care.HUNGRY) }, 14)
-        below(Ui.button(context, "Wake all chao") { care(Care.AWAKE) }, 10)
-        below(Ui.slab(context, Ui.blue) { below(told, 0) }, 14)
+        below(Ui.row(context, Ui.button(context, "Make all hungry") { care(Care.HUNGRY) }, Ui.button(context, "Wake all") { care(Care.AWAKE) }), 10)
+        below(Ui.slab(context, Ui.green) {
+            below(Ui.text(context, "Growing up (for testing)", 16f, Ui.accent, true), 0)
+            below(Ui.row(context, *speeds.map { it.second }.toTypedArray()), 4)
+        }, 10)
+        below(Ui.slab(context, Ui.blue) { below(told, 0) }, 10)
         tell(null)
         addView(View(context), LayoutParams(0, 0, 1f))
         below(Ui.button(context, "Back", true, close), 12)
     }
 
+    fun show(times: Int) { speeds.forEach { (one, view) -> Ui.choose(view, one == times) } }
+
     /** What came of the last press, or null for what the buttons do. */
     fun tell(text: String?, good: Boolean = true) {
-        told.text = text ?: "Hungry: every chao gets as hungry as it can be and wants to eat.\nAwake: every chao is fully rested. Those that sleep wake up after a moment."
+        told.text = text ?: "Hungry: every chao wants to eat. Awake: every chao is rested.\nGrowing up: children evolve 5 or 20 times as fast. Adults live as long as ever. What has grown stays when you turn it off."
         told.setTextColor(if (text == null) Ui.dim else if (good) Ui.safe else Ui.warn)
     }
 }
