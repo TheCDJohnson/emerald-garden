@@ -14,6 +14,7 @@ struct wide_config {
     uint16_t back_x, back_y, back2_x;  // of the background, and of its second layer
     uint16_t layout, blocks;
     uint32_t back_follows;         // one bit per zone whose background is drawn a column at a time
+    uint16_t row_mask;             // 0 for the map of Sonic 2. For Sonic 3, whose map has a list of rows: where the game keeps the mask for it
 };
 
 void wide_setup(const struct wide_config *config);

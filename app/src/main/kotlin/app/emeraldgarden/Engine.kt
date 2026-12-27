@@ -42,6 +42,9 @@ class Engine(
 ) {
     @Volatile var buttons = 0
     @Volatile var invincible = false
+    /** Frames in which the game had not finished its step, as on the real console when much is going on. */
+    @Volatile var behind = 0
+        private set
     @Volatile var running = false
         set(value) { field = value; LockSupport.unpark(thread) }
 
@@ -118,6 +121,7 @@ class Engine(
                 frameNumber++
                 val since = System.nanoTime()
                 guide.onFrame()
+                if (guide.behind) behind++
                 val detect = System.nanoTime() - since
 
                 val frameMs = Core.times.getLong(0) / 1_000_000

@@ -1,9 +1,10 @@
-// Real level at both sides of the picture, for Sonic 2. Included at the end of BlastEm's vdp.c (genesis/blastem.patch).
+// Real level at both sides of the picture, for Sonic 2 and 3. Included at the end of BlastEm's vdp.c (genesis/blastem.patch).
 //
 // The console's own 320 pixels stay in the middle, untouched. The sides are drawn here, line by line and at the time the
 // console draws that line, so palette changes such as water reach them too:
 //  - The level comes from the game's map in RAM, because video memory holds only what the console's own screen needs.
-//  - The background comes from video memory, or from the map in the zones that draw it a column at a time.
+//  - The background comes from video memory, or from the map in the zones that draw it a column at a time. Sonic 3 does that
+//    nearly everywhere, and with many speeds in one picture, so there each line is looked up in the map by what the console shows.
 //  - Sprites come from the sprite table. RomPatch makes the game put sprites beyond its own screen in there.
 #include "wide.h"
 
@@ -21,6 +22,7 @@ __attribute__((visibility("default"))) const uint32_t *wide_frame(void) { return
 
 static uint32_t wide_ram16(uint32_t at) { return wide.ram[(at & 0xFFFF) >> 1]; }
 static uint32_t wide_ram8(uint32_t at) { return at & 1 ? wide_ram16(at) & 0xFF : wide_ram16(at) >> 8; }
+static int wide_beyond(vdp_context *c, uint32_t at) { return wide.ram && (c->vdpmem[at & 0xFFFF] << 8 | c->vdpmem[(at + 1) & 0xFFFF]); }
 static uint32_t wide_vram16(vdp_context *c, uint32_t at) { return c->vdpmem[at & 0xFFFF] << 8 | c->vdpmem[(at + 1) & 0xFFFF]; }
 
 // The number nearest to near that equals v in the low bits. size is a power of two.
@@ -41,12 +43,26 @@ static uint32_t wide_tile(vdp_context *c, uint32_t word, int x, int y)
 // The tile at a place in the level. plane is 0 for the level and 128 for its background.
 static uint32_t wide_map(int x, int y, int plane)
 {
-    uint32_t chunk = wide_ram8(wide.layout + (y >> 7 & 15) * 256 + plane + (x >> 7 & 0x7F));
+    uint32_t chunk;
+    if (wide.row_mask) {
+        // Sonic 3: the widths of the level and its background, their heights, then the places of their rows in turns.
+        uint32_t row = wide_ram16(wide.layout + 8 + (y >> 5 & wide_ram16(wide.row_mask)) + (plane ? 2 : 0));
+        chunk = x >> 7 < (int)wide_ram16(wide.layout + (plane ? 2 : 0)) ? wide_ram8(row + (x >> 7)) : 0;
+    } else chunk = wide_ram8(wide.layout + (y >> 7 & 15) * 256 + plane + (x >> 7 & 0x7F));
     uint32_t block = wide_ram16(chunk * 128 + (y & 0x70) + (x >> 3 & 0xE));
     uint32_t tx = x >> 3 & 1, ty = y >> 3 & 1, flip = 0;
     if (block & 0x400) { tx ^= 1; flip |= 0x800; }
     if (block & 0x800) { ty ^= 1; flip |= 0x1000; }
     return wide_ram16(wide.blocks + (block & 0x3FF) * 8 + ty * 4 + tx * 2) ^ flip;
+}
+
+// Whether the background's map has something at this place. Beyond its end, and where it is empty, the console goes on with what
+// is in video memory: some backgrounds are one strip that repeats.
+static int wide_back_has(int x, int y)
+{
+    if (x < 0 || !wide.row_mask) return x >= 0;
+    if (x >> 7 >= (int)wide_ram16(wide.layout + 2)) return 0;
+    return wide_ram8(wide_ram16(wide.layout + 10 + (y >> 5 & wide_ram16(wide.row_mask))) + (x >> 7)) != 0;
 }
 
 static void wide_sprites(vdp_context *c, int line, uint8_t *out)
@@ -74,6 +90,30 @@ static void wide_sprites(vdp_context *c, int line, uint8_t *out)
         i = c->vdpmem[at + 3] & 0x7F;
         if (!i || i >= MAX_SPRITES_FRAME) break;
     }
+}
+
+// Whether the console shows the background's map at x, y in this line.
+static int wide_shows(vdp_context *c, uint32_t row, int x, int y)
+{
+    int wrong = 0;
+    for (int i = 4; i < WIDE_NATIVE - 4; i += 8) {
+        if (wide_map(x + i, y, 128) != wide_vram16(c, row + ((x + i) >> 3 & 63) * 2) && ++wrong > 3) return 0;
+    }
+    return 1;
+}
+
+// Where in the background's map this line is, or -1. The console says it only within 512 pixels.
+static int wide_find(vdp_context *c, uint32_t plane, int line, int hb, int y)
+{
+    static int last;
+    int width = (int)wide_ram16(wide.layout + 2) * 128, low = -hb & 511;
+    uint32_t row = plane + (y >> 3 & 31) * 128;
+    if (line == 0) last = wide_ram16(wide.back_x);
+    // Most likely it is near the line above.
+    int near = wide_nearest(last, low, 512);
+    if (near >= 0 && near < width && wide_shows(c, row, near, y)) return last = near;
+    for (int x = low; x < width; x += 512) if (x != near && wide_shows(c, row, x, y)) return last = x;
+    return -1;
 }
 
 static void wide_line(vdp_context *c, int line)
@@ -111,6 +151,11 @@ static void wide_line(vdp_context *c, int line)
             if (exact - near >= -4 && exact - near <= 4) back = exact;
         }
     }
+    if (wide.row_mask && shown) {
+        back = wide_find(c, (c->regs[REG_SCROLL_B] & 7) << 13, line, hb, yb);
+        // A background no wider than the plane is there as a whole.
+        if (wide_ram16(wide.layout + 2) <= 4) back = -1;
+    }
     wide_at[line].camera = camera;
     wide_at[line].ya = ya;
     wide_at[line].yb = yb;
@@ -126,7 +171,7 @@ static void wide_line(vdp_context *c, int line)
         if (xa >> 3 != cell_a) { cell_a = xa >> 3; ta = wide_map(xa, ya, 0); }
         if (xb >> 3 != cell_b) {
             cell_b = xb >> 3;
-            tb = back >= 0 && back + x >= 0 ? wide_map(back + x, yb, 128) : wide_vram16(c, plane + (yb >> 3 & 31) * 128 + cell_b * 2);
+            tb = back >= 0 && wide_back_has(back + x, yb) ? wide_map(back + x, yb, 128) : wide_vram16(c, plane + (yb >> 3 & 31) * 128 + cell_b * 2);
         }
         uint32_t a = wide_tile(c, ta, xa, ya), b = wide_tile(c, tb, xb, yb), s = sprites[i];
         uint32_t p = s & 0x40 ? s : a & 0x40 ? a : b & 0x40 ? b : s ? s : a ? a : b;

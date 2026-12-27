@@ -40,7 +40,8 @@ static char dir[1024];
 static uint32_t frame[MAX_W * MAX_H];
 static uint32_t between[MAX_W * MAX_H]; // the picture halfway to frame, with the same size
 static unsigned frame_w, frame_h, win_w, win_h;
-static bool frame_new, between_new, silent;
+static bool frame_new, between_new, silent, fast;
+static volatile int shown; // pictures that went to the screen
 static int16_t audio[AUDIO_FRAMES * 2];
 static size_t audio_n;
 static int pad;
@@ -94,6 +95,14 @@ static bool environment(unsigned cmd, void *data) {
     case RETRO_ENVIRONMENT_GET_CAN_DUPE:
         *(bool *)data = true;
         return true;
+    case RETRO_ENVIRONMENT_GET_VARIABLE: {
+        // A processor 1.75 times as fast as the console's. The game still makes one step for each picture, so it is not faster,
+        // but it no longer falls behind when much is going on.
+        struct retro_variable *v = data;
+        if (!fast || strcmp(v->key, "blastem_m68k_divider")) return false;
+        v->value = "4";
+        return true;
+    }
     case RETRO_ENVIRONMENT_SET_GEOMETRY:
         return true;
     }
@@ -218,6 +227,7 @@ static void show(const uint32_t *picture, unsigned frame_w, unsigned frame_h) {
             for (unsigned y = 0; y < h; y++)
                 memcpy((uint32_t *)b.bits + y * (size_t)b.stride, picture + y * frame_w, w * 4);
             ANativeWindow_unlockAndPost(window);
+            shown++;
         }
     }
     pthread_mutex_unlock(&window_lock);
@@ -320,7 +330,8 @@ static void present(void) {
 
 // Returns null when the game is running, or the reason it is not. jwide has the numbers of wide_config, in its order,
 // or is null for 4:3.
-JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide, jboolean smooth) {
+JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide, jboolean smooth, jboolean jfast) {
+    fast = jfast;
     ram_out = (*e)->GetDirectBufferAddress(e, ram);
     times = (*e)->GetDirectBufferAddress(e, timing);
     const char *s = (*e)->GetStringUTFChars(e, jdir, 0);
@@ -371,10 +382,10 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     if (jwide) {
         SYM(void (*)(const struct wide_config *), wide_setup, "wide_setup");
         *(void **)&core.wide_frame = dlsym(h, "wide_frame");
-        jint n[11];
-        (*e)->GetIntArrayRegion(e, jwide, 0, 11, n);
+        jint n[12];
+        (*e)->GetIntArrayRegion(e, jwide, 0, 12, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
-        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10]};
+        struct wide_config k = {core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11]};
         if (!core.wide_frame || !k.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
         wide_setup(&k);
     }
@@ -394,6 +405,8 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     if (fps < 40 || fps > 70 || rate < 8000) return (*e)->NewStringUTF(e, "The core gave no usable timing");
     return NULL;
 }
+
+JNI(jint, shown)(JNIEnv *e, jobject o) { return shown; }
 
 JNI(jdouble, fps)(JNIEnv *e, jobject o) { return fps; }
 

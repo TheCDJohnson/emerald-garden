@@ -34,6 +34,29 @@
     { "address": "0xFF94", "value": "0xFFFF", "why": "the same" }
   ],
   "invincible": { "safeTime": "0x3C", "safeTimeSize": 1, "air": 30, "lastMinute": 9, "lastSecond": 55, "backToSecond": 50 },
+  "wide": {
+    "status": "UNVERIFIED on the device. From the s3.asm source, and found and drawn with the user's own file on a computer",
+    "gameSize": "0x200000",
+    "space": { "start": "0x5D000", "end": "0x5E000", "why": "unused in this game. After its end comes the save chip" },
+    "memory": {
+      "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE80", "cameraY": "0xEE84",
+      "backgroundX": "0xEE8C", "backgroundY": "0xEE90", "background2X": "0xEE8C", "layout": "0x8000", "blocks": "0x9000", "rowMask": "0xEEAE"
+    },
+    "backgroundFollowsIn": [],
+    "patches": [
+      {"name": "score", "find": "0640 008F 323C 0108", "length": 8, "code": "3238 EE80 0C41 0028 6302 7228 4441 0641 008F D041 323C 0108 4E75", "why": "puts score, time and rings in the corner of the wide picture"},
+      {"name": "first rings", "find": "3838 EE78 5144 6208", "length": 6, "code": "3838 EE78 0444 0030 4E75", "why": "rings from 48 pixels left of the screen instead of 8"},
+      {"name": "first rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "to 88 pixels right of it instead of 8"},
+      {"name": "rings", "find": "3838 EE78 5144 6208", "length": 6, "code": "3838 EE78 0444 0030 4E75", "why": "the same in every frame"},
+      {"name": "rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "the same in every frame"},
+      {"name": "objects", "find": "7400 1428 ???? 9053 3600 D642", "offset": 6, "length": 6, "code": "9053 7650 9653 0C43 0028 6C02 7628 383C 00BF 9842 9842 B843 6E06 3604 6A02 7600 D642 3800 D843 6B06 9640 0643 013F 4E75", "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side. Tests both sides"},
+      {"name": "objects, right", "find": "3600 9642 0C43 0140", "offset": 4, "put": "0C43 7FFF", "why": "the new code has already tested the right side"},
+      {"name": "objects of many parts", "find": "7400 1428 ???? 9053 3600 D642", "offset": 6, "length": 6, "code": "9053 7650 9653 0C43 0028 6C02 7628 383C 00BF 9842 9842 B843 6E06 3604 6A02 7600 D642 3800 D843 6B06 9640 0643 013F 4E75", "why": "the same"},
+      {"name": "objects of many parts, right", "find": "3600 9642 0C43 0140", "offset": 4, "put": "0C43 7FFF", "why": "the same"},
+      {"name": "sprite places", "find": "0242 01FF 6602 5242 3CC2", "times": 4, "put": "4A42 6602 5242 4E71", "why": "keeps all bits of a sprite's place, so the app can tell the left side from the right. The console ignores them"},
+      {"name": "parts, left and right", "find": "0C42 0060 63?? 0C42 01C0 64??", "times": 4, "put": "0C42 0038", "then": "0C42 0210", "thenOffset": 6, "why": "parts from 40 pixels left of the screen to 80 right of it"}
+    ]
+  },
   "startLives": 3,
   "firstAct": { "zone": "0x00", "act": 0 },
   "acts": [

@@ -82,6 +82,8 @@ class ScreensTest {
         override fun reroll() = Unit
         override val canReroll = true
         override val playing = true
+        override var showRate = true
+        override var fast = true
         override val swapScreens = {}
         override fun home() = Unit
     }
@@ -180,6 +182,7 @@ class ScreensTest {
 
     @Test fun cheats() = sizes.forEach { size ->
         screen(size, "cheats") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
+        screen(size, "options") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Options") } }
         screen(size, "garden-more") { c ->
             GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit })
                 .apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "More") }

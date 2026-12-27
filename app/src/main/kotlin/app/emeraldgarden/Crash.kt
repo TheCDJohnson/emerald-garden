@@ -10,11 +10,20 @@ import java.io.File
 object Crash {
     private fun file(c: Context) = File(c.filesDir, "last-crash.txt")
     private fun said(c: Context) = File(coreFolder(c), "said.txt")
+    private fun mark(c: Context) = File(c.filesDir, "level-runs")
+    private fun earlier(c: Context) = File(c.filesDir, "last-crashed-results.txt")
+    /** Notes whether a level is on the screen, to see later that it stopped while it was. */
+    fun running(c: Context, on: Boolean) { runCatching { if (on) mark(c).writeText("") else mark(c).delete() } }
+    /** The report of the last level that stopped by itself, unless it is the one in [latest]. */
+    fun earlier(c: Context, latest: String): String = earlier(c).takeIf { it.exists() }?.readText()?.takeIf { it.isNotEmpty() && !it.startsWith(latest) }
+        ?.let { "\n\n==== The last level that stopped by itself ====\n$it" } ?: ""
     /** Where the emulator may write. */
     fun coreFolder(c: Context) = File(c.cacheDir, "core").apply { mkdirs() }
 
     /** Call at the start of a level's process. Forgets the last one, and notes an error in the app's own code. */
     fun watch(c: Context) {
+        // The level before did not end by itself. Keep its report, which the new level is about to replace.
+        if (mark(c).exists()) runCatching { earlier(c).writeText((Report.last(c, Report.SONIC) ?: "") + describe(c)) }
         file(c).delete()
         said(c).delete()
         val before = Thread.getDefaultUncaughtExceptionHandler()

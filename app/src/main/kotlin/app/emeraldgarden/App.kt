@@ -25,6 +25,8 @@ object App {
     fun wide(c: Context) = prefs(c).getBoolean("wide", true)
     /** The frame rate the player wants from every game: "original", "60" or "120". */
     fun rate(c: Context) = prefs(c).getString("rate", "original")!!
+    /** Whether the console gets a faster processor, so that the games do not slow down. */
+    fun fast(c: Context) = prefs(c).getBoolean("fast", true)
     /** The cheat that opens every level in the level select. */
     fun allLevels(c: Context) = prefs(c).getBoolean("allLevels", false)
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)

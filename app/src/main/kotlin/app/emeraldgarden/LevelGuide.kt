@@ -59,6 +59,9 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var dead = false
     private var lastCount = 0
     private var still = 0
+    /** The game did not finish its step in the last frame. */
+    var behind = false
+        private set
 
     /** The game went on to its ending. */
     private var ended = false
@@ -83,6 +86,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     }
 
     fun onFrame() {
+        behind = false
         when (phase) {
             LevelPhase.STARTING -> starting()
             LevelPhase.PLAYING -> playing()
@@ -152,6 +156,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         }
         if (titleCard()) { primed = false; still = 0; return }
         val count = ram.u16(p.frameCounter)
+        behind = primed && count == lastCount && ram.u16(p.paused) == 0
         still = if (count == lastCount && ram.u16(p.paused) == 0) still + 1 else 0
         lastCount = count
         if (still >= STILL_LIMIT) return broken("the game stands still")

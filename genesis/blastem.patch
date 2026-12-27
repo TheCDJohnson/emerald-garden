@@ -1,6 +1,25 @@
 --- a/vdp.c
 +++ b/vdp.c
-@@ -3056,8 +3056,15 @@
+@@ -1066,6 +1066,7 @@
+ 	}
+ }
+ 
++static int wide_beyond(vdp_context *context, uint32_t at); // Emerald Garden: in wide.c
+ static void read_sprite_x(uint32_t line, vdp_context * context)
+ {
+ 	if (context->cur_slot == context->max_sprites_line) {
+@@ -1118,6 +1119,10 @@
+ 			}
+ 			context->sprite_draws--;
+ 			context->sprite_draw_list[context->sprite_draws].x_pos = ((context->vdpmem[att_addr+ 2] & 0x3) << 8 | context->vdpmem[att_addr + 3]) & 0x1FF;
++			//Emerald Garden: a sprite far to the right in the 16:9 picture is not one at 0, which would hide others
++			if (!context->sprite_draw_list[context->sprite_draws].x_pos && wide_beyond(context, att_addr + 2)) {
++				context->sprite_draw_list[context->sprite_draws].x_pos = 0x1FF;
++			}
+ 			context->sprite_draw_list[context->sprite_draws].address = address;
+ 			context->sprite_draw_list[context->sprite_draws].pal_priority = pal_priority;
+ 			context->sprite_draw_list[context->sprite_draws].h_flip = (tileinfo & MAP_BIT_H_FLIP) ? 1 : 0;
+@@ -3056,8 +3061,15 @@
  	vdp_update_per_frame_debug(context);
  }
  

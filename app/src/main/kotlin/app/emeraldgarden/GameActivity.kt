@@ -1,20 +1,26 @@
 package app.emeraldgarden
 
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.Snapshot
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Plays an act in BlastEm, with the items it drops on the other screen, and offers the garden after it. */
@@ -38,6 +44,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var emblems = 0
     private var picture = "4:3"
     private var rate = "original"
+    /** Whether this process has the faster processor. */
+    private var started = true
+    private var rateText: TextView? = null
+    private var rateSince = 0L
+    private var rateCount = 0
+    private val countRate = Runnable { rate() }
+    private var reported = 0L
     private val main = Handler(Looper.getMainLooper())
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
@@ -61,11 +74,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         rate = intent.getStringExtra(EXTRA_RATE) ?: "original"
         // Every game so far makes 60 pictures a second by itself, so only 120 asks for something.
         smooth = rate == "120"
+        started = App.fast(this)
         arrange()
         Crash.watch(this)
         val dir = Crash.coreFolder(this)
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null, smooth) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null, smooth, started) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.start(act, journal.attempt(act.key))
         }
@@ -104,7 +118,31 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun onSurface(surface: Surface?) = Core.surface(surface)
 
-    override fun cover(context: Context) = LoadingCover(context).also { cover = it; coverUp() }
+    override fun cover(context: Context): View = FrameLayout(context).apply {
+        val gap = Ui.dp(context, 10)
+        rateText = Ui.text(context, "", 15f, Ui.accent, true).apply { setShadowLayer(4f, 1f, 1f, Color.BLACK) }.also {
+            addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
+        }
+        addView(LoadingCover(context).also { cover = it; coverUp() })
+        showRate()
+    }
+
+    private fun showRate() {
+        rateText?.visibility = if (showRate) View.VISIBLE else View.GONE
+        rateSince = 0
+        main.removeCallbacks(countRate)
+        if (showRate && !hidden) rate()
+    }
+
+    /** Counts the new pictures on the screen. One in which the game had not moved on is not new. */
+    private fun rate() {
+        val now = SystemClock.uptimeMillis()
+        val count = runCatching { Core.shown() }.getOrDefault(0) - (engine?.behind ?: 0) * if (smooth) 2 else 1
+        if (rateSince != 0L) rateText?.text = "%d FPS".format(((count - rateCount) * 1000.0 / (now - rateSince)).roundToInt().coerceAtLeast(0))
+        rateSince = now
+        rateCount = count
+        main.postDelayed(countRate, 1000)
+    }
 
     private fun coverUp() {
         val s = status
@@ -144,7 +182,11 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val changed = s.phase != status?.phase
         status = s
         panel?.show(s)
-        if (!changed) return
+        if (!changed) {
+            // The report has to be there when the process ends without a word.
+            if (SystemClock.uptimeMillis() - reported > REPORT_EVERY_MS) report()
+            return
+        }
         coverUp()
         when (s.phase) {
             LevelPhase.GAME_OVER -> show(gameOverPage(s))
@@ -234,6 +276,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override var invincible: Boolean
         get() = prefs.getBoolean("invincible", false)
         set(on) { prefs.edit().putBoolean("invincible", on).apply(); engine?.invincible = on }
+    override var showRate: Boolean
+        get() = prefs.getBoolean("showRate", false)
+        set(on) { prefs.edit().putBoolean("showRate", on).apply(); showRate() }
+    override var fast: Boolean
+        get() = App.fast(this)
+        set(on) { App.prefs(this).edit().putBoolean("fast", on).apply() }
     override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
     override fun home() { countdown = null; finish() }
@@ -241,18 +289,23 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun report() {
         val s = status ?: return
         val g = game ?: return
-        Report.write(this, CORE, picture + if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate", g.rom, g.profile, invincible, s)
+        reported = SystemClock.uptimeMillis()
+        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {
         super.onStart()
         engine?.running = true
         hidden = false
+        Crash.running(this, true)
+        showRate()
         startCountdown()
     }
 
     override fun onHidden() {
         hidden = true
+        Crash.running(this, false)
+        main.removeCallbacks(countRate)
         countdown = null
         engine?.running = false
         keys = 0
@@ -314,6 +367,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         const val EXTRA_SKIPPED = "skipped"
         private const val CORE = "blastem"
         private const val END_WAIT_MS = 800L
+        private const val REPORT_EVERY_MS = 3000L
 
         // Bits are libretro's joypad button numbers.
         private const val PAD_SOUTH = 1 shl 0

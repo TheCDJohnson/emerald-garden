@@ -11,12 +11,14 @@ class WidePicture(json: JSONObject) {
     /** The numbers of wide_config in genesis/wide.h, in its order. */
     val numbers: IntArray = json.getJSONObject("memory").let { m ->
         val zones = json.getJSONArray("backgroundFollowsIn").texts().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
-        IntArray(ORDER.size) { m.getString(ORDER[it]).removePrefix("0x").toInt(16) } + zones
+        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones + (m.optString("rowMask").ifEmpty { "0" }.hexNumber())
     }
-    private val size = json.getString("gameSize").removePrefix("0x").toInt(16)
+    private val size = json.getString("gameSize").hexNumber()
+    /** Unused space in the game for new code, as its start and end. Without it, new code goes after the end of the game. */
+    private val space = json.optJSONObject("space")?.let { it.getString("start").hexNumber() until it.getString("end").hexNumber() }
     private val patches = json.getJSONArray("patches").let { a -> (0 until a.length()).map { Patch(a.getJSONObject(it)) } }
 
-    /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. */
+    /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. [then] goes a few bytes further on. */
     private class Patch(o: JSONObject) {
         val name: String = o.getString("name")
         val find = BytePattern(o.getString("find"))
@@ -25,25 +27,30 @@ class WidePicture(json: JSONObject) {
         val put = o.optString("put").hex()
         val code = o.optString("code").hex()
         val length = o.optInt("length")
+        val then = o.optString("then").hex()
+        val thenOffset = o.optInt("thenOffset")
     }
 
     /** A changed copy of [rom]. Throws [IllegalArgumentException] with a reason when this is not quite the game the profile knows. */
     fun apply(rom: ByteArray): ByteArray {
         require(rom.size == size) { "the game file has ${rom.size} bytes, not $size" }
         // New code goes after the end of the game. The console sees sizes in powers of two.
-        val out = rom.copyOf(size * 2)
-        var free = size
+        val out = rom.copyOf(if (space == null) size * 2 else size)
+        if (space != null) require(space.all { rom[it] == (-1).toByte() }) { "the space for new code is in use" }
+        var free = space?.first ?: size
         var from = START
         for (p in patches) repeat(p.times) {
             val found = p.find.find(rom, from, size)
             requireNotNull(found) { "no place for \"${p.name}\"" }
             from = found + p.find.size
+            p.then.copyInto(out, found + p.thenOffset)
             if (p.code.isEmpty()) p.put.copyInto(out, found + p.offset)
             else {
                 p.code.copyInto(out, free)
                 val call = "4EB9%08X".format(free).hex() + "4E71".repeat((p.length - 6) / 2).hex()
                 call.copyInto(out, found + p.offset)
                 free += p.code.size
+                if (space != null) check(free <= space.last + 1) { "the new code is too long" }
             }
         }
         // The game checks its own sum when it starts, from the end of the header to the last address in it.
@@ -59,6 +66,7 @@ class WidePicture(json: JSONObject) {
     private companion object {
         const val START = 0x200
         val ORDER = listOf("gameMode", "levelMode", "zone", "cameraX", "cameraY", "backgroundX", "backgroundY", "background2X", "layout", "blocks")
+        fun String.hexNumber() = removePrefix("0x").toInt(16)
         fun JSONArray.texts() = (0 until length()).map(::getString)
         fun String.hex() = filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }

@@ -16,6 +16,14 @@ class RealGameTest {
         p.acts.filter { picked == null || it.key in picked }.map { act -> pool.submit { one(p, act, bridge, rom, out) } }.forEach { it.get() }
     }
 
+    /** Writes the copy for 16:9 to EG_WIDE, and the numbers for the core next to it. */
+    @Test fun wide() {
+        val to = System.getenv("EG_WIDE"); Assume.assumeTrue(to != null)
+        val rom = File(System.getenv("EG_ROM")).readBytes()
+        val w = Profile(File("../profiles/${System.getenv("EG_PROFILE") ?: "sonic3-genesis.json"}").readText(), rom).wide!!
+        File(to).writeBytes(w.apply(rom)); File("$to.numbers").writeText(w.numbers.joinToString(" "))
+    }
+
     private fun one(p: Profile, act: Act, bridge: String, rom: File, out: File) {
         val name = act.name.replace(' ', '_')
         val log = File(out, "$name.log").printWriter()

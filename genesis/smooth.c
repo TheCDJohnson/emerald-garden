@@ -45,8 +45,8 @@ static void smooth_list(vdp_context *c, struct smooth_scene *s)
         uint32_t at = table + i * 8, size = c->vdpmem[at + 2];
         struct smooth_sprite *p = s->sprite + s->sprites++;
         int x = wide_vram16(c, at + 6);
-        p->raw = x & 0x1FF;
-        p->x = (s->wide ? (int16_t)x : p->raw) - 128;
+        p->raw = wide.ram ? x : x & 0x1FF; // 0 hides the sprites after it
+        p->x = (s->wide ? (int16_t)x : x & 0x1FF) - 128;
         p->y = (int)(wide_vram16(c, at) & 0x3FF) - 128;
         p->w = ((size >> 2 & 3) + 1) * 8;
         p->h = ((size & 3) + 1) * 8;
@@ -63,7 +63,7 @@ static void smooth_layer(vdp_context *c, uint32_t plane, int x, int y, int from,
     for (int i = from; i < to; ) {
         int px, py = y;
         uint32_t word;
-        if (map != SMOOTH_NONE) {
+        if (map != SMOOTH_NONE && (!layer || wide_back_has(map + i, map_y))) {
             px = map + i;
             py = map_y;
             word = px < 0 ? 0 : wide_map(px, py, layer);
@@ -146,7 +146,7 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
         if (width > WIDE_NATIVE) {
             int back = wide_at[yb].back;
             int map = back < 0 ? SMOOTH_NONE : back + half_b - left, row = back < 0 ? 0 : wide_at[y].yb - up_b / 2;
-            smooth_layer(c, plane_b, xb - left, rb, 0, left, map >= 0 ? map : SMOOTH_NONE, row, 128, b);
+            smooth_layer(c, plane_b, xb - left, rb, 0, left, map, row, 128, b);
             smooth_layer(c, plane_b, xb - left, rb, left + WIDE_NATIVE, width, map, row, 128, b);
         }
         for (int i = 0; i < width; i++) {

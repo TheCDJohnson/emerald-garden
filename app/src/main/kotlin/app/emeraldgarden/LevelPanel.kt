@@ -20,6 +20,10 @@ interface LevelActions {
     val canReroll: Boolean
     /** There is something to lose in this level. */
     val playing: Boolean
+    /** The frame rate stands in the corner of the game. */
+    var showRate: Boolean
+    /** The console has a faster processor. Counts from the next start of a game. */
+    var fast: Boolean
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
     fun home()
@@ -33,7 +37,7 @@ class EndPage(
     val title: String, val text: String, val choices: List<Pair<String, () -> Unit>>, val countdown: Boolean = false, val reel: Reel? = null,
 )
 
-/** The second screen during a level: how far the player has come and what they carry, plus a cheats menu. */
+/** The second screen during a level: how far the player has come and what they carry, plus menus for cheats and options. */
 @SuppressLint("ViewConstructor")
 class LevelPanel(context: Context, private val slotCount: Int, private val actions: LevelActions) : FrameLayout(context) {
     private val name = Ui.text(context, "", 17f, Ui.ink, true)
@@ -44,6 +48,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val slots = SlotsView(context, slotCount, actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
+    private val showRate = Ui.button(context, "") { actions.showRate = !actions.showRate; refresh() }
+    private val fast = Ui.button(context, "") { actions.fast = !actions.fast; refresh() }
     private val reroll = Ui.button(context, REROLL, onClick = ::askReroll)
     private val calmDown = Runnable { sure(false) }
     private var sure = false
@@ -52,6 +58,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val backdrop = Backdrop(context, Ui.green).also { addView(it) }
     private val level = page()
     private val cheats = page()
+    private val options = page()
     private val end = page()
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
@@ -71,7 +78,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private lateinit var hud: View
     private val levelButtons = Ui.row(context, *listOfNotNull(
         Ui.button(context, "Cheats") { turn(cheats) }, if (actions.canReroll) reroll else null,
-        actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) },
+        Ui.button(context, "Options") { turn(options) },
         Ui.button(context, "Quit", onClick = actions::home),
     ).toTypedArray())
     private val endHead = Ui.slab(context, Ui.red) { below(Ui.spread(context, endTitle, tallies[1]), 0); below(endText, 2) }
@@ -106,6 +113,15 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
         }
+        options.apply {
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
+            actions.swapScreens?.let { below(Ui.button(context, "Swap screens", onClick = it), 10) }
+            below(showRate, 10)
+            below(fast, 10)
+            below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 16f, Ui.dim), 0) }, 10)
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
+        }
         end.apply {
             below(endHead, 0)
             addView(endMiddle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
@@ -122,7 +138,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         this@LevelPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    private fun show(page: View) { for (p in listOf(level, cheats, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private fun show(page: View) { for (p in listOf(level, cheats, options, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View) = wipe.over { show(page); if (page === level) enter() }
@@ -137,6 +153,10 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         val on = actions.invincible
         invincible.text = if (on) "Invincible Sonic: on" else "Invincible Sonic: off"
         Ui.choose(invincible, on)
+        showRate.text = if (actions.showRate) "FPS counter: on" else "FPS counter: off"
+        Ui.choose(showRate, actions.showRate)
+        fast.text = if (actions.fast) "No slowdown: on" else "No slowdown: off"
+        Ui.choose(fast, actions.fast)
         cheating.visibility = if (on) View.VISIBLE else View.GONE
     }
 

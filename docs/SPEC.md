@@ -250,6 +250,11 @@ One setting for all games, next to the aspect ratio: Original, 60 or 120. A game
 - The Genesis games make 60 pictures a second by themselves, so Original and 60 are the same there.
 - **120:** the app draws one more picture between every two, with everything halfway between its two places. Nothing is blended. When the app cannot tell what lies between, it shows the last picture twice.
 - The Chao Garden stays at 60.
+- **No slowdown** (on from the start): the Genesis gets a processor 1.75 times as fast, so a busy level does not slow down as on the real console. The game speed stays the same.
+
+### Options during a level
+
+The second screen has an Options page during a level: swap screens, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 
 ## Home screen
 

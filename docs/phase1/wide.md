@@ -23,6 +23,16 @@ line still applies in the middle. Objects wider than 128 pixels appear a little 
 
 `tools/test-wide.sh` compares every pixel at the sides with a second, plain drawing of the same made-up scene.
 
+## Sonic 3
+
+**Status: all 12 acts drawn with the user's own file on a computer, the first 5 to 18 seconds of each. Not yet seen on the device.**
+
+- **Map:** a table of rows at `0x8000` leads to the chunks. The mask at `0xEEAE` says how many rows there are.
+- **Background:** the game scrolls it in many bands and keeps no camera for them. `wide.c` finds each line of the picture in the background's map by
+  comparing it with video memory. Where the map ends or is empty (IceCap's opening), what is in video memory repeats, as on the console.
+- **Objects:** they are drawn up to 40 pixels past the console's screen, or 80 at the start of a level.
+- **The app's own code** goes to `0x5D000`, which is unused in the game. After the end of the file comes the save chip.
+
 ## Chao Garden
 
 The code "16:9 Widescreen" from Dolphin's own list for this game. Its addresses are in the camera, menu and visibility code of the decompilation.

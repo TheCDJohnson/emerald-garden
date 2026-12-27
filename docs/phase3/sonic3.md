@@ -55,9 +55,12 @@ counter, pause, lives, rings and timer.
 
 ## Still to do
 
-- [ ] Confirm on the Thor that 0.24 plays.
+- [x] The user played Hydrocity Act 1 on the Thor with 0.24.
+- [ ] Hydrocity Act 1 stopped after the boss (0.24, reported by the user). Not reproduced yet. From 0.26 the app keeps the report of a level that stopped by itself.
 
 - [ ] Play every act on the Thor: it starts, enemies drop once, it ends, and the next one follows.
-- [ ] 16:9: other places for camera, layout and blocks. Until then Sonic 3 is 4:3.
+- [ ] Confirm 16:9 on the Thor (0.26, see `../phase1/wide.md`).
+- [ ] Confirm "No slowdown" on the Thor. On a computer, about 28 seconds of Angel Island Act 2 fell behind in 29 of 1708 frames with the console's own
+  processor speed and in none with the faster one. Hydrocity 2, IceCap 1 and Launch Base 1 did not fall behind either way.
 - [ ] A profile for Sonic 3 & Knuckles.
 - [ ] Sonic 3 from Japan or Europe, if its header is another one. The app then says that it is not supported.

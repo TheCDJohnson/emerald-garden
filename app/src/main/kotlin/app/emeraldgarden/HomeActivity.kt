@@ -426,7 +426,7 @@ class HomeActivity : Activity() {
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
     }
 
-    private fun share(report: String) { Report.last(this, report)?.let { Report.share(this, if (report == Report.SONIC) it + Crash.describe(this) else it) } }
+    private fun share(report: String) { Report.last(this, report)?.let { Report.share(this, if (report == Report.SONIC) it + Crash.describe(this) + Crash.earlier(this, it) else it) } }
 
     private companion object {
         val LOCKED = Color.rgb(169, 172, 196)
