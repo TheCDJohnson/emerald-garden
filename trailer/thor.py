@@ -299,6 +299,23 @@ if os.environ.get('PASS') == 'corners':
         at = [see(scene, eye, top.matrix_world @ v.co) for v in top.data.vertices]
         all_[f] = [(p.x * r.resolution_x, (1 - p.y) * r.resolution_y) for p in at]
     json.dump(all_, open(f'{OUT}/corners.json', 'w')); sys.exit()
+if os.environ.get('STILL'):
+    # One picture with dark screens, and where both screens lie in it. trailer/trailer.py lights them with the recordings.
+    # STILL is: turn, height, distance, the point it looks at, focal length, shift to the side, shift up, and the lid's angle.
+    import json
+    from bpy_extras.object_utils import world_to_camera_view as see
+    turn, up, far, lx, ly, lz, cam.lens, cam.shift_x, cam.shift_y, angle = map(float, os.environ['STILL'].split(','))
+    lid.rotation_euler = (-math.radians(angle), 0, 0)
+    for _, glow, _ in lights: glow.inputs[1].default_value = 0
+    a, u = math.radians(turn - 90), math.radians(up)
+    look = Vector((lx, ly, lz)); eye.location = look + far * Vector((math.cos(a) * math.cos(u), math.sin(a) * math.cos(u), math.sin(u)))
+    eye.rotation_euler = (look - eye.location).to_track_quat('-Z', 'Y').to_euler()
+    bpy.context.view_layer.update(); where = {}
+    for name in ('low', 'top'):
+        o = scene.objects[name]; at = [see(scene, eye, o.matrix_world @ v.co) for v in o.data.vertices]
+        where[name] = [(p.x, 1 - p.y) for p in at]
+    json.dump(where, open(f'{OUT}/corners.json', 'w'))
+    r.filepath = os.path.abspath(f"{OUT}/{'shadow' if SHADOW else 'thor'}.png"); bpy.ops.render.render(write_still=True); sys.exit()
 step = int(os.environ.get('STEP', 1))
 import time
 for f in range(FIRST, LAST, step):

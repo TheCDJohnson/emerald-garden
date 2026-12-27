@@ -8,4 +8,15 @@ Everything for the videos is made here, from the app's own screens and an own mo
 
 `TALL=1` makes `edit.py` cut the upright version for YouTube Shorts. When only the menu's pictures change, `PASS=corners` and the settings at the top of `edit.py` put them on the filmed screen without filming again.
 
+## The long trailer
+
+`trailer/trailer.py` cuts recordings of both screens to the beat. Some fill the picture, others play on the Thor. It needs `opencv-python-headless` and one folder with:
+
+- `top.mp4` and `bottom.mp4`, the recordings, in step
+- `music.wav` from `trailer/music.py`
+- `st/<shot>/` with one picture each of the Thor with dark screens, from `STILL=... trailer/thor.py`, and once more with `PASS=shadow`
+- `opening.mp4` from `edit.py`, with `COUNT=372`, and `sign.png`
+
+The moments, the words and the order stand in `SHOTS`.
+
 No pictures, videos or game footage go into the repository.

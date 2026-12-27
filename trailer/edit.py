@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 THOR, SHADOW, MUSIC, OUT = sys.argv[1:5]
 TALL = bool(os.environ.get("TALL"))
 W, H = (1080, 1920) if TALL else (1920, 1080)
-FPS, COUNT, LIT = 60, 300, 84
+FPS, COUNT, LIT = 60, int(os.environ.get("COUNT", 300)), 84
 SIGN = Image.open(os.environ["SIGN"]).convert("RGBA")
 OLD, NEW = os.environ.get("OLD"), os.environ.get("NEW")
 CORNERS = json.load(open(os.environ["CORNERS"])) if OLD else None
