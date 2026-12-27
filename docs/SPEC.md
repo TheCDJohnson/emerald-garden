@@ -158,7 +158,7 @@ Every defeated enemy drops exactly one item. The same enemy never drops twice, u
 
 - Each item has an equal chance of being an animal or a crystal.
 - Crystal color is random across the four types.
-- Animal species is random across the ordinary SA2B animals. Leave out the rare special animals in version 1.
+- Animal species is random across the 15 ordinary SA2B animals, each with the same chance. Leave out the rare special animals in version 1.
 - Keep all numbers in one config file, and use a seeded random generator so tests are repeatable.
 
 ### Crystal colors
@@ -295,6 +295,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - The second screen has a “Save and quit” button that makes SA2B save before the app closes the garden. Leaving through the teleporter saves and closes the same way. The player never reaches SA2B’s main menu.
 - Run the garden at normal speed, 60 fps. Only the hidden loading part may run faster.
 - Keep a dedicated memory card file for the app, with a rolling backup of the last five versions.
+- The right stick turns and tilts the garden camera freely around Sonic. The game itself only has L and R for this.
 - While the player holds a chao, the second screen can give it a new name of up to 7 letters. The game saves it with the garden.
 - Always offer “Skip”, so a garden failure cannot block the 2D game.
 

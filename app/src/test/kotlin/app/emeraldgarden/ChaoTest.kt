@@ -12,7 +12,7 @@ import org.junit.Test
 
 private const val BSS = 0x81350000.toInt()
 
-private class Bytes : GameMemory {
+internal class Bytes : GameMemory {
     val ram = HashMap<Int, Int>()
     override fun u8(address: Int) = ram[address] ?: 0
     override fun u16(address: Int) = (u8(address) shl 8) or u8(address + 1)

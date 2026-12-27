@@ -77,6 +77,8 @@ class GardenGuide(
     @Volatile var fields = 0L; private set
     /** The player reached Chao World. */
     @Volatile var visited = false; private set
+    /** Sonic is walking in the lobby or a garden: no pause, no other game, no loading. */
+    var walking = false; private set
     /** Only the way to Chao World may run faster than the console, and not for ever if something goes wrong. */
     val hurry get() = !inChaoWorld && fields < HURRY_FIELDS && loading
     /** On the way and getting on by itself. False when nothing has changed for a while, so the player can look and help. */
@@ -102,6 +104,7 @@ class GardenGuide(
     fun onField() {
         if (phase == GardenPhase.LEFT) return
         fields++
+        walking = false
         releaseWhenDue()
         val mode = watch("mode", memory.i32(p.topMode))
         stock = memory.i32(p.stockCount)
@@ -189,6 +192,7 @@ class GardenGuide(
         val step = watch("stage step", memory.u16(p.stageStep))
         if (ringsKnown && step == p.playStep) {
             visited = true
+            walking = !saving && (current == p.lobby || current in p.gardens)
             phase(GardenPhase.CHAO_WORLD)
         }
         watch("items carried", stock)

@@ -31,7 +31,14 @@ class HaulConfig(json: String) {
     val animals = root.getJSONArray("animals").strings()
     val crystals = root.getJSONArray("crystals").strings()
     val special = SpecialItems(root.getJSONObject("special"))
+    val camera = root.getJSONObject("gardenCamera").let { c ->
+        val number = { key: String -> c.getDouble(key).toFloat() }
+        CameraConfig(number("turnPerSecond"), number("tiltPerSecond"), number("lowest"), number("highest"), number("deadZone"))
+    }
 }
+
+/** How the right stick moves the garden camera, in degrees. [lowest] and [highest] are how far it may stand over Sonic. */
+class CameraConfig(val turnPerSecond: Float, val tiltPerSecond: Float, val lowest: Float, val highest: Float, val deadZone: Float)
 
 /** What a checkpoint keeps: the items, the enemies that have already paid out, and which items are locked, by place. */
 data class Snapshot(val items: List<Item>, val defeated: Set<Int>, val locked: Set<Int> = emptySet()) {

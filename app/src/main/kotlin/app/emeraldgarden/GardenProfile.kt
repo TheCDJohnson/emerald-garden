@@ -154,6 +154,21 @@ class GardenProfile(json: String) {
         val heldRecord = o.hex("heldRecord")
     }
 
+    val camera = Camera(root.getJSONObject("camera"))
+
+    /** The camera's task and its work, which has the [goal] the camera follows, and the player's work with their [position]. */
+    inner class Camera(o: JSONObject) {
+        val task = o.hex("taskInBss")
+        val header = o.hex("headerInData")
+        val distance = o.hex("distanceInData")
+        val player = o.hex("player")
+        val work = o.hex("work")
+        val position = o.hex("position")
+        val goal = o.hex("goal")
+        val targetHeight = o.hex("targetHeight")
+        val height = o.hex("height")
+    }
+
     /** Where the garden's save records begin, one per memory card slot. */
     val saveRecord = floor.hex("inBss")
 

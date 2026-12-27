@@ -59,6 +59,11 @@
     "egg": 1, "maxType": 28, "maxLevel": 99, "maxGrade": 5,
     "player": "0x801E7728", "held": "0x94", "heldWork": "0x34", "heldRecord": "0x5C"
   },
+  "camera": {
+    "status": "UNVERIFIED: from source. pCamTask, ChaoCameraTuning and subprg_header in ChaoMain, and the fields of AL_CAMERA_WORK. 'distanceInData' counts from the start of the module's data, where 'headerInData' is the active module",
+    "taskInBss": "0x1894", "headerInData": "0x972D0", "distanceInData": "0x800", "player": "0x801E7768",
+    "work": "0x34", "position": "0x14", "goal": "0x40", "targetHeight": "0x78", "height": "0x80"
+  },
   "wide": {
     "name": "16:9 Widescreen",
     "status": "UNVERIFIED on a device: a Gecko code from Dolphin's own list for this game. Its addresses match the camera, menu and visibility code in the decompilation",

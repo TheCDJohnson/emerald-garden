@@ -5,6 +5,7 @@
   "gardenCountdownSeconds": 10,
   "levelsBeforeRepeat": 5,
   "playedAfterSeconds": 10,
+  "gardenCamera": {"turnPerSecond": 180, "tiltPerSecond": 80, "lowest": 2, "highest": 65, "deadZone": 0.15},
   "animals": ["penguin", "seal", "otter", "rabbit", "cheetah", "warthog", "bear", "tiger", "gorilla", "peacock", "parrot", "condor", "skunk", "sheep", "raccoon"],
   "crystals": ["green", "yellow", "purple", "red"],
   "special": {

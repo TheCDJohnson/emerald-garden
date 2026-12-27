@@ -32,6 +32,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var rings = 0
     private var ringsBefore = 0
     private lateinit var reader: ChaoReader
+    private lateinit var camera: GardenCamera
     @Volatile private var chao: ChaoList? = null
     private var chaoCount = -1
     /** A chao and its new name, for the game's thread to write. */
@@ -75,6 +76,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, ::log)
         reader = ChaoReader(profile, Dolphin.memory)
+        camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false)
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
@@ -101,6 +103,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             Dolphin.fieldListener = {
                 val before = guide.phase
                 guide.onField()
+                camera.onField(guide.walking)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
                 if (guide.phase != before) main.post(::refresh)
@@ -306,6 +309,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun onHidden() {
         visible = false
+        camera.turn = 0f
+        camera.tilt = 0f
         report()
         Dolphin.setPaused(true)
     }
@@ -339,8 +344,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))
         Dolphin.setControl(15, -axis(MotionEvent.AXIS_Y))
-        Dolphin.setControl(16, axis(MotionEvent.AXIS_Z))
-        Dolphin.setControl(17, -axis(MotionEvent.AXIS_RZ))
+        // The game does not use its second stick, so it turns the camera.
+        camera.turn = axis(MotionEvent.AXIS_Z)
+        camera.tilt = -axis(MotionEvent.AXIS_RZ)
         Dolphin.setControl(12, maxOf(axis(MotionEvent.AXIS_LTRIGGER), axis(MotionEvent.AXIS_BRAKE)))
         Dolphin.setControl(13, maxOf(axis(MotionEvent.AXIS_RTRIGGER), axis(MotionEvent.AXIS_GAS)))
         // Only on a change, so a pad that sends its D-pad as keys keeps working.

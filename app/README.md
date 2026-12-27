@@ -28,6 +28,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
 - The picture is 16:9. **Picture** under Files and settings goes back to 4:3. **Menu music** is there too.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
+- In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
 - In Chao World, **Next level** saves and starts a level, and **Save and quit** saves and goes to the home screen. The teleporter saves too.
 

@@ -30,6 +30,18 @@ class HaulTest {
         assertEquals(run(), run())
     }
 
+    /** Over many acts, with real randomness, every animal comes up as often as any other, and so does every crystal. */
+    @Test fun everyAnimalIsAsLikelyAsAnyOther() {
+        assertEquals("no animal is listed twice", config.animals.size, config.animals.toSet().size)
+        val all = (1..30_000).flatMap { Haul(config, Random.Default).also { h -> repeat(config.slots, h::enemyDefeated) }.finish() }
+        for ((type, names) in listOf(ItemType.ANIMAL to config.animals, ItemType.CRYSTAL to config.crystals)) {
+            val counts = all.filter { it.type == type }.groupingBy { it.name }.eachCount()
+            val fair = all.size / 2.0 / names.size
+            // About ten times the usual spread for an animal, so chance alone does not fail this.
+            for (name in names) assertEquals(name, 1.0, counts.getValue(name) / fair, 0.1)
+        }
+    }
+
     @Test fun anEnemyPaysOnce() {
         val h = haul()
         assertTrue(h.enemyDefeated(5))

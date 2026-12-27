@@ -92,6 +92,19 @@ class ScreensTest {
         Timing(0, 16.7, 0.0, 0.0, 0.0, 0, 0.0, 0), emptyList(),
     )
 
+    /** Large ones, and below them the size they have in a level's slots. */
+    @Test fun animals() {
+        assertEquals(config.animals.toSet(), AnimalArt.names)
+        val picture = Bitmap.createBitmap(1250, 1000, Bitmap.Config.ARGB_8888)
+        val c = Canvas(picture).apply { drawColor(Ui.card) }
+        config.animals.forEachIndexed { i, name ->
+            AnimalArt.draw(c, name, 125f + i % 5 * 250, 125f + i / 5 * 250, 230f)
+            AnimalArt.draw(c, name, 42f + i * 83, 860f, 76f)
+        }
+        File("build/screens").mkdirs()
+        File("build/screens/animals.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 90, it) }
+    }
+
     @Test fun level() = sizes.forEach { size ->
         screen(size, "level") { c -> LevelPanel(c, config.slots, actions).apply { tally(250, 99_999); show(level(slots())) } }
         screen(size, "level-few") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots().take(3))) } }

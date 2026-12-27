@@ -23,6 +23,11 @@ Slanted slabs, drifting stripes, bands that sweep over the screen, and pieces th
 drawn by the app (`Ui.kt`, `Motion.kt`), and nothing comes from a game. The backdrop stands still during a garden visit, to leave the device to
 Dolphin. The menu tune is original too. `tools/music/menu.py` computes it from notes in the script.
 
+## Animal icons
+
+The 15 animals are drawn in code (`AnimalArt.kt`): flat, straight edges, a shadow that leans like the menus. Colors and marks follow the animals in
+the garden so they can be told apart, but nothing is traced or taken from the game. A picture of all of them is `app/build/screens/animals.png` after the tests.
+
 ## Level
 
 - `SlotChange` compares the slots before and after. Every item has a serial number within its act, so two rabbits are not the same item.
@@ -63,6 +68,16 @@ stats and notes it in the report.
 same chao is still in that place, as the game's own fortune teller does. The game saves them with the garden, in the app's copy of the save.
 Nothing else of a chao is ever written.
 
+## Garden camera
+
+SA2B only turns its garden camera with L and R, and ignores the right stick. The app reads the stick itself (`GardenCamera.kt`). The camera
+follows a goal beside Sonic, and each frame the game keeps the goal's direction and sets its distance and height again. The app turns the
+direction, and to tilt it changes distance and height together. The game still does the moving, the walls and the water. The first turn writes
+the game's own distance and height to the garden results, and numbers that cannot be right switch it off.
+
+It works in the lobby and the three gardens, and each area begins with the game's own view. Speeds and limits are under `gardenCamera` in
+`config/haul.json`. The addresses are UNVERIFIED, from source, under `camera` in the profile.
+
 ## Tests
 
 `ScreensTest` draws every page at 1240 x 1080, 1280 x 960 and 1920 x 1080 and fails if a word is cut off, something is past the edge, or a
@@ -70,6 +85,7 @@ button is smaller than 48 dp. The pictures are in `app/build/screens`. It uses R
 
 ## To check on the Thor
 
+- [ ] The right stick turns the garden camera all the way round, right looks right and up looks up.
 - [ ] A new name shows in the garden, the kindergarten and after the next start.
 - [ ] The menus move smoothly, and the music loops without a gap.
 - [ ] A boss act clears after the boss, Sky Chase drops items, and Death Egg ends in a cleared level.
