@@ -35,6 +35,8 @@
     },
     "backgroundFollowsIn": [],
     "patches": [
+      { "name": "spikes", "always": true, "find": "2F08 2448 41F8 D000 0C28 0004 0024 64", "offset": 8, "length": 6, "code": "4A68 0030 6606 0C28 0004 0024 4E75",
+        "why": "spikes hurt Sonic even while he flashes after a hit, unlike everything else and unlike the later games. That also got past Invincible Sonic" },
       { "name": "objects", "find": "7000 1028 0019 3628 0008 9651 3203 D240 6B?? ???? 3203 9240 0C41 0140", "length": 6,
         "code": "7000 1028 0019 7650 9678 F700 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
         "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side" },

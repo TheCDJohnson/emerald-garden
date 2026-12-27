@@ -27,6 +27,11 @@ player and the other objects look like in memory, the explosion `0x27` with stat
 - **Final Zone** has no enemies, so it never comes up at random.
 - **Bombs** in Star Light and Scrap Brain cannot be destroyed, so they drop nothing.
 
+## Spikes
+
+The game's spikes hurt Sonic while he still flashes from the last hit. Everything else checks that time first (`0x30` of the player), and so do the spikes of the
+later games. Invincible Sonic keeps that time running, so spikes got past it too. The app changes its own copy of the game, in 16:9 and in 4:3, so that spikes check the time as well.
+
 ## Acts
 
 | Act | Enemies | Checkpoints |

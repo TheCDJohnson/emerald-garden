@@ -21,6 +21,8 @@ class WidePicture(json: JSONObject) {
     /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. [then] goes a few bytes further on. */
     private class Patch(o: JSONObject) {
         val name: String = o.getString("name")
+        /** Not about the picture, so the game needs it in 4:3 too. */
+        val always = o.optBoolean("always")
         val find = BytePattern(o.getString("find"))
         val offset = o.optInt("offset")
         val times = o.optInt("times", 1)
@@ -31,15 +33,18 @@ class WidePicture(json: JSONObject) {
         val thenOffset = o.optInt("thenOffset")
     }
 
-    /** A changed copy of [rom]. Throws [IllegalArgumentException] with a reason when this is not quite the game the profile knows. */
-    fun apply(rom: ByteArray): ByteArray {
+    /** True when the game needs a changed copy in 4:3 too. */
+    val alwaysChanges = patches.any { it.always }
+
+    /** A changed copy of [rom], for 16:9 or with only what it always needs. Throws [IllegalArgumentException] with a reason when this is not quite the game the profile knows. */
+    fun apply(rom: ByteArray, wide: Boolean = true): ByteArray {
         require(rom.size == size) { "the game file has ${rom.size} bytes, not $size" }
         // New code goes after the end of the game. The console sees sizes in powers of two.
         val out = rom.copyOf(if (space == null) size * 2 else size)
         if (space != null) require(space.all { rom[it] == (-1).toByte() }) { "the space for new code is in use" }
         var free = space?.first ?: size
         var from = START
-        for (p in patches) repeat(p.times) {
+        for (p in patches) if (wide || p.always) repeat(p.times) {
             val found = p.find.find(rom, from, size)
             requireNotNull(found) { "no place for \"${p.name}\"" }
             from = found + p.find.size

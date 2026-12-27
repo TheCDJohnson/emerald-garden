@@ -85,16 +85,17 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         }
     }
 
-    /** Sets [wide], and gives the game file to play: for 16:9 a changed copy in the cache. */
+    /** Sets [wide], and gives the game file to play: a changed copy in the cache, unless the game needs no change. */
     private fun widen(g: Game): File {
-        if (!intent.getBooleanExtra(EXTRA_WIDE, true)) return g.file
         val change = g.profile.wide
+        val asked = intent.getBooleanExtra(EXTRA_WIDE, true)
+        if (!asked && change?.alwaysChanges != true) return g.file
         if (change == null) { picture = "4:3, the only one this game has so far"; return g.file }
         val copy = File(cacheDir, "wide.md")
-        val problem = runCatching { copy.writeBytes(change.apply(g.rom.bytes)) }.exceptionOrNull()
-        wide = problem == null
-        picture = if (wide) "16:9" else "4:3, because of ${problem?.message}"
-        return if (wide) copy else g.file
+        val problem = runCatching { copy.writeBytes(change.apply(g.rom.bytes, asked)) }.exceptionOrNull()
+        wide = asked && problem == null
+        picture = if (wide) "16:9" else if (problem == null) "4:3" else "4:3, because of ${problem.message}"
+        return if (problem == null) copy else g.file
     }
 
     /** The act picked on the home screen, which offers only open ones, or the one [pick] gave before the game had to change. */

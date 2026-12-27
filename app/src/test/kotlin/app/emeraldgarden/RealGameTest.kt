@@ -21,7 +21,7 @@ class RealGameTest {
         val to = System.getenv("EG_WIDE"); Assume.assumeTrue(to != null)
         val rom = File(System.getenv("EG_ROM")).readBytes()
         val w = Profile(File("../profiles/${System.getenv("EG_PROFILE") ?: "sonic3-genesis.json"}").readText(), rom).wide!!
-        File(to).writeBytes(w.apply(rom)); File("$to.numbers").writeText(w.numbers.joinToString(" "))
+        File(to).writeBytes(w.apply(rom, System.getenv("EG_NARROW") == null)); File("$to.numbers").writeText(w.numbers.joinToString(" "))
     }
 
     private fun one(p: Profile, act: Act, bridge: String, rom: File, out: File) {
@@ -43,18 +43,25 @@ class RealGameTest {
         try {
             guide.invincible = System.getenv("EG_CHEAT") != "off"
             guide.start(act)
-            var since = 0; var stuck = 0; var lastX = 0
+            var since = 0; var stuck = 0; var lastX = 0; var before = ""
+            val at = System.getenv("EG_AT")?.split(',')?.map { it.toInt(16) }
             while (since < (System.getenv("EG_FRAMES") ?: "2400").toInt()) {
                 val playing = guide.phase == LevelPhase.PLAYING
                 // Run right, and jump when stuck and now and then.
-                val pad = if (!playing) (if (guide.pressStart) 8 else 0) else (1 shl 7) or (if (since % 50 < 18 && (stuck > 5 || since % 200 < 50)) 1 else 0)
+                val pad = if (at != null && playing) 0 else if (!playing) (if (guide.pressStart) 8 else 0) else (1 shl 7) or (if (since % 50 < 18 && (stuck > 5 || since % 200 < 50)) 1 else 0)
                 to.write('F'.code); to.write(pad shr 8); to.write(pad); to.flush()
                 from.readFully(bytes.array()); n++
                 val was = guide.phase
                 guide.onFrame()
                 if (was != guide.phase) { log.println("$n ${guide.phase}"); if (guide.phase == LevelPhase.PLAYING) to.write('S'.code) }
                 if (guide.phase == LevelPhase.PLAYING) {
-                    since++; val x = ram.u16(p.player.x); if (x == lastX) stuck++ else stuck = 0; lastX = x
+                    since++
+                    // Puts the player at one place, for example above spikes, and says what happens to them.
+                    at?.let { (px, py) -> if (since in 300..330) { ram.write(p.player.x, px, 2); ram.write(p.player.y, py, 2); ram.write(p.rings, 20, 2) } }
+                    val state = "routine ${ram.u8(p.player.routine)} rings ${ram.u16(p.rings)}"
+                    if (at != null && since > 300 && state != before) log.println("$n $state")
+                    before = state
+                    val x = ram.u16(p.player.x); if (x == lastX) stuck++ else stuck = 0; lastX = x
                     if (since % 400 == 0) { to.write('X'.code); to.write("$name\n".toByteArray()); log.println("$n x %04X y %04X routine %d rings %d lives %d mode %02X zone %04X defeated %d".format(x, ram.u16(p.player.y), ram.u8(p.player.routine), ram.u16(p.rings), ram.u8(p.lives), ram.u8(p.gameMode), ram.u16(p.zone), guide.defeated)) }
                 } else if (guide.phase != LevelPhase.STARTING) break
             }

@@ -11,6 +11,7 @@ class Sonic1Test {
         private val json = File("../profiles/sonic1-genesis-rev00.json").readText()
         private const val HUD = 0x1C000
         private const val PYLON = 0x10000
+        private const val SPIKES = 0xC000
         private const val OBJECTS = 0xD000
         private val PLACES = listOf(0xD800, 0xD900, 0xDA00, 0xDB00)
         private fun bytes(hex: String) = hex.filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -23,6 +24,7 @@ class Sonic1Test {
             bytes("0007FFFF").copyInto(b, 0x1A4)
             bytes("7000 1028 0019 3628 0008 9651 3203 D240 6B00 0082 3203 9240 0C41 0140 6C76").copyInto(b, OBJECTS)
             for (at in PLACES) bytes("0240 01FF 6602 5240 34C0").copyInto(b, at)
+            bytes("4A38 FE2D 662A 2F08 2448 41F8 D000 0C28 0004 0024 6418").copyInto(b, SPIKES)
             bytes("2238 F700 D281 4841 4441 3141 0008").copyInto(b, PYLON)
             bytes("7000 1028 0024 323B 0006 4EFB 1002 0004 002E 5428 0024 317C 0090 0008 317C 0108 000A").copyInto(b, HUD)
         }
@@ -130,11 +132,20 @@ class Sonic1Test {
         assertEquals("still Sonic, and on the same side of a loop", 0x0144, game.u16(o.base))
     }
 
+    @Test fun spikesAreFixedInTheNarrowPictureToo() {
+        val rom = fakeRom()
+        val out = p.wide!!.apply(rom, wide = false)
+        assertTrue(p.wide!!.alwaysChanges)
+        assertArrayEquals(bytes("41F8 D000 4EB9 0008 0000 6418"), out.copyOfRange(SPIKES + 10, SPIKES + 22))
+        assertArrayEquals(bytes("4A68 0030 6606 0C28 0004 0024 4E75"), out.copyOfRange(0x80000, 0x8000E))
+        for (at in PLACES + OBJECTS + PYLON + HUD) assertArrayEquals("the picture stays as it is", rom.copyOfRange(at, at + 16), out.copyOfRange(at, at + 16))
+    }
+
     @Test fun wideCopy() {
         val rom = fakeRom()
         val out = p.wide!!.apply(rom)
         assertEquals(0x100000, out.size)
-        for (at in listOf(OBJECTS, PYLON + 8, HUD)) assertArrayEquals(bytes("4EB9 0008"), out.copyOfRange(at, at + 4))
+        for (at in listOf(SPIKES + 14, OBJECTS, PYLON + 8, HUD)) assertArrayEquals(bytes("4EB9 0008"), out.copyOfRange(at, at + 4))
         for (at in PLACES) assertArrayEquals(bytes("4A00 6602 5240 4E71 34C0"), out.copyOfRange(at, at + 10))
         assertEquals("F600 C FE10 F700 F704 F708 F70C F710 A400 B000 0 0 1", p.wide!!.numbers.joinToString(" ") { "%X".format(it) })
         assertThrows(IllegalArgumentException::class.java) { p.wide!!.apply(ByteArray(0x80000)) }
