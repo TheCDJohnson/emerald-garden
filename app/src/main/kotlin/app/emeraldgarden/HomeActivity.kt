@@ -92,6 +92,7 @@ class HomeActivity : Activity() {
     private val titles by lazy { App.titles(assets) }
     private var listed: List<Any>? = null
     private lateinit var unlocks: List<Pair<Boolean, TextView>>
+    private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
     private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple) }
@@ -113,6 +114,9 @@ class HomeActivity : Activity() {
         }
         pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
             wide to Ui.button(this, name) { prefs.edit().putBoolean("wide", wide).apply(); refresh() }
+        }
+        rates = listOf("original" to "Original", "60" to "60", "120" to "120").map { (rate, name) ->
+            rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
         }
         unlocks = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { prefs.edit().putBoolean("allLevels", on).apply(); refresh() }
@@ -158,7 +162,8 @@ class HomeActivity : Activity() {
             part("SA2B disc", discText, choose("Choose disc file", PICK_DISC, false), Ui.accent)
             part("SA2B save", saveText, choose("Choose save files", PICK_SAVES, true), Ui.accent)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
-            part("Picture", Ui.text(context, "16:9 shows more of the level and the garden at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
+            part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
+            part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
             part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
             below(Ui.row(context, shareSonic, shareGarden), 10)
@@ -413,6 +418,7 @@ class HomeActivity : Activity() {
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."
         val chosen = prefs.getString("graphics", "Vulkan")
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
+        rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
         graphics.forEach { (id, view) -> Ui.choose(view, id == chosen) }

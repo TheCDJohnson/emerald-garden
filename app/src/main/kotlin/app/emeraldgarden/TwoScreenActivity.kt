@@ -26,6 +26,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected abstract val prefsName: String
     /** The game picture is 16:9. Set before [arrange]. */
     protected var wide = false
+    /** The game gives 120 pictures a second. Set before [arrange]. */
+    protected var smooth = false
     private var second: SecondScreen? = null
     private var swapped = false
     private var lastBack = 0L
@@ -56,12 +58,12 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
             setContentView(LinearLayout(this).apply {
                 orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                 val part = { weight: Float -> if (wide) LinearLayout.LayoutParams(0, MATCH_PARENT, weight) else LinearLayout.LayoutParams(MATCH_PARENT, 0, weight) }
-                addView(GameView(context, wide, ::onSurface, cover(context)), part(3f))
+                addView(GameView(context, wide, ::onSurface, cover(context), smooth), part(3f))
                 addView(panel(context, false), part(2f))
             })
         } else {
-            val onOther: (Context) -> View = { if (swapped) GameView(it, wide, ::onSurface, cover(it)) else panel(it, true) }
-            setContentView(if (swapped) panel(this, true) else GameView(this, wide, ::onSurface, cover(this)))
+            val onOther: (Context) -> View = { if (swapped) GameView(it, wide, ::onSurface, cover(it), smooth) else panel(it, true) }
+            setContentView(if (swapped) panel(this, true) else GameView(this, wide, ::onSurface, cover(this), smooth))
             second = SecondScreen(this, other, onOther).also {
                 try { it.show() } catch (_: WindowManager.InvalidDisplayException) { second = null }
             }

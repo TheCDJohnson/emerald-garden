@@ -23,6 +23,8 @@ object App {
     fun journal(c: Context) = config(c.assets).let { Journal(File(c.filesDir, "journal.json"), it.maxRings, it.maxEmblems) }
     /** Whether the player wants the games in 16:9. */
     fun wide(c: Context) = prefs(c).getBoolean("wide", true)
+    /** The frame rate the player wants from every game: "original", "60" or "120". */
+    fun rate(c: Context) = prefs(c).getString("rate", "original")!!
     /** The cheat that opens every level in the level select. */
     fun allLevels(c: Context) = prefs(c).getBoolean("allLevels", false)
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)
@@ -69,7 +71,7 @@ object App {
     /** Starts [act], or a random one. */
     fun play(from: Activity, act: String? = null) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act))
     /** Starts what [extras] say. */
-    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).putExtra(GameActivity.EXTRA_WIDE, wide(from)))
+    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).putExtra(GameActivity.EXTRA_WIDE, wide(from)).putExtra(GameActivity.EXTRA_RATE, rate(from)))
 
     /** From an act of one game to [act] of another. The process with the core has to end in between. */
     fun change(from: Activity, act: Act, skipped: List<String>) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key)

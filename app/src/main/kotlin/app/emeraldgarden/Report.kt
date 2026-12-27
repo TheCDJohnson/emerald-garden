@@ -58,6 +58,11 @@ object Report {
         return text
     }
 
+    /** What [Core.smoothness] says, in words. */
+    fun smoothness(n: IntArray?): String = if (n == null) ", 120 fps, not started" else
+        ", 120 fps\nPictures in between: ${n[0]} drawn; none for ${n[1]} not understood, ${n[2]} not a level, ${n[3]} cuts" +
+            "\nScreen: ${n[7]} Hz, ${n[4]} pictures shown, ${n[5]} late, ${n[6]} dropped"
+
     fun share(context: Context, text: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "Emerald Garden test results").putExtra(Intent.EXTRA_TEXT, text)

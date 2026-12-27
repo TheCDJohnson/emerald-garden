@@ -13,6 +13,7 @@
 static struct wide_config wide;
 static pixel_t wide_pixels[WIDE_W * WIDE_H];
 static int wide_lines;  // lines drawn in a row since the top of this frame
+static struct { int camera, ya, yb, back; } wide_at[WIDE_H];  // where each line is in the level, for smooth.c. back is -1 without a camera
 static int wide_left;   // how much of the extra width is at the left in this frame
 
 __attribute__((visibility("default"))) void wide_setup(const struct wide_config *config) { wide = *config; wide_lines = 0; }
@@ -110,6 +111,10 @@ static void wide_line(vdp_context *c, int line)
             if (exact - near >= -4 && exact - near <= 4) back = exact;
         }
     }
+    wide_at[line].camera = camera;
+    wide_at[line].ya = ya;
+    wide_at[line].yb = yb;
+    wide_at[line].back = back;
     uint32_t plane = (c->regs[REG_SCROLL_B] & 7) << 13;
     uint32_t ta = 0, tb = 0;
     int cell_a = INT32_MIN, cell_b = INT32_MIN;

@@ -1,15 +1,17 @@
 --- a/vdp.c
 +++ b/vdp.c
-@@ -3056,8 +3056,13 @@
+@@ -3056,8 +3056,15 @@
  	vdp_update_per_frame_debug(context);
  }
  
 +#include "wide.c" // Emerald Garden
++#include "smooth.c"
 +
  static void advance_output_line(vdp_context *context)
  {
 +	if (context->output && (context->regs[REG_MODE_2] & BIT_MODE_5) && context->vcounter && context->vcounter <= context->inactive_start) {
 +		wide_line(context, context->vcounter - 1);
++		smooth_line(context, context->vcounter - 1);
 +	}
  	//This function is kind of gross because of the need to deal with vertical border busting via mode changes
  	uint16_t lines_max = context->inactive_start + context->border_bot + context->border_top;

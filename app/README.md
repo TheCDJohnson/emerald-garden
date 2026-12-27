@@ -27,7 +27,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
-- The picture is 16:9. **Picture** under Files and settings goes back to 4:3. **Menu music** is there too.
+- The picture is 16:9. **Aspect ratio** under Files and settings goes back to 4:3. **Frame rate** is next to it: Original, 60 or 120. **Menu music** is there too.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
 - In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
@@ -54,7 +54,7 @@ tools/build-garden.sh                 # about 30 minutes, once
 The release build is signed with your own debug key, so an APK built on another computer will not install over it. Uninstall first.
 For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.
 
-`tools/test-wide.sh` tests the drawing of the 16:9 picture on made-up levels.
+`tools/test-wide.sh` tests the drawing of the 16:9 picture and of the pictures for 120 fps on made-up levels. `tools/check-apk.sh` checks a finished APK.
 
 `garden/testgame/build.sh out.iso` makes a small stand-in disc with SA2B's menu and memory layout and none of its code, to test the garden without the game.
 

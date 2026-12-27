@@ -13,7 +13,7 @@ import android.widget.FrameLayout
 
 /** The game picture, 16:9 or 4:3, as large as fits. [cover] lies over it. */
 @SuppressLint("ViewConstructor")
-class GameView(context: Context, wide: Boolean, private val onSurface: (Surface?) -> Unit, cover: View? = null) : FrameLayout(context), SurfaceHolder.Callback {
+class GameView(context: Context, wide: Boolean, private val onSurface: (Surface?) -> Unit, cover: View? = null, private val smooth: Boolean = false) : FrameLayout(context), SurfaceHolder.Callback {
     private val surface = SurfaceView(context)
     private val across = if (wide) 16 else 4
     private val down = if (wide) 9 else 3
@@ -38,7 +38,7 @@ class GameView(context: Context, wide: Boolean, private val onSurface: (Surface?
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         if (current !== holder.surface) {
             current = holder.surface
-            if (Build.VERSION.SDK_INT >= 30) runCatching { holder.surface.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) }
+            if (Build.VERSION.SDK_INT >= 30) runCatching { holder.surface.setFrameRate(if (smooth) 120f else 60f, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) }
             onSurface(holder.surface)
         }
     }

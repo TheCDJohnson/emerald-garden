@@ -37,6 +37,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var endSince = 0L
     private var emblems = 0
     private var picture = "4:3"
+    private var rate = "original"
     private val main = Handler(Looper.getMainLooper())
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
@@ -57,11 +58,14 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val g = games.first { act in it.profile.acts }.also { game = it }
         val p = g.profile
         val file = widen(g)
+        rate = intent.getStringExtra(EXTRA_RATE) ?: "original"
+        // Every game so far makes 60 pictures a second by itself, so only 120 asks for something.
+        smooth = rate == "120"
         arrange()
         Crash.watch(this)
         val dir = Crash.coreFolder(this)
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null, smooth) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.start(act, journal.attempt(act.key))
         }
@@ -237,7 +241,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun report() {
         val s = status ?: return
         val g = game ?: return
-        Report.write(this, CORE, picture, g.rom, g.profile, invincible, s)
+        Report.write(this, CORE, picture + if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {
@@ -302,6 +306,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     companion object {
         /** Show the picture 16:9. */
         const val EXTRA_WIDE = "wide"
+        /** The frame rate, as in [App.rate]. */
+        const val EXTRA_RATE = "rate"
         /** The key of the act to start with. Without it, a random one. */
         const val EXTRA_ACT = "act"
         /** The acts the player turned down just before. */

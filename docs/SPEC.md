@@ -237,11 +237,19 @@ Use original artwork for items and icons, or read it from the user’s own disc 
 
 ### Wide picture
 
-The 2D games and the garden fill a 16:9 screen with more of their world, not with a stretched picture. A setting on the home screen goes back to 4:3.
+Every game fills a 16:9 screen with more of its world, not with a stretched picture. This holds for every game added later too. One setting for all games goes back to 4:3.
 
 - **Sonic 2:** 400 x 224 pixels instead of 320 x 224. The original picture stays as it is in the middle. The app draws the real level, its background and its sprites at both sides, and never shows anything left of the start of a level.
 - Small changes in a private copy of the game make it put enemies and rings at the sides too. The user’s file never changes. If the app does not find the right places in a game file, that game stays at 4:3.
 - **Chao Garden:** a widescreen code from Dolphin’s own list widens the camera.
+
+### Frame rate
+
+One setting for all games, next to the aspect ratio: Original, 60 or 120. A game always runs at its normal speed.
+
+- The Genesis games make 60 pictures a second by themselves, so Original and 60 are the same there.
+- **120:** the app draws one more picture between every two, with everything halfway between its two places. Nothing is blended. When the app cannot tell what lies between, it shows the last picture twice.
+- The Chao Garden stays at 60.
 
 ## Home screen
 

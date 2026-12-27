@@ -22,8 +22,10 @@ object Core {
 
     init { System.loadLibrary("frontend") }
 
-    /** [wide] is [WidePicture.numbers] for a 16:9 picture, or null for 4:3. Returns why it failed, or null. */
-    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, wide: IntArray?): String?
+    /** [wide] is [WidePicture.numbers] for a 16:9 picture, or null for 4:3. [smooth] is for 120 fps. Returns why it failed, or null. */
+    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, wide: IntArray?, smooth: Boolean): String?
+    /** How 120 fps went, or null at 60 fps: see frontend.c. */
+    external fun smoothness(): IntArray?
     external fun fps(): Double
     external fun frame(buttons: Int, quiet: Boolean): Int
     private external fun poke(address: Int, value: Int, size: Int)

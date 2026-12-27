@@ -1,7 +1,9 @@
 // Smallest libretro frontend that can run a Genesis core on Android and time it.
 // One core per process: neither core promises to start twice, so the game has its own process.
 #include <aaudio/AAudio.h>
+#include <android/choreographer.h>
 #include <android/log.h>
+#include <android/looper.h>
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <jni.h>
@@ -12,6 +14,7 @@
 #include <string.h>
 #include <time.h>
 #include "libretro.h"
+#include "../../../../genesis/smooth.h"
 #include "../../../../genesis/wide.h"
 
 #define TAG "eg-frontend"
@@ -29,12 +32,15 @@ static struct {
     bool (*save)(void *, size_t);
     bool (*load)(const void *, size_t);
     const uint32_t *(*wide_frame)(void); // NULL when the picture is 4:3
+    const uint32_t *(*smooth_frame)(int *); // NULL at 60 fps
+    const struct smooth_stats *(*smooth_counts)(void);
 } core;
 
 static char dir[1024];
 static uint32_t frame[MAX_W * MAX_H];
+static uint32_t between[MAX_W * MAX_H]; // the picture halfway to frame, with the same size
 static unsigned frame_w, frame_h, win_w, win_h;
-static bool frame_new, silent;
+static bool frame_new, between_new, silent;
 static int16_t audio[AUDIO_FRAMES * 2];
 static size_t audio_n;
 static int pad;
@@ -102,18 +108,28 @@ static void copy_line(uint32_t *out, const uint32_t *in, unsigned w) {
     }
 }
 
+// Copies a picture into one of full pixels a line, black at the sides.
+static void put(uint32_t *to, unsigned full, const void *data, unsigned w, unsigned h, size_t pitch) {
+    unsigned left = (full - w) / 2;
+    for (unsigned y = 0; y < h; y++) {
+        uint32_t *out = to + y * full;
+        for (unsigned x = 0; full != w && x < full; x++) out[x] = 0xFF000000u;
+        copy_line(out + left, (const uint32_t *)((const uint8_t *)data + y * pitch), w);
+    }
+}
+
 static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (!data || silent) return;
     if (w > MAX_W || h > MAX_H) return;
     const uint32_t *wide = core.wide_frame ? core.wide_frame() : NULL;
-    unsigned full = w, left = 0;
+    unsigned full = w;
     if (wide) { data = wide; full = w = WIDE_W; h = WIDE_H; pitch = WIDE_W * 4; }
-    else if (core.wide_frame && w < WIDE_W) { full = WIDE_W; left = (WIDE_W - w) / 2; } // not a level: black at the sides
-    for (unsigned y = 0; y < h; y++) {
-        uint32_t *out = frame + y * full;
-        for (unsigned x = 0; full != w && x < full; x++) out[x] = 0xFF000000u;
-        copy_line(out + left, (const uint32_t *)((const uint8_t *)data + y * pitch), w);
-    }
+    else if (core.wide_frame && w < WIDE_W) full = WIDE_W; // not a level: black at the sides
+    put(frame, full, data, w, h, pitch);
+    int mid_w;
+    const uint32_t *mid = core.smooth_frame ? core.smooth_frame(&mid_w) : NULL;
+    between_new = mid && (unsigned)mid_w == w && h == WIDE_H;
+    if (between_new) put(between, full, mid, w, h, w * 4);
     frame_w = full;
     frame_h = h;
     frame_new = true;
@@ -187,9 +203,7 @@ static bool audio_flush(void) {
     return paced;
 }
 
-static void present(void) {
-    if (!frame_new) return;
-    frame_new = false;
+static void show(const uint32_t *picture, unsigned frame_w, unsigned frame_h) {
     pthread_mutex_lock(&window_lock);
     if (window) {
         if (win_w != frame_w || win_h != frame_h) {
@@ -202,11 +216,102 @@ static void present(void) {
             unsigned h = (unsigned)b.height < frame_h ? (unsigned)b.height : frame_h;
             unsigned w = (unsigned)b.width < frame_w ? (unsigned)b.width : frame_w;
             for (unsigned y = 0; y < h; y++)
-                memcpy((uint32_t *)b.bits + y * (size_t)b.stride, frame + y * frame_w, w * 4);
+                memcpy((uint32_t *)b.bits + y * (size_t)b.stride, picture + y * frame_w, w * 4);
             ANativeWindow_unlockAndPost(window);
         }
     }
     pthread_mutex_unlock(&window_lock);
+}
+
+// ---- 120 fps ----
+//
+// The game makes a picture every 16.7 ms, in time with the sound and so not evenly. The screen takes one every 8.3 ms. So the
+// pictures go into a short line, and a thread that wakes with the screen takes one out each time.
+
+#define LINE 8       // places in the line
+#define LINE_MOST 5  // more waiting than this only makes the controls slow: drop the oldest
+static struct { uint32_t *pixels; unsigned w, h, times; } waiting[LINE]; // times: how many turns of the screen it stays
+static unsigned line_first, line_n, showing_shown, showing_late, showing_dropped;
+static float screen_hz;
+static pthread_mutex_t line_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t line_more = PTHREAD_COND_INITIALIZER;
+static AChoreographer *screen;
+static int quiet_turns;
+
+static unsigned line_length(void) {
+    unsigned n = 0;
+    for (unsigned i = 0; i < line_n; i++) n += waiting[(line_first + i) % LINE].times;
+    return n;
+}
+
+static void line_add(const uint32_t *picture, unsigned times) {
+    pthread_mutex_lock(&line_lock);
+    while (line_n && (line_n == LINE || line_length() + times > LINE_MOST)) { line_first = (line_first + 1) % LINE; line_n--; showing_dropped++; }
+    unsigned at = (line_first + line_n) % LINE;
+    memcpy(waiting[at].pixels, picture, frame_w * frame_h * 4);
+    waiting[at].w = frame_w;
+    waiting[at].h = frame_h;
+    waiting[at].times = times;
+    line_n++;
+    pthread_cond_signal(&line_more);
+    pthread_mutex_unlock(&line_lock);
+}
+
+static void screen_turn(int64_t time, void *data) {
+    static int64_t last;
+    static uint32_t *out; // the picture on its way to the window, which must not hold up the game
+    static bool holding;
+    if (!out && !(out = malloc(MAX_W * MAX_H * 4))) return;
+    int64_t since = time - last;
+    last = time;
+    if (since > 4000000 && since < 40000000) screen_hz = screen_hz ? screen_hz * 0.95f + 1e9f / since * 0.05f : 1e9f / since;
+    // A 60 Hz screen has no time for the pictures in between: it passes over every other place in the line.
+    int turns = since > 12500000 && since < 40000000 ? 2 : 1;
+    unsigned w = 0, h = 0;
+    pthread_mutex_lock(&line_lock);
+    if (!line_n) { if (!quiet_turns++ && holding) showing_late++; }
+    else quiet_turns = 0;
+    for (; turns && line_n; turns--) {
+        unsigned at = line_first;
+        if (!w || turns == 1) { // the newest that is due
+            w = waiting[at].w;
+            h = waiting[at].h;
+            memcpy(out, waiting[at].pixels, w * h * 4);
+        }
+        if (!--waiting[at].times) { line_first = (line_first + 1) % LINE; line_n--; }
+    }
+    pthread_mutex_unlock(&line_lock);
+    holding = w != 0;
+    if (w) { show(out, w, h); showing_shown++; }
+    if (quiet_turns < 30) AChoreographer_postFrameCallback64(screen, screen_turn, NULL);
+}
+
+static void *screen_loop(void *arg) {
+    ALooper_prepare(0);
+    screen = AChoreographer_getInstance();
+    while (true) {
+        pthread_mutex_lock(&line_lock);
+        while (!line_n) pthread_cond_wait(&line_more, &line_lock);
+        quiet_turns = 0;
+        pthread_mutex_unlock(&line_lock);
+        AChoreographer_postFrameCallback64(screen, screen_turn, NULL);
+        while (quiet_turns < 30) ALooper_pollOnce(1000, NULL, NULL, NULL);
+    }
+    return NULL;
+}
+
+static bool screen_start(void) {
+    for (int i = 0; i < LINE; i++) if (!(waiting[i].pixels = malloc(MAX_W * MAX_H * 4))) return false;
+    pthread_t t;
+    return pthread_create(&t, NULL, screen_loop, NULL) == 0;
+}
+
+static void present(void) {
+    if (!frame_new) return;
+    frame_new = false;
+    if (!core.smooth_frame) { show(frame, frame_w, frame_h); return; }
+    if (between_new) line_add(between, 1);
+    line_add(frame, between_new ? 1 : 2);
 }
 
 // ---- JNI (app.emeraldgarden.Core) ----
@@ -215,7 +320,7 @@ static void present(void) {
 
 // Returns null when the game is running, or the reason it is not. jwide has the numbers of wide_config, in its order,
 // or is null for 4:3.
-JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide) {
+JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jwide, jboolean smooth) {
     ram_out = (*e)->GetDirectBufferAddress(e, ram);
     times = (*e)->GetDirectBufferAddress(e, timing);
     const char *s = (*e)->GetStringUTFChars(e, jdir, 0);
@@ -273,6 +378,15 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
         if (!core.wide_frame || !k.ram) return (*e)->NewStringUTF(e, "The core cannot draw 16:9");
         wide_setup(&k);
     }
+    if (smooth) {
+        SYM(void (*)(int), smooth_setup, "smooth_setup");
+        *(void **)&core.smooth_counts = dlsym(h, "smooth_counts");
+        const uint32_t *(*pictures)(int *);
+        *(void **)&pictures = dlsym(h, "smooth_frame");
+        if (!pictures || !core.smooth_counts || !screen_start()) return (*e)->NewStringUTF(e, "The core cannot draw 120 fps");
+        core.smooth_frame = pictures;
+        smooth_setup(1);
+    }
     struct retro_system_av_info av = {0};
     av_info(&av);
     fps = av.timing.fps;
@@ -329,6 +443,16 @@ JNI(void, surface)(JNIEnv *e, jobject o, jobject surface) {
 JNI(void, audio)(JNIEnv *e, jobject o, jboolean on) {
     if (on && !stream) audio_open();
     if (!on) audio_close();
+}
+
+// How 120 fps went: made, not understood, not a level, cuts, then shown, late and dropped, and the screen's speed. NULL at 60 fps.
+JNI(jintArray, smoothness)(JNIEnv *e, jobject o) {
+    if (!core.smooth_frame) return NULL;
+    const struct smooth_stats *s = core.smooth_counts();
+    jint n[8] = {(jint)s->made, (jint)s->unlike, (jint)s->other, (jint)s->cut, (jint)showing_shown, (jint)showing_late, (jint)showing_dropped, (jint)(screen_hz + 0.5f)};
+    jintArray a = (*e)->NewIntArray(e, 8);
+    if (a) (*e)->SetIntArrayRegion(e, a, 0, 8, n);
+    return a;
 }
 
 JNI(jint, underruns)(JNIEnv *e, jobject o) { return stream ? AAudioStream_getXRunCount(stream) : -1; }
