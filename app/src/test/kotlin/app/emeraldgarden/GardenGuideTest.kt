@@ -14,7 +14,7 @@ import org.junit.Test
  * A stand-in for the game that follows the menu and stage logic described in docs/phase0/2-garden-entry.md. It proves
  * the guide's own logic, not that the addresses are right.
  */
-private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: Boolean = true) : GameMemory {
+private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: Boolean = true, val makesSave: Boolean = true) : GameMemory {
     val ram = HashMap<Int, Int>()
     private val held = HashSet<Int>()
     private val pressed = HashSet<Int>()
@@ -27,6 +27,8 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
     val returnsOne = 0x80012340.toInt()
     val pressesOn = ArrayList<String>()
     var loads = 0
+    /** How often the game was told to make a new save. */
+    var made = 0
     /** The ring total in the save file. */
     var savedRings = 1200
     var loadTimer = 0
@@ -96,7 +98,13 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
                 p.menuTitle -> if (start) { write(control, p.menuFiles, 4); state = p.filesCard }
                 p.menuFiles -> when (state) {
                     p.filesCard -> if (a) state = p.filesFile
-                    p.filesFile -> if (a && files > 0) state = p.filesConfirm
+                    p.filesFile -> if (a && files > 0) state = p.filesConfirm else if (a) {
+                        made++
+                        if (makesSave) {
+                            write(p.saveCardChannel, 0, 4)
+                            write(control, p.menuMain, 4)
+                        } else state = p.filesCard
+                    }
                     p.filesConfirm -> when {
                         left -> write(panel + p.panelChoice, 0, 1)
                         a && u8(panel + p.panelChoice) == 0 -> {
@@ -406,11 +414,27 @@ class GardenGuideTest {
         assertEquals(0, game.u16(profile.stageNumber))
     }
 
-    @Test fun makesNoNewSaveOnAnEmptyCard() {
+    @Test fun makesASaveOnAnEmptyCardByItself() {
         val game = FakeGame(profile, files = 0)
+        var making = false
+        val guide = play(game, listOf(3)) { g, _ -> if (g.phase == GardenPhase.MAKING_SAVE) { making = true; assertTrue(g.loading); assertTrue(g.hurry) } }
+        assertTrue(making)
+        assertEquals(1, game.made)
+        assertEquals(GardenPhase.CHAO_WORLD, guide.phase)
+        assertEquals(listOf(3), game.arrivedWith)
+    }
+
+    @Test fun asksForHelpWhenNoSaveCanBeMade() {
+        val game = FakeGame(profile, files = 0, makesSave = false)
         val guide = play(game)
+        assertEquals(4, game.made)
         assertEquals(GardenPhase.NO_SAVE, guide.phase)
-        assertFalse(game.pressesOn.any { it.startsWith("${profile.modeMenu}:${profile.menuFiles}:${profile.filesFile}:") })
+        assertFalse(guide.loading)
+        assertFalse(guide.visited)
+    }
+
+    @Test fun neverMakesASaveNextToAnother() {
+        for (files in 1..3) assertEquals(0, FakeGame(profile, files).also { play(it) }.made)
     }
 
     @Test fun letsThePlayerChooseBetweenSeveralSaves() {

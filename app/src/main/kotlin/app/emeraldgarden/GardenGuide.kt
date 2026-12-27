@@ -15,7 +15,8 @@ enum class GardenPhase(val text: String) {
     STARTING("Starting the game"),
     LOADING_SAVE("Loading your save"),
     CHOOSE_FILE("Choose your save file on the game screen"),
-    NO_SAVE("There is no SA2B save on the card. Add yours, or make one here."),
+    MAKING_SAVE("Making your garden save"),
+    NO_SAVE("The game could not make a save. Press A on the game screen to try again."),
     LOADING_CHAO_WORLD("Loading Chao World"),
     CHAO_WORLD("In Chao World"),
     LEFT("Closing the garden"),
@@ -87,7 +88,7 @@ class GardenGuide(
     val hurry get() = !inChaoWorld && fields < HURRY_FIELDS && loading
     /** On the way and getting on by itself. False when nothing has changed for a while, so the player can look and help. */
     val loading get() = fields - lastChange < STALL_FIELDS &&
-        (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_CHAO_WORLD)
+        (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.MAKING_SAVE || phase == GardenPhase.LOADING_CHAO_WORLD)
     /** The game was asked to save and leave, and has not finished. */
     @Volatile var saving = false; private set
     /** Who really went: [wanted], or the one the game makes in their place when its code is not what the app expects. */
@@ -104,6 +105,7 @@ class GardenGuide(
     private var saveFields = 0
     private var menuSettled = 0
     private var menuWithoutSave = 0
+    private var saveTries = 0
     private var jumped = false
     private val seen = HashMap<String, Int>()
 
@@ -149,6 +151,11 @@ class GardenGuide(
         when (state) {
             p.filesCard -> { if (phase == GardenPhase.STARTING) phase(GardenPhase.LOADING_SAVE); tap(A) }
             p.filesFile -> when {
+                // The first visit. The game stands on "new file" and makes one at a press, and there is none it could write over.
+                files == 0 && memory.u8(panel + p.panelNewFile) != 0 && saveTries < SAVE_TRIES -> {
+                    phase(GardenPhase.MAKING_SAVE)
+                    if (tap(A)) saveTries++
+                }
                 files == 0 -> phase(GardenPhase.NO_SAVE)
                 files == 1 && memory.u8(panel + p.panelNewFile) == 0 -> { phase(GardenPhase.LOADING_SAVE); tap(A) }
                 else -> phase(GardenPhase.CHOOSE_FILE)
@@ -390,11 +397,12 @@ class GardenGuide(
     }
 
     /** One short press, then a pause so the game sees each press as new. */
-    private fun tap(button: Int) {
-        if (pressTimer > 0) return
+    private fun tap(button: Int): Boolean {
+        if (pressTimer > 0) return false
         press(button, true)
         held = button
         pressTimer = HOLD_FIELDS + PAUSE_FIELDS
+        return true
     }
 
     private fun releaseWhenDue() {
@@ -415,6 +423,7 @@ class GardenGuide(
         private const val PAUSE_FIELDS = 24
         private const val SETTLE_FIELDS = 60
         private const val NO_SAVE_FIELDS = 300
+        private const val SAVE_TRIES = 4
         /** Five minutes of the console's time. The Thor needed under two. */
         private const val STALL_FIELDS = 1800
         private const val SAVE_FIELDS = 1200

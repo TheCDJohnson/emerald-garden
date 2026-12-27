@@ -14,7 +14,7 @@ the disc read through Android's file picker, and its own process. The user repor
 It changes data only. No game code is patched.
 
 1. **Load the save the normal way.** The app presses Start and A for the player, checking the menu's own state before each press. With several
-   saves it stops and lets the player choose. It never makes, overwrites or deletes a save.
+   saves it stops and lets the player choose. It never overwrites or deletes a save. Since 0.39 it makes one when the card has none.
 2. **End the menu as the Stage Map would.** On the main menu it sets the values below. Then it points the menu module's update function at a piece
    of the game's own code that returns 1, which means "start a stage". The game closes the menu and loads Chao World itself.
 3. **Start in the lobby** (area 7), as the game itself does, so the player picks a garden: 1 neutral, 2 hero, 3 dark. Since 0.11. Before, the app

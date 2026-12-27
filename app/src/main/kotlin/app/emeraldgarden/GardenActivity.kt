@@ -71,7 +71,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var fast = false
     private var running = false
     private var quitting = false
-    private var pictureLost = false
+    @Volatile private var pictureLost = false
+    /** How often in a row the graphics driver has stopped on the way to the garden. Each new try is more careful. */
+    private var driverStops = 0
+    private var backend = "Vulkan"
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
     private val now = FloatArray(4)
@@ -119,6 +122,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
         jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
+        // Taken out right away, so a try that ends in any other way does not count for the next visit.
+        driverStops = choices.getInt("driver stops", 0)
+        choices.edit().remove("driver stops").commit()
+        backend = if (driverStops >= 2) "OGL" else intent.getStringExtra(EXTRA_GRAPHICS)!!
+        if (driverStops > 0) log("try ${driverStops + 1}, with $backend and without hurry")
         arrange()
         thread(name = "dolphin", block = ::play)
     }
@@ -133,10 +141,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             // Android takes the permission back when the file is moved, replaced or deleted.
             disc = runCatching { contentResolver.openFileDescriptor(intent.data!!, "r") }.getOrNull()
                 ?: return@runCatching "The app can no longer open your disc file. Go back and choose it again."
-            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { log("Dolphin: $it"); if ("DEVICE_LOST" in it) main.post(::lost) else problem = it } }
+            Dolphin.alertListener = { text -> text.take(200).lineSequence().first().let { if ("DEVICE_LOST" !in it) { log("Dolphin: $it"); problem = it } else if (!pictureLost) { pictureLost = true; log("Dolphin: $it"); main.post(::lost) } } }
             files.backUp()
             files.gameSettings(profile.discId, if (wide) profile.wideSettings else null)
-            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, intent.getStringExtra(EXTRA_GRAPHICS)!!, wide)
+            Dolphin.init(files.userDir.path, files.sysDir().path, files.card().path, backend, wide)
             Dolphin.setScene(profile.scene.end, profile.scene.shadowMarker)
             Dolphin.draw(graphics.look)
             discName = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
@@ -159,8 +167,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             }
             started = SystemClock.elapsedRealtime()
             running = true
-            fast = true
-            Dolphin.setFast(true)
+            fast = driverStops == 0
+            Dolphin.setFast(fast)
             main.post(::tick)
             if (Dolphin.run() != 0) "Dolphin could not start the disc. ${problem.orEmpty()}" else null
         }.getOrElse { it.message ?: it.toString() }
@@ -246,19 +254,18 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun changeNow() { comeBack = true; end() }
 
-    /** The device's graphics driver gave up, and there will be no more pictures. On the way to the garden there is nothing to save yet, so it opens again, once. */
+    /** The device's graphics driver gave up, and there will be no more pictures. On the way to the garden there is nothing to save yet, so it opens again: first without hurry, then with OpenGL. */
     private fun lost() {
-        if (pictureLost || isFinishing) return
-        pictureLost = true
+        if (isFinishing || quitting) return
         when {
             guide.visited -> { problem = "The picture has stopped. Press Save and quit, then open the garden again."; refresh() }
-            choices.getBoolean("reopened", false) -> {
-                choices.edit().remove("reopened").remove("trying").commit()
-                failed("The graphics driver stopped twice in a row. Try OpenGL for the garden graphics, under Files and settings. Your items are still in the app.", "The garden did not open")
+            driverStops >= 2 -> {
+                choices.edit().remove("trying").commit()
+                failed("The graphics driver stopped three times in a row. Restart your device and try again. Your items are still in the app.", "The garden did not open")
             }
             else -> {
                 log("the graphics driver stopped, so the garden opens again")
-                choices.edit().putBoolean("reopened", true).commit()
+                choices.edit().putInt("driver stops", driverStops + 1).commit()
                 report()
                 comeBack = true
                 quitNow()
@@ -268,7 +275,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
-            choices.edit().remove("reopened").remove("trying").commit()
+            choices.edit().remove("trying").commit()
+            if (driverStops >= 2) {
+                App.prefs(this).edit().putString("graphics", backend).apply()
+                Toast.makeText(this, "Vulkan stopped twice, so the garden uses OpenGL now. You can change it under Files and settings.", Toast.LENGTH_LONG).show()
+            }
             settle()
             if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
         }
@@ -288,7 +299,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 Toast.makeText(applicationContext, "Your garden is saved", Toast.LENGTH_SHORT).show()
                 goOn()
             }
-            !guide.visited -> failed("The garden needs an SA2B save, and none was loaded. Choose your save files and try again.")
+            !guide.visited -> failed("The game could not load or make a save. Try again, or choose your own save files under Files and settings. Your items are still in the app.")
             else -> failed("The game left Chao World, but the app did not see the save reach the memory card. Please share the results.", "The garden closed")
         }
     }
@@ -330,7 +341,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (isDestroyed) return
         Dolphin.speed(now)
         val phase = guide.phase
-        val hurry = guide.hurry
+        val hurry = guide.hurry && driverStops == 0
         if (hurry != fast) { fast = hurry; Dolphin.setFast(hurry) }
         if (phase == GardenPhase.CHAO_WORLD) {
             loudest = maxOf(loudest, now[3])
@@ -349,7 +360,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** The words over the game picture, or null to show the game: in Chao World, or when the game needs the player. */
     private fun coverText() = when {
         guide.phase == GardenPhase.LEFT -> if (guide.saved) "Your garden is saved" else "Closing"
-        guide.loading -> "Opening your garden"
+        guide.loading -> if (guide.phase == GardenPhase.MAKING_SAVE) guide.phase.text else "Opening your garden"
         else -> null
     }
 
@@ -402,7 +413,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         // The first two seconds still average in the hurry before.
         val speeds = gardenSpeeds.drop(4).sorted()
         return Report.writeGarden(this, buildString {
-            appendLine("Garden in Dolphin, ${intent.getStringExtra(EXTRA_GRAPHICS)}")
+            appendLine("Garden in Dolphin, $backend" + if (driverStops > 0) ", try ${driverStops + 1}" else "")
             appendLine("Picture: ${if (wide) "16:9" else "4:3"}")
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
