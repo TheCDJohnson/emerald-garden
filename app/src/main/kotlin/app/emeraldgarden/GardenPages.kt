@@ -113,7 +113,8 @@ class HeroPage(context: Context, private val choose: (Hero) -> Unit, private val
     fun show(here: Hero, chosen: Hero) { this.here = here; this.chosen = chosen; draw(chosen) }
 
     private fun tap(hero: Hero) {
-        if (hero.walks) { chosen = hero; choose(hero) }
+        chosen = hero
+        choose(hero)
         draw(hero)
     }
 
@@ -121,12 +122,11 @@ class HeroPage(context: Context, private val choose: (Hero) -> Unit, private val
         portraits.forEach { it.chosen = it.hero == chosen }
         name.text = hero.title
         about.text = when {
-            hero.likes == null -> "The game has no way to bring this machine into Chao World. ${chosen.title} stays chosen."
             hero == here -> "In the garden now. Chao grow toward ${hero.likes} with ${hero.title}."
             else -> "Chao grow toward ${hero.likes} with ${hero.title}. ${hero.title} comes the next time you open the garden, or right away if you save and change."
         }
         change.visibility = if (chosen != here) VISIBLE else INVISIBLE
     }
 
-    private companion object { const val COLUMNS = 7 }
+    private companion object { const val COLUMNS = 5 }
 }

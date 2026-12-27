@@ -197,7 +197,7 @@ class ScreensTest {
         page("garden-settings", Doors(Hero.AMY)) {}
         page("garden-chao", Doors(Hero.SHADOW)) { press(it, "Chao settings"); it.cared("Your chao could not be found, so the app changed nothing. Please share the results.", false) }
         page("garden-heroes", Doors()) { press(it, "Character") }
-        for (hero in listOf(Hero.METAL, Hero.CHAO_WALKER)) page("garden-hero-${hero.id.replace(' ', '-')}", Doors(Hero.TIKAL)) { panel ->
+        for (hero in listOf(Hero.METAL, Hero.AMY)) page("garden-hero-${hero.id.replace(' ', '-')}", Doors(Hero.TIKAL)) { panel ->
             press(panel, "Character")
             val found = ArrayList<View>().also { panel.findViewsWithText(it, hero.title, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }
             found.first { it is Portrait }.performClick()
@@ -210,7 +210,7 @@ class ScreensTest {
     @Test fun faces() = screen(Size("large", 1920, 1080, 2.25f), "faces") { c ->
         object : View(c) { override fun onDraw(canvas: Canvas) {
             canvas.drawColor(Ui.green)
-            Hero.entries.filter { it.art == it }.forEachIndexed { i, h -> HeroArt.of(h).draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
+            Hero.entries.forEachIndexed { i, h -> HeroArt.of(h).draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
         } }
     }
 

@@ -10,30 +10,22 @@ import android.view.View
 
 /**
  * The characters on the character page, in its order. [likes] is which way chao grow with them, by the game's own rule.
- * With [likes] null the character only exists as a machine, and the garden has no place for those.
  */
-enum class Hero(val id: String, val title: String, color: Long, val likes: String?) {
+enum class Hero(val id: String, val title: String, color: Long, val likes: String) {
     SONIC("sonic", "Sonic", 0xFF2470E4, "Hero"),
-    AMY("amy", "Amy", 0xFF2FA565, "Hero"),
+    AMY("amy", "Amy", 0xFFE0508C, "Hero"),
     KNUCKLES("knuckles", "Knuckles", 0xFFD8472C, "Hero"),
     TIKAL("tikal", "Tikal", 0xFFC87A2C, "Hero"),
     TAILS("tails", "Tails", 0xFFE0A818, "Hero"),
-    TAILS_WALKER("tails walker", "Tails in his walker", 0xFFE0A818, null),
-    CHAO_WALKER("chao walker", "Chao Walker", 0xFF38A8D8, null),
     SHADOW("shadow", "Shadow", 0xFFA82430, "Dark"),
     METAL("metal sonic", "Metal Sonic", 0xFF5C48B0, "Dark"),
     ROUGE("rouge", "Rouge", 0xFF9038A8, "Dark"),
     CHAOS("chaos", "Chaos", 0xFF2C98B4, "Dark"),
-    EGGMAN("eggman", "Eggman", 0xFFB83020, "Dark"),
-    EGG_WALKER("egg walker", "Eggman in his walker", 0xFFB83020, null),
-    DARK_WALKER("dark walker", "Dark Chao Walker", 0xFFA83060, null);
+    EGGMAN("eggman", "Eggman", 0xFFB83020, "Dark");
 
     val color = color.toInt()
-    val walks get() = likes != null
-    /** The one to draw. A pilot looks the same in a machine. */
-    val art get() = when (this) { TAILS_WALKER -> TAILS; EGG_WALKER -> EGGMAN; else -> this }
 
-    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id && it.walks } ?: SONIC }
+    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: SONIC }
 }
 
 /** The faces, in the app's own style. Nothing here comes from the game's files. */
@@ -106,15 +98,6 @@ object HeroArt {
                 mark(Sketch.INK, -22, 46, 0, 53, 22, 46, 19, 56, 0, 64, -19, 56)
                 mark(0xFFE05050, -12, 57, 0, 60, 12, 57, 0, 63)
             },
-            Hero.CHAO_WALKER to Sketch {
-                block(0xFFFFE048, 0, -100, 12, -94, 14, -84, 0, -74)
-                block(0xFF7CD4F4, 0, -74, 30, -58, 68, -30, 84, 10, 72, 50, 34, 74)
-                marks(0xFFFFE048, 72, -6, 82, 8, 72, 48, 56, 60, 66, 30)
-                eyes(0xFF2C4CA8, 34, 6, 17, 24)
-                mark(Sketch.INK, -14, 32, 14, 32, 10, 48, -10, 48)
-                mark(0xFFF08090, -9, 42, 9, 42, 7, 47, -7, 47)
-                marks(0xFFF8A0B8, 50, 34, 66, 32, 62, 42, 50, 43)
-            },
             Hero.SHADOW to Sketch {
                 parts(0xFF20202C, 14, -76, 60, -98, 96, -76, 70, -60, 100, -26, 68, -14, 94, 28, 30, 50)
                 marks(0xFFE02830, 40, -76, 62, -88, 82, -77, 58, -66)
@@ -181,21 +164,10 @@ object HeroArt {
                 marks(Sketch.INK, 0, 65, 2, 65, 2, 76, 0, 76)
                 marks(Sketch.INK, 14, 64, 17, 64, 15, 76, 12, 76)
             },
-            Hero.DARK_WALKER to Sketch {
-                block(0xFFF04868, 0, -100, 10, -94, 14, -82, 6, -84, 0, -74)
-                parts(0xFF24202C, 28, -50, 62, -76, 64, -26)
-                block(0xFF383444, 0, -74, 30, -60, 68, -30, 84, 10, 72, 50, 34, 74)
-                marks(0xFFF04868, 74, 0, 83, 12, 72, 48, 58, 58, 68, 30)
-                marks(Sketch.WHITE, 12, -6, 52, -20, 54, 14, 40, 26, 20, 22)
-                marks(0xFFE83050, 26, -6, 42, -12, 43, 12, 36, 18, 27, 14)
-                marks(Sketch.INK, 31, -3, 38, -5, 38, 8, 32, 9)
-                mark(Sketch.WHITE, -22, 38, 0, 42, 22, 38, 12, 52, -12, 52)
-                marks(Sketch.INK, 6, 41, 9, 41, 7, 52, 4, 52)
-            },
         )
     }
 
-    fun of(hero: Hero): Sketch = faces.getValue(hero.art)
+    fun of(hero: Hero): Sketch = faces.getValue(hero)
 }
 
 /** A character's picture to tap, in a white frame that turns red for the chosen one. */
@@ -203,7 +175,6 @@ object HeroArt {
 class Portrait(context: Context, val hero: Hero, onClick: () -> Unit) : View(context), Leaning {
     private val d = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Ui.heavy; textAlign = Paint.Align.RIGHT; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
     var chosen = false
         set(value) { field = value; isSelected = value; Ui.paint(this, if (value) Ui.red else Color.WHITE); invalidate() }
@@ -233,13 +204,6 @@ class Portrait(context: Context, val hero: Hero, onClick: () -> Unit) : View(con
             c.drawPath(path, paint)
         }
         HeroArt.of(hero).draw(c, x, bottom * 0.52f, minOf(right * 0.95f, bottom * 0.9f))
-        if (!hero.walks) c.drawColor(Color.argb(140, 17, 17, 28))
-        if (hero.art != hero) {
-            letter.textSize = height * 0.3f
-            val at = right - 6 * d - bottom * Slab.SLANT * 0.9f
-            letter.style = Paint.Style.STROKE; letter.strokeWidth = 4 * d; letter.color = Ui.background; c.drawText("M", at, bottom - 6 * d, letter)
-            letter.style = Paint.Style.FILL; letter.color = Color.WHITE; c.drawText("M", at, bottom - 6 * d, letter)
-        }
         c.restore()
     }
 }

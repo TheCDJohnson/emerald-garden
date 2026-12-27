@@ -278,7 +278,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - A garden visit from here delivers any haul still waiting in the journal. With none waiting, it adds nothing and leaves the garden as it was.
 - Leaving a garden visit that started here returns to the home screen.
 - **Settings** in the garden has:
-  - **Character**: Sonic, Tails, Knuckles, Amy, Tikal, Shadow, Rouge, Eggman, Metal Sonic or Chaos. The app remembers the choice and gives the garden menus that character's color. The four walkers are shown but cannot be chosen, because the game cannot bring them into Chao World.
+  - **Character**: Sonic, Tails, Knuckles, Amy, Tikal, Shadow, Rouge, Eggman, Metal Sonic or Chaos. The app remembers the choice and gives the garden menus that character's color. The four walkers are left out, because the game cannot bring them into Chao World.
   - **Jukebox**: any of SA2B's 156 songs in the lobby and the gardens, or the garden's own music. The app remembers the choice.
   - **Chao settings**: make all chao hungry, or wake all chao and take away their need for sleep.
   - **Swap screens** and the details of the visit.

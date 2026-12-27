@@ -28,7 +28,7 @@ writes the name of another song there and sets mode 0. Names come from the game'
 | --- | --- |
 | Sonic, Shadow, Tails, Eggman, Knuckles, Rouge | The number the game's own Stage Map sends to Chao World |
 | Amy, Metal Sonic, Tikal, Chaos | The game makes them in place of Sonic, Shadow, Knuckles and Rouge, only when two play. The app takes that one question out of the function that makes the player, in memory only |
-| Tails and Eggman in walkers, Chao Walker, Dark Chao Walker | Not possible. The game puts Tails and Eggman on foot in Chao World, and has no way in for the other two |
+| Tails and Eggman in walkers, Chao Walker, Dark Chao Walker | Left out. The game puts Tails and Eggman on foot in Chao World, and has no way in for the other two |
 
 - The app changes the function only when the code around the question is what the source says. Otherwise the replaced character goes, and the player is told.
 - The character is made on the way into Chao World, so a new choice counts from the next visit. **Save and change** saves, closes and comes back.
