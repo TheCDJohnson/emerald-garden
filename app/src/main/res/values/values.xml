@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Emerald Garden test</string>
+    <string name="app_name">Emerald Garden</string>
     <color name="background">#11111C</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>

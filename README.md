@@ -1,4 +1,4 @@
-# Emerald Garden (working title)
+# Emerald Garden
 
 An Android app for dual-screen handhelds. Play your own 2D Sonic games on the top screen, collect animals and crystals
 on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.

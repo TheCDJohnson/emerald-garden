@@ -348,7 +348,7 @@ Release the app as open source under GPLv3, with full source for every build.
 - A PokeDaisy fork must [stay under GPLv3 and carry the credit](https://github.com/enchyrn/pokedaisy) “Based on PokeDaisy by Lidor Itzhari”.
 - Check the license of every core and library before adding it, and list them all in the app.
 - Treat disassemblies as reference only. The [Sonic 1 disassembly](https://github.com/sonicretro/s1disasm) prohibits commercial use, so do not copy its code or data into the repository.
-- Use an original app name, icon and artwork. Do not use Sega’s names or characters as branding.
+- The app is called Emerald Garden. Use original artwork and an original icon. Do not use Sega’s names or characters as branding.
 - Patreon can fund development, but nobody may be blocked from sharing the GPL builds. Get legal advice before charging for access.
 
 ## Testing
