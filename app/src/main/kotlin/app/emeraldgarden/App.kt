@@ -19,6 +19,9 @@ object App {
     private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
+    /** What draws the garden. The Thor's Vulkan driver stops on some first visits, and OpenGL ran them at full speed. */
+    const val DEFAULT_GRAPHICS = "OGL"
+
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
     fun config(assets: AssetManager) = HaulConfig(asset(assets, "haul.json"))
     fun journal(c: Context) = config(c.assets).let { Journal(File(c.filesDir, "journal.json"), it.maxRings, it.maxEmblems) }
@@ -89,7 +92,7 @@ object App {
     /** Opens the garden with everything that waits. The main menu comes after it. */
     fun garden(from: Activity) {
         open(from, Intent(from, GardenActivity::class.java).setData(disc(from) ?: return)
-            .putExtra(GardenActivity.EXTRA_GRAPHICS, prefs(from).getString("graphics", "Vulkan"))
+            .putExtra(GardenActivity.EXTRA_GRAPHICS, prefs(from).getString("graphics", DEFAULT_GRAPHICS))
             .putExtra(GardenActivity.EXTRA_WIDE, wide(from)))
     }
 

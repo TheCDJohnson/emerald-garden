@@ -126,7 +126,7 @@ class HomeActivity : Activity() {
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
         backupText = Ui.text(this, "", 16f, Ui.dim)
-        graphics = listOf("Vulkan" to "Vulkan", "OGL" to "OpenGL").map { (id, name) ->
+        graphics = listOf("OGL" to "OpenGL", "Vulkan" to "Vulkan").map { (id, name) ->
             id to Ui.button(this, name) { prefs.edit().putString("graphics", id).apply(); refresh() }
         }
         pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
@@ -583,7 +583,7 @@ class HomeActivity : Activity() {
         }
         setup.show(states)
         stage.show()
-        val chosen = prefs.getString("graphics", "Vulkan")
+        val chosen = prefs.getString("graphics", App.DEFAULT_GRAPHICS)
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }

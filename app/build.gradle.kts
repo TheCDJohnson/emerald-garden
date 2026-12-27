@@ -26,8 +26,8 @@ android {
         manifestPlaceholders["label"] = if (oldId) "Emerald Garden (old)" else "Emerald Garden"
         minSdk = 29
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.39"
+        versionCode = 40
+        versionName = "0.40"
         ndk { abiFilters += abis }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.31.6" } }

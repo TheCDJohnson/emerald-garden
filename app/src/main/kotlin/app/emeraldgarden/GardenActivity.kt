@@ -74,7 +74,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     @Volatile private var pictureLost = false
     /** How often in a row the graphics driver has stopped on the way to the garden. Each new try is more careful. */
     private var driverStops = 0
-    private var backend = "Vulkan"
+    private var backend = App.DEFAULT_GRAPHICS
+    /** What happened in the tries before this one, for the report. */
+    private var earlier = ""
     private var cardFiles = 0
     private var before = emptyMap<String, String>()
     private val now = FloatArray(4)
@@ -124,7 +126,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         // Taken out right away, so a try that ends in any other way does not count for the next visit.
         driverStops = choices.getInt("driver stops", 0)
-        choices.edit().remove("driver stops").commit()
+        earlier = choices.getString("earlier tries", null).orEmpty()
+        choices.edit().remove("driver stops").remove("earlier tries").commit()
         backend = if (driverStops >= 2) "OGL" else intent.getStringExtra(EXTRA_GRAPHICS)!!
         if (driverStops > 0) log("try ${driverStops + 1}, with $backend and without hurry")
         arrange()
@@ -265,7 +268,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             }
             else -> {
                 log("the graphics driver stopped, so the garden opens again")
-                choices.edit().putInt("driver stops", driverStops + 1).commit()
+                choices.edit().putInt("driver stops", driverStops + 1)
+                    .putString("earlier tries", earlier + "Try ${driverStops + 1}, $backend:\n" + events.toList().takeLast(40).joinToString("\n") + "\n").commit()
                 report()
                 comeBack = true
                 quitNow()
@@ -440,6 +444,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Saved: ${s.saved}, on disk: ${s.onDisk}")
             appendLine("Events, in seconds:")
             events.forEach { appendLine(it) }
+            if (earlier.isNotEmpty()) append("\nBefore this try:\n$earlier")
         })
     }
 
