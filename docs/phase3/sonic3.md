@@ -43,16 +43,19 @@ counter, pause, lives, rings and timer.
 
 ## Checks so far
 
-- **AYN Thor, 0.22:** no act loads. The process ends soon after the act begins, and Angel Island Act 1 shows the game's save screen first. **Cause not known yet.**
+- **AYN Thor, 0.22:** no act loads. The process ends soon after the act begins, and Angel Island Act 1 shows the game's save screen first. **Found from the 0.23 report, below.**
 - **The user's own file on a computer (2026-12-27):** the ARM64 core and the app's `LevelGuide` started all 12 acts and ran about 13 seconds of each without a crash.
   A checkpoint and enemies counted. The Android parts of the app (picture, sound, screens) were not in that run, so the cause may be there.
   `RealGameTest` does this. It is skipped unless it is given a game file.
 - **0.23:** the save screen stays hidden (`fadesFirst`). The core no longer ends the process when a game uses an address with nothing behind it. That was
   a wrong name in BlastEm (`ISLIB`), and was not seen to be the cause. The level report now says how the process ended.
+- **0.24:** the 0.23 report named the cause: the class that reads the game's memory on the device had no `u32`, which only Sonic 3 uses (its object ids are
+  4 bytes). `u32` was a method with a body in `GameRam`, and the built app lacked it in that class. It is now an ordinary function.
+  `tools/check-apk.sh` looks for such gaps in a finished APK: it finds that one in 0.23 and none in 0.24. Run it on every build before sending it.
 
 ## Still to do
 
-- [ ] Find the crash on the Thor from a 0.23 report.
+- [ ] Confirm on the Thor that 0.24 plays.
 
 - [ ] Play every act on the Thor: it starts, enemies drop once, it ends, and the next one follows.
 - [ ] 16:9: other places for camera, layout and blocks. Until then Sonic 3 is 4:3.

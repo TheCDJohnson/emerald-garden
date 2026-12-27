@@ -4,9 +4,11 @@ package app.emeraldgarden
 interface GameRam {
     fun u8(address: Int): Int
     fun u16(address: Int): Int
-    fun u32(address: Int): Int = u16(address) shl 16 or u16(address + 2)
     fun write(address: Int, value: Int, size: Int)
 }
+
+/** Not a part of [GameRam] itself: as a default method there it was missing on the device. */
+fun GameRam.u32(address: Int): Int = u16(address) shl 16 or u16(address + 2)
 
 enum class LevelPhase {
     /** On the way to the act. Hide the game and run it as fast as it goes. */
