@@ -3,6 +3,7 @@ package app.emeraldgarden
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Typeface
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -10,9 +11,9 @@ import android.widget.ScrollView
 import app.emeraldgarden.Ui.below
 import app.emeraldgarden.haul.Item
 
-/** What the second screen shows during a garden visit. [waiting] is what the player has not brought to a garden yet, [chao] is null until it was read. */
+/** What the second screen shows during a garden visit. [food] is what the chao can still take, or what the player is [bringing] and has not dropped yet. [items] says what came in, for the log. [chao] is null until it was read. */
 class GardenStatus(
-    val phase: GardenPhase, val fps: Float, val speed: Float, val waiting: List<Item>, val chao: ChaoList?,
+    val phase: GardenPhase, val fps: Float, val speed: Float, val food: List<Item>, val bringing: Boolean, val chao: ChaoList?,
     val items: String, val rings: Int, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
 )
 
@@ -48,7 +49,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val problem = Ui.text(context, "", 14f, Ui.warn).apply { visibility = GONE }
     private val chao = ChaoCard(context) { naming.open(it); turn(naming) }
     private val row = ItemRow(context)
-    private val items = Ui.text(context, "", 14f, Ui.dim)
+    private val rowSays = Ui.text(context, "", 14f, Ui.dim, true)
+    private val items = Ui.text(context, "", 14f, Ui.ink)
     private val quit = Ui.button(context, "Quit", true) { actions.quit() }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
@@ -72,7 +74,13 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         // The game has the buttons.
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         val gap = Ui.dp(context, 8)
-        val news = Ui.slab(context, Ui.blue) { below(row, 0); below(items, 2) }.also { this.news = it }
+        val news = Ui.slab(context, Ui.blue) {
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(rowSays)
+                addView(row, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = gap })
+            })
+        }.also { this.news = it }
         visit.apply {
             below(head, 0)
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
@@ -96,7 +104,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         details.apply {
             below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
-            addView(Ui.slab(context) { addView(ScrollView(context).apply { addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
+            addView(Ui.slab(context) { addView(ScrollView(context).apply { addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; below(items, 0); below(events, 8) }) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(Ui.row(context, Ui.button(context, "Back", true) { turn(settings) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }
@@ -134,10 +142,11 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         problem.text = s.problem
         problem.visibility = if (s.problem != null) VISIBLE else GONE
         s.chao?.let(chao::show)
-        row.show(s.waiting)
+        row.show(s.food)
+        rowSays.text = if (s.bringing) "Bringing" else "Not used yet"
         items.text = s.items
         items.visibility = if (s.items.isEmpty()) GONE else VISIBLE
-        news.visibility = if (s.items.isEmpty() && s.waiting.isEmpty()) GONE else VISIBLE
+        news.visibility = if (s.food.isEmpty()) GONE else VISIBLE
         speed.text = "%.0f fps, %.0f%% speed".format(s.fps, s.speed)
         val pace = if (here && s.speed < 97) Ui.warn else Ui.ink
         speed.setTextColor(pace)

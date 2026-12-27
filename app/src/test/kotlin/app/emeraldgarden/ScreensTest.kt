@@ -154,9 +154,10 @@ class ScreensTest {
     }
 
     private fun garden(phase: GardenPhase, waiting: List<Item>, chao: ChaoList?, text: String, problem: String? = null) =
-        GardenStatus(phase, 60f, 100f, waiting, chao, text, 1352, false, false, false, problem, listOf("   1.0  mode 22"))
+        GardenStatus(phase, 60f, 100f, waiting, phase != GardenPhase.CHAO_WORLD, chao, text, 1352, false, false, false, problem, listOf("   1.0  mode 22"))
 
-    private fun chao(id: String, name: String, points: Int) = Chao(id, name, false, 1, ChaoStat.entries.associateWith { StatValue(12 + it.ordinal * 9, 40, points + it.ordinal * 311, it.ordinal + 1) })
+    private fun chao(id: String, name: String, points: Int) = Chao(id, name, false, 1, ChaoStat.entries.associateWith { StatValue(12 + it.ordinal * 9, 40, points + it.ordinal * 311, it.ordinal + 1) },
+        Life(Stages.CHILD, 0.62f, 23, 38, 0, 2, 64, 0.35f, 0.8f, 1f, 0.45f, 15, true))
 
     @Test fun garden() = sizes.forEach { size ->
         screen(size, "garden") { c ->
@@ -169,10 +170,16 @@ class ScreensTest {
                 override val hero = Hero.SONIC; override val chosenHero = Hero.SONIC; override fun choose(hero: Hero) = Unit; override fun changeNow() = Unit
             }
             GardenPanel(c, 250, doors).apply {
-                show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), null), ""))
+                show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), null, area = 1), ""))
                 val fed = chao("a", "Momo", 1000).let { it.copy(stats = it.stats + (ChaoStat.RUN to it.stats.getValue(ChaoStat.RUN).copy(points = 1660))) }
-                show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item) + Item(ItemType.EGG, "gold egg") + Item(ItemType.HAT, "red beanie"), ChaoList(listOf(fed, chao("b", "Bo", 90)), "a"),
+                show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item) + Item(ItemType.EGG, "gold egg") + Item(ItemType.HAT, "red beanie"), ChaoList(listOf(fed, chao("b", "Bo", 90)), "a", area = 1),
                     "Pick a garden. Your 10 items will drop in the first one you enter.\nRings to spend at the black market: 1,352"))
+            }
+        }
+        for ((name, life) in listOf("child" to chao("a", "Momo", 1).life!!, "adult" to Life(Stages.ADULT, 0.4f, 150, 130, 0, 0, -20, 0.9f, 0.3f, 0.5f, -0.8f, 13, false))) screen(size, "garden-life-$name") { c ->
+            GardenPanel(c, 250, Doors()).apply {
+                show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item) + slots().map(Slot::item) + Item(ItemType.FRUIT, "heart fruit"), ChaoList(listOf(chao("a", "Mommmmo", 1000).copy(life = life), chao("b", "Bo", 90)), "a", area = 1), "Sonic brought: rabbit."))
+                press(this, "Life")
             }
         }
         screen(size, "garden-loading") { c ->

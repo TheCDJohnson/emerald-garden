@@ -102,6 +102,7 @@ class HomeActivity : Activity() {
     /** Why the last file for each part did not fit, and which one is being read. */
     private val problems = HashMap<Part, String>()
     private var reading: Part? = null
+    private val slabs = HashMap<Part, View>()
     private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
@@ -171,15 +172,15 @@ class HomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             below(title("Files and settings"), 0)
             below(Ui.button(context, "Setup guide") { setup.start(); go(Page.SETUP) }, 8)
-            fun part(name: String, says: View?, controls: View, edge: Int) = below(Ui.slab(context, edge) {
+            fun part(name: String, says: View?, controls: View, edge: Int): View = Ui.slab(context, edge) {
                 below(Ui.text(context, name, 17f, Ui.accent, true), 0)
                 if (says != null) below(says, 2)
                 below(controls, 6)
-            }, 8)
+            }.also { below(it, 8) }
             fun choose(label: String, part: Part) = Ui.button(context, label) { pick(part) }.apply { Ui.paint(this, Ui.card) }
-            part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
-            part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
-            part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
+            slabs[Part.GAMES] = part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
+            slabs[Part.DISC] = part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
+            slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
@@ -513,15 +514,17 @@ class HomeActivity : Activity() {
         val show = listOf(games, cleared, out, App.allLevels(this))
         if (listed != show) { listed = show; listLevels(cleared, out) }
         val states = mapOf(
-            Part.GAMES to state(Part.GAMES, ready, titles.joinToString("\n") { title -> "$title: " + (games.firstOrNull { it.profile.title == title }?.let { "added, ${it.rom.version}" } ?: "not added yet") } +
+            Part.GAMES to state(Part.GAMES, ready, titles.joinToString("\n") { title -> games.firstOrNull { it.profile.title == title }?.let { "$title \u2713  ${it.rom.version}" } ?: "$title: not added yet" } +
             if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""),
-            Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "")!! else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
+            Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "") + " \u2713" else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
         )
         for ((part, view) in listOf(Part.GAMES to sonicText, Part.DISC to discText, Part.SAVE to saveText)) states.getValue(part).let {
-            view.text = it.text
+            view.text = Ui.checks(it.text)
             view.setTextColor(if (it.wrong) Ui.warn else Ui.dim)
+            // Yellow asks for files, green has them.
+            slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else Ui.accent, shadow = false)
         }
         setup.show(states)
         stage.show()

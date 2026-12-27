@@ -1,5 +1,7 @@
 package app.emeraldgarden
 
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
 import java.nio.charset.Charset
 
 enum class ChaoStat { SWIM, FLY, RUN, POWER, STAMINA }
@@ -9,15 +11,111 @@ data class StatValue(val level: Int, val progress: Int, val points: Int, val gra
     val letter get() = "EDCBAS"[grade].toString()
 }
 
+enum class Stages { CHILD, ADULT, FOREVER }
+
+/** The game's numbers for growing up, from its own memory. */
+data class Rules(
+    val evolveAt: Float, val normalUnder: Float, val neutralUnder: Float, val growthPerAge: Float,
+    val rebirthHappiness: Int, val rebirthStress: Int, val ageInterval: Int,
+) {
+    /** What a child would become now, counted from the first grown type. The game asks the same when the cocoon closes. */
+    fun form(runPower: Float, swimFly: Float, darkHero: Float): Int {
+        val kind = when {
+            kotlin.math.abs(runPower) < normalUnder && kotlin.math.abs(swimFly) < normalUnder -> 0
+            swimFly > runPower -> if (swimFly > -runPower) 2 else 3
+            else -> if (swimFly > -runPower) 4 else 1
+        }
+        return kind * 3 + if (kotlin.math.abs(darkHero) < neutralUnder) 0 else if (darkHero > 0) 1 else 2
+    }
+}
+
+/**
+ * How far a chao has come. [progress] is the part of its [stage] that is over, from 0 to 1, and [left] how much older it gets
+ * before that stage ends. 60 make one year. [belly], [energy] and [health] go from 0 to 1, [side] from -1 for dark to 1 for hero.
+ */
+data class Life(
+    val stage: Stages, val progress: Float, val left: Int?, val age: Int, val ticks: Long, val rebirths: Int, val happiness: Int,
+    val belly: Float, val energy: Float, val health: Float, val side: Float,
+    /** The game's number of its form, or for a child of the form it would take now. */
+    val form: Int,
+    /** It would be born again at the end, and not leave for good. */
+    val comesBack: Boolean,
+) {
+    val years get() = age / 60
+    val formName: String get() = "${SIDES[(form - 5) % 3]} ${KINDS[(form - 5) / 3]}"
+
+    companion object {
+        private val SIDES = listOf("Neutral", "Hero", "Dark")
+        private val KINDS = listOf("Normal", "Swim", "Fly", "Run", "Power", "Chaos")
+
+        /** How much older an adult gets. The game takes more from its longest life each time, and it ends when none is left. */
+        fun left(life: Int, most: Int, adult: Int): Int {
+            if (life == 0) return 0
+            var most = most
+            var age = adult
+            while (most > 0) { age++; most -= (age + 100) / 15 }
+            return age - adult
+        }
+
+        /** [minutes] in words, as roughly as anyone can know them. */
+        fun time(minutes: Float): String {
+            val m = minutes.toInt()
+            return when {
+                m < 5 -> "a few minutes"
+                m < 60 -> "${m / 5 * 5} min"
+                m < 600 -> "${m / 60} h" + (m % 60 / 10 * 10).let { if (it == 0) "" else " $it min" }
+                else -> "${m / 60} h"
+            }
+        }
+    }
+}
+
+/** Measures how fast the game's time passes for the chao, from what it finds in their records. */
+class ChaoClock {
+    private var before = emptyMap<String, Long>()
+    private var last = 0L
+    var fields = 0L; private set
+    var ticks = 0L; private set
+
+    /** [walking] means that no menu was open since the last call. */
+    fun update(now: ChaoList, field: Long, walking: Boolean) {
+        val here = if (!walking) emptyMap() else now.all.filter { it.place == now.area && it.life != null }.associate { it.id to it.life!!.ticks }
+        for ((id, count) in here) {
+            val passed = count - (before[id] ?: continue)
+            if (passed in 0..field - last) { ticks += passed; fields += field - last }
+        }
+        before = here
+        last = field
+    }
+
+    /** How many minutes it takes to get one older. The usual time until enough was counted. */
+    fun minutes(rules: Rules?): Float {
+        if (rules == null || fields < ENOUGH || ticks == 0L) return USUAL
+        return (fields / ticks.toFloat() * (rules.ageInterval + 1) / 3600).takeIf { it in 0.1f..60f } ?: USUAL
+    }
+
+    companion object {
+        /** Three hours for a year, as players have measured it. */
+        const val USUAL = 3f
+        private const val ENOUGH = 3600
+    }
+}
+
 /** One chao as its save record has it. [id] is good for one visit. [place] is the game's number of the garden it lives in. */
-data class Chao(val id: String, val name: String, val egg: Boolean, val place: Int, val stats: Map<ChaoStat, StatValue>)
+data class Chao(val id: String, val name: String, val egg: Boolean, val place: Int, val stats: Map<ChaoStat, StatValue>, val life: Life? = null)
 
 /** All chao of the player, and which one Sonic holds. [known] is false when the records are not where the profile says. */
-class ChaoList(val all: List<Chao>, val held: String?, val known: Boolean = true)
+class ChaoList(
+    val all: List<Chao>, val held: String?, val known: Boolean = true,
+    /** The game's number of the place Sonic is in. Time only passes for the chao there. */
+    val area: Int = 0,
+    /** How long a chao takes to get one older, in minutes. 60 of them are one year. */
+    val minutes: Float = ChaoClock.USUAL,
+)
 
 /** Reads the chao from the game's memory, and writes nothing but a new name and what the chao settings change. Use it while the game stands still. */
 class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
-    fun read(): ChaoList {
+    fun read(area: Int = 0, minutes: Float = ChaoClock.USUAL): ChaoList {
         val b = p.bought
         val first = first()
         val held = held()
@@ -30,7 +128,7 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
             all += chao
             if (at == held) inHand = chao.id
         }
-        return ChaoList(all, inHand)
+        return ChaoList(all, inHand, area = area, minutes = minutes)
     }
 
     /** The record of the first place. */
@@ -72,7 +170,68 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
         }
         if (type > r.maxType || stats.values.any { it.level > r.maxLevel || it.progress > 100 || it.grade > r.maxGrade }) return null
         // The place alone would do until a chao leaves and another gets its place.
-        return Chao("$place:${memory.i32(at + r.id)}:${memory.i32(at + r.id + 4)}", name(List(r.nameLength) { memory.u8(at + r.name + it) }), type == r.egg, memory.u8(at + r.place), stats)
+        return Chao("$place:${memory.i32(at + r.id)}:${memory.i32(at + r.id + 4)}", name(List(r.nameLength) { memory.u8(at + r.name + it) }), type == r.egg, memory.u8(at + r.place), stats, life(type, at))
+    }
+
+    private fun float(at: Int) = Float.fromBits(memory.i32(at))
+
+    /** The game's own rules, or null when they are not where the profile says. */
+    val rules: Rules? get() {
+        val l = p.life
+        val at = memory.i32(p.activeModule) + l.rules
+        if (at ushr 24 !in 0x80..0x81) return null
+        val rules = Rules(float(at + l.evolveAt), float(at + l.normalUnder), float(at + l.neutralUnder), float(at + l.growthPerAge),
+            memory.u16(at + l.rebirthHappiness).toShort().toInt(), memory.u16(at + l.rebirthStress), memory.u16(at + l.ageInterval))
+        return rules.takeIf { it.evolveAt in 0.01f..100f && it.growthPerAge > 0 && it.growthPerAge < it.evolveAt && it.normalUnder in 0f..10f && it.neutralUnder in 0f..1f && it.ageInterval > 0 }
+    }
+
+    /** Null for an egg, for the few chao that never change, and when a number is one the game cannot have. */
+    private fun life(type: Int, at: Int): Life? {
+        val l = p.life
+        val n = p.needs
+        val child = type == l.child
+        if (!child && type !in l.firstAdult..l.lastChaos) return null
+        val rules = rules ?: return null
+        val growth = float(at + l.growth)
+        val (runPower, swimFly, darkHero) = listOf(l.runPower, l.swimFly, l.darkHero).map { float(at + it) }
+        val needs = (n.sleep + n.hunger + l.health + l.stress).map { memory.u16(at + it) }
+        if (needs.any { it > n.max } || growth !in 0f..100f || darkHero !in -1.01f..1.01f || runPower !in -100f..100f || swimFly !in -100f..100f) return null
+        val age = memory.u16(at + l.age)
+        val adult = memory.u16(at + l.adultAge)
+        val happiness = memory.u16(at + l.happiness).toShort().toInt()
+        val left = when {
+            child -> kotlin.math.ceil((rules.evolveAt - growth) / rules.growthPerAge).toInt().coerceAtLeast(0)
+            type >= l.firstChaos -> null
+            else -> Life.left(memory.u16(at + l.left), memory.u16(at + l.most), adult)
+        }
+        val share = { need: Int -> 1 - need / n.max.toFloat() }
+        return Life(
+            stage = if (child) Stages.CHILD else if (left == null) Stages.FOREVER else Stages.ADULT,
+            progress = if (child) (growth / rules.evolveAt).coerceAtMost(1f) else if (left == null) 1f else if (adult + left == 0) 1f else adult / (adult + left).toFloat(),
+            left = left, age = age, ticks = age * (rules.ageInterval + 1L) + memory.i32(at + l.timer),
+            rebirths = memory.u16(at + l.rebirths), happiness = happiness,
+            belly = share(memory.u16(at + n.hunger)), energy = share(maxOf(memory.u16(at + n.sleep.first()), memory.u16(at + n.sleep.last()))),
+            health = 1 - share(memory.u16(at + l.health)), side = darkHero.coerceIn(-1f, 1f),
+            form = if (child) l.firstAdult + rules.form(runPower, swimFly, darkHero) else type,
+            comesBack = happiness > rules.rebirthHappiness && memory.u16(at + l.stress) < rules.rebirthStress,
+        ).takeIf { it.form in l.firstAdult..l.lastChaos }
+    }
+
+    /** What lies in the gardens that a chao can still take, of the things this app brings, and what Sonic still carries. Null when it cannot be read. */
+    fun leftovers(): List<Item>? {
+        val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
+        val record = memory.i32(p.moduleBss) + p.saveRecord + card * p.floorCard
+        fun kinds(at: Int, places: Int) = List(places) { memory.u16(at + it * p.floorStride).toShort().toInt() }
+        val carried = List(memory.i32(p.stockCount).coerceIn(0, p.stockMax)) { memory.i32(p.stockFirst + it * p.stockStride) }
+        val loose = kinds(record - p.saveRecord + p.floorItems, p.floorCount)
+        if (loose.any { it != p.floorFree && it !in 0..p.maxKind }) return null
+        val all = (carried + loose).mapNotNull(p.itemOf::get).toMutableList()
+        for ((number, c) in p.bought.categories) {
+            val ids = kinds(record + c.floor, c.places)
+            if (ids.any { it != p.floorFree && it !in 0..c.maxId }) return null
+            all += ids.mapNotNull { p.bought.itemOf[MarketItem(number, it)] }
+        }
+        return all.filter { it.type != ItemType.HAT && it.type != ItemType.EGG }
     }
 
     /** The record of the chao in Sonic's hands. It may be something else he holds, so compare it with the real records. */

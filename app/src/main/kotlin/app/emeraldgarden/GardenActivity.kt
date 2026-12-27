@@ -58,6 +58,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var cover: LoadingCover? = null
     private var shownProblem: String? = null
     private var problem: String? = null
+    private val clock = ChaoClock()
+    @Volatile private var rules: Rules? = null
+    /** What the chao have not taken yet, or null when that is not known. */
+    @Volatile private var leftovers: List<Item>? = null
+    private val firstLives = java.util.concurrent.ConcurrentHashMap<String, Chao>()
     private var visible = false
     private var hasSurface = false
     private var started = 0L
@@ -163,7 +168,12 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     /** On the game's thread, twice a second. */
     private fun readChao() {
-        val now = reader.read()
+        val area = guide.area
+        val now = reader.read(area, clock.minutes(rules))
+        clock.update(now, guide.fields, guide.walking)
+        if (rules == null) rules = reader.rules?.also { log("chao rules $it") }
+        if (guide.handedOver) reader.leftovers().let { if (it == null && leftovers != null) log("cannot read what is left in the gardens"); leftovers = it }
+        for (one in now.all) firstLives.putIfAbsent(one.id, one)
         if (now.known && now.all.size != chaoCount) { chaoCount = now.all.size; log("chao $chaoCount") }
         if (!now.known && chao?.known != false) log("the chao are not where the profile says")
         if (now.held != null && !heldOne) { heldOne = true; log("${guide.hero.title} holds one of the chao") }
@@ -300,7 +310,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (phase == GardenPhase.CHAO_WORLD && status?.phase != phase) before = stamps
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
-        status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) emptyList() else items + special, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
+        status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList()).also { panel?.show(it) }
         cover?.show(coverText())
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -368,6 +378,12 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
             appendLine("Graphics: $graphics")
             appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows, sharp at %.1f".format(lastSharp) })
+            appendLine("Chao time: ${clock.ticks} ticks in ${clock.fields} fields, %.2f minutes for one older".format(clock.minutes(rules)))
+            chao?.all?.filter { it.life != null }?.forEachIndexed { i, one ->
+                val a = firstLives[one.id]?.life
+                val b = one.life!!
+                appendLine("Chao ${i + 1}: ${b.stage.name.lowercase()}, place ${one.place}, age ${a?.age} to ${b.age}, ticks ${a?.ticks} to ${b.ticks}, stage %.1f%% to %.1f%%, ${b.left} left".format((a?.progress ?: 0f) * 100, b.progress * 100))
+            }
             appendLine("Song: ${song?.let { "$it, ${Songs.title(it)}" } ?: "the garden's own"}")
             appendLine("Memory card: $cardFiles files at the start")
             appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to the game, ${guide.stock} still carried, ${journal.pending.size} waiting now")

@@ -124,6 +124,8 @@ class GardenProfile(json: String) {
         }
         private val numbers = o.getJSONObject("categories").let { all -> all.keys().asSequence().associate { ItemType.valueOf(it.uppercase()) to all.getJSONObject(it).getInt("number") } }
         private val ids = o.getJSONObject("ids")
+        /** The other way round. */
+        val itemOf: Map<MarketItem, Item> = ids.keys().asSequence().map { Item(ItemType.valueOf(it.substringBefore(':').uppercase()), it.substringAfter(':')) }.associateBy(::item)
         fun item(item: Item) = MarketItem(numbers.getValue(item.type), ids.getInt(item.toString()))
     }
     class Category(val maxId: Int, val floor: Int, val places: Int)
@@ -162,6 +164,39 @@ class GardenProfile(json: String) {
         val hunger = o.hex("hunger")
         /** What makes a chao sleep: how sleepy it is, how deep it sleeps, and how tired it is. */
         val sleep = listOf(o.hex("sleepy"), o.hex("sleepDepth"), o.hex("tired"))
+    }
+
+    val life = Life(root.getJSONObject("life"))
+
+    /** Where a chao's record keeps how old it is and what becomes of it, and the numbers the game goes by. */
+    inner class Life(o: JSONObject) {
+        val happiness = o.hex("happiness")
+        val age = o.hex("age")
+        val adultAge = o.hex("adultAge")
+        val left = o.hex("left")
+        val most = o.hex("most")
+        val rebirths = o.hex("rebirths")
+        val timer = o.hex("timer")
+        val runPower = o.hex("runPower")
+        val swimFly = o.hex("swimFly")
+        val darkHero = o.hex("darkHero")
+        val growth = o.hex("growth")
+        val stress = o.hex("stress")
+        val health = o.hex("health")
+        val child = o.getInt("child")
+        val firstAdult = o.getInt("firstAdult")
+        val firstChaos = o.getInt("firstChaos")
+        val lastChaos = o.getInt("lastChaos")
+        private val r = o.getJSONObject("rules")
+        /** From the module's header to the rules. */
+        val rules = r.hex("inData") - r.hex("headerInData")
+        val evolveAt = r.hex("evolveAt")
+        val normalUnder = r.hex("normalUnder")
+        val neutralUnder = r.hex("neutralUnder")
+        val growthPerAge = r.hex("growthPerAge")
+        val rebirthHappiness = r.hex("rebirthHappiness")
+        val rebirthStress = r.hex("rebirthStress")
+        val ageInterval = r.hex("ageInterval")
     }
 
     val music = Music(root.getJSONObject("music"))
@@ -223,6 +258,9 @@ class GardenProfile(json: String) {
 
     /** The game's number for an item. */
     fun kind(item: Item): Int = kinds.getInt(item.toString())
+
+    /** The other way round: the animals and crystals. */
+    val itemOf: Map<Int, Item> = kinds.keys().asSequence().associate { kinds.getInt(it) to Item(ItemType.valueOf(it.substringBefore(':').uppercase()), it.substringAfter(':')) }
 
     private fun JSONObject.hex(key: String) = getString(key).removePrefix("0x").toLong(16).toInt()
 }

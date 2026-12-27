@@ -81,6 +81,8 @@ class GardenGuide(
     @Volatile var visited = false; private set
     /** Sonic is walking in the lobby or a garden: no pause, no other game, no loading. */
     var walking = false; private set
+    /** The game's number of the place Sonic is in. */
+    var area = -1; private set
     /** Only the way to Chao World may run faster than the console, and not for ever if something goes wrong. */
     val hurry get() = !inChaoWorld && fields < HURRY_FIELDS && loading
     /** On the way and getting on by itself. False when nothing has changed for a while, so the player can look and help. */
@@ -208,6 +210,7 @@ class GardenGuide(
         inChaoWorld = true
         locked = saving
         val current = watch("area", memory.i32(module + p.currentArea))
+        area = current
         // The game always begins in the lobby. Before that the area is -1.
         if (jumped && current == p.lobby && !ringsKnown) {
             handOverRings()

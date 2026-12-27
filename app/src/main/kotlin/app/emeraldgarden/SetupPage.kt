@@ -70,9 +70,10 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         title.text = step.title
         count.text = "${at + 1} / ${steps.size}"
         count.gravity = Gravity.END
-        says.text = if (last) summary() else step.says
+        says.text = Ui.checks(if (last) summary() else step.says)
         foundSlab.visibility = if (state != null) VISIBLE else GONE
-        found.text = state?.text.orEmpty()
+        found.text = Ui.checks(state?.text.orEmpty())
+        foundSlab.background = Slab(context, Ui.background, if (state?.ready == true) Ui.safe else Ui.accent, shadow = false)
         found.setTextColor(if (state?.wrong == true) Ui.warn else if (state?.ready == true) Ui.safe else Ui.dim)
         pick.visibility = if (step.part != null) VISIBLE else GONE
         pick.text = step.button

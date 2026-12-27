@@ -59,6 +59,37 @@
     "egg": 1, "maxType": 28, "maxLevel": 99, "maxGrade": 5,
     "player": "0x801E7728", "held": "0x94", "heldWork": "0x34", "heldRecord": "0x5C"
   },
+  "life": {
+    "status": "UNVERIFIED: from source. Offsets are in a chao's record. 'rules' is the game's ChaoGlobal, found from the header of the ALMAIN module, which is at 'headerInData'",
+    "happiness": "0x82",
+    "age": "0x86",
+    "adultAge": "0x88",
+    "left": "0x8A",
+    "most": "0x8C",
+    "rebirths": "0x8E",
+    "timer": "0xA4",
+    "runPower": "0xA8",
+    "swimFly": "0xAC",
+    "darkHero": "0xB0",
+    "growth": "0xC0",
+    "stress": "0x142",
+    "health": "0x146",
+    "child": 2,
+    "firstAdult": 5,
+    "firstChaos": 20,
+    "lastChaos": 22,
+    "rules": {
+      "headerInData": "0x972D0",
+      "inData": "0x2A50",
+      "evolveAt": "0x48",
+      "normalUnder": "0x4C",
+      "neutralUnder": "0x50",
+      "growthPerAge": "0x58",
+      "rebirthHappiness": "0xA4",
+      "rebirthStress": "0xA6",
+      "ageInterval": "0x19C"
+    }
+  },
   "needs": {
     "status": "UNVERIFIED: from source. AL_EMOTION.State in a chao's record, 16 bits each",
     "max": 10000, "sleepy": "0x134", "sleepDepth": "0x136", "hunger": "0x138", "tired": "0x140"

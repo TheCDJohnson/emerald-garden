@@ -43,6 +43,9 @@ one sparkles.
 The second screen shows one chao: its name, five stats with grade, level and points, and in yellow what this visit added. It turns to the
 chao Sonic picks up. The arrows turn to the others. Eggs are left out.
 
+Under the name is its life as a bar (0.35), and **Life** turns the five stats into its happiness, needs, side and form. The row below shows what the
+gardens still hold of the things the app brings: animals, crystals, fruit and seeds. What came in, the special items and the rings are in the visit details.
+
 - **Next level** saves and starts a random level. Before Chao World has loaded it is called **Skip**.
 - **Save and quit** saves and goes to the home screen. The teleporter does what the visit was started for.
 - **Settings** has the graphics, the character, the jukebox, the chao settings, the screen swap, and the visit details with the speed, the events and the report. See
@@ -64,6 +67,18 @@ Read twice a second, between two frames. Values are in `profiles/sa2b-gamecube-u
 The stats are in the order swim, fly, run, power, stamina. To find the chao in Sonic's hands, the app follows `0x801E7728`, `+0x94`,
 `+0x34` and `+0x5C`, and compares the end with the 24 records. If a record holds something impossible, such as level 200, the app shows no
 stats and notes it in the report.
+
+### Age and evolving
+
+**Built in 0.35, not yet seen in the real game.** From the decompilation (`AL_ParameterControl`, `AL_CalcParameter`, `AL_CalcIntentionScore_Mayu`,
+`AL_DecideEvolutionType`), under `life` in the profile, `UNVERIFIED`.
+
+- The game counts time only in the three gardens, and only for the chao in the garden the player is in. Nothing counts in the lobby, the kindergarten,
+  a race, or while the app is closed. The count is part of the save.
+- Each time a chao gets one older, a child grows a little. At `evolveAt` it makes its cocoon, once it stands still on the ground. Fruit and animals add growth too.
+- An adult loses more of its longest life each time, and makes its last cocoon when none is left. Chaos chao never do.
+- 60 of these are one year. Players measured about three hours for a year. The app measures it anew in each visit and notes it in the report as "Chao time".
+- The numbers the game goes by are read from its own `ChaoGlobal`. If they make no sense, the app shows no life bar.
 
 ### Names
 
@@ -89,6 +104,9 @@ button is smaller than 48 dp. The pictures are in `app/build/screens`. It uses R
 ## To check on the Thor
 
 - [ ] The right stick turns the garden camera all the way round, right looks right and up looks up.
+- [ ] The life bar moves, and "Chao time" in the report is near 3 minutes for one older.
+- [ ] A chao at the end of its child part evolves into the form its Life page named.
+- [ ] The row of unused items loses one when a chao takes it.
 - [ ] A new name shows in the garden, the kindergarten and after the next start.
 - [ ] The menus move smoothly, and the music loops without a gap.
 - [ ] A boss act clears after the boss, Sky Chase drops items, and Death Egg ends in a cleared level.

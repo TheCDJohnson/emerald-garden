@@ -230,7 +230,7 @@ Circle: animal. Diamond: crystal.
 
 The layout must adapt to 4:3 and wider bottom screens. Touch targets are at least 48 dp; if 10 slots will not fit in one row at that size, use two rows of five.
 
-During the garden visit, the bottom screen shows the items still to deliver, the chao’s five main stats and a “Save and quit” button. Leaving the garden always goes back to the main menu.
+During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu.
 
 Use original artwork for items and icons, or read it from the user’s own disc at runtime.
 

@@ -87,6 +87,11 @@ object Ui {
         content()
     }
 
+    /** [text] with its check marks in green. */
+    fun checks(text: String): CharSequence = android.text.SpannableString(text).apply {
+        text.forEachIndexed { i, c -> if (c == '\u2713') setSpan(android.text.style.ForegroundColorSpan(safe), i, i + 1, 0) }
+    }
+
     /** The screen is clearly wider than 4:3. */
     fun wide(c: Context) = c.resources.displayMetrics.run { widthPixels > heightPixels * 1.45f }
 

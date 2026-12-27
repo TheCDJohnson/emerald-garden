@@ -107,6 +107,87 @@ class ChaoTest {
         assertEquals(before, ram.ram)
     }
 
+    private val module = 0x80C00000.toInt()
+    private fun float(at: Int, v: Float) = ram.write(at, v.toRawBits(), 4)
+
+    /** Made-up rules: a child evolves at 1, grows 0.01 with each age, and gets older after 100 ticks. */
+    private fun rules() {
+        val at = module - 0x972D0 + 0x2A50
+        ram.write(p.activeModule, module, 4)
+        float(at + 0x48, 1f); float(at + 0x4C, 0.2f); float(at + 0x50, 0.4f); float(at + 0x58, 0.01f)
+        ram.write(at + 0xA4, 50, 2); ram.write(at + 0xA6, 3000, 2); ram.write(at + 0x19C, 99, 2)
+    }
+
+    @Test fun tellsHowFarAChildIs() {
+        chao(0, "Momo")
+        assertNull("no rules, no guess", reader.read().all[0].life)
+        rules()
+        float(record(0) + 0xC0, 0.625f); float(record(0) + 0xA8, -0.5f); float(record(0) + 0xAC, 0.1f); float(record(0) + 0xB0, 0.6f)
+        ram.write(record(0) + 0x86, 130, 2); ram.write(record(0) + 0xA4, 7, 4); ram.write(record(0) + 0x138, 2500, 2); ram.write(record(0) + 0x146, 10000, 2)
+        ram.write(record(0) + 0x82, 51, 2)
+        val life = reader.read().all[0].life!!
+        assertEquals(Stages.CHILD, life.stage)
+        assertEquals(0.625f, life.progress)
+        assertEquals(38, life.left)
+        assertEquals(2, life.years)
+        assertEquals(13007L, life.ticks)
+        assertEquals("Hero Run", life.formName)
+        assertEquals(listOf(0.75f, 1f, 1f), listOf(life.belly, life.energy, life.health))
+        assertTrue(life.comesBack)
+        float(record(0) + 0xC0, Float.NaN)
+        assertNull(reader.read().all[0].life)
+    }
+
+    @Test fun tellsHowFarAnAdultIs() {
+        rules()
+        chao(0, "Bo", type = 13); chao(1, "Chaos", type = 20); chao(2, "Egg", type = 1)
+        ram.write(record(0) + 0x88, 100, 2); ram.write(record(0) + 0x8A, 30, 2); ram.write(record(0) + 0x8C, 40, 2)
+        ram.write(record(0) + 0x82, 0xFFEC, 2)
+        val (bo, chaos, egg) = reader.read().all.map { it.life }
+        // It loses 13 each time: 27, 14, 1, 0.
+        assertEquals(4, bo!!.left)
+        assertEquals(100 / 104f, bo.progress)
+        assertEquals("Dark Fly" to -20, bo.formName to bo.happiness)
+        assertFalse(bo.comesBack)
+        assertEquals(Stages.FOREVER to null, chaos!!.stage to chaos.left)
+        assertNull(egg)
+    }
+
+    @Test fun choosesTheFormAsTheGameDoes() {
+        val r = Rules(1f, 0.2f, 0.4f, 0.01f, 50, 3000, 99)
+        assertEquals(listOf(0, 3, 6, 9, 12), listOf(r.form(0f, 0.1f, 0f), r.form(0f, -1f, 0f), r.form(0f, 1f, 0f), r.form(-1f, 0f, 0f), r.form(1f, 0f, 0.3f)))
+        assertEquals(listOf(1, 2), listOf(r.form(0f, 0f, 0.5f), r.form(0f, 0f, -0.5f)))
+    }
+
+    @Test fun measuresTheTimeInTheGardenOnly() {
+        rules()
+        chao(0, "Here"); chao(1, "Away"); ram.write(record(1) + 0x81, 2, 1)
+        val clock = ChaoClock()
+        for (i in 0..200) {
+            ram.write(record(0) + 0xA4, 0, 4); ram.write(record(0) + 0x86, 0, 2)
+            ram.write(record(0) + 0xA4, i, 4)
+            clock.update(reader.read(area = 1), i * 30L, walking = i !in 50..60)
+        }
+        assertEquals(clock.fields / 30, clock.ticks)
+        assertEquals(30 * 100 / 3600f, clock.minutes(reader.rules), 0.001f)
+        assertEquals(ChaoClock.USUAL, ChaoClock().minutes(reader.rules))
+        assertEquals(listOf("a few minutes", "55 min", "1 h", "2 h 50 min", "12 h"), listOf(2f, 58f, 61f, 175f, 720f).map(Life::time))
+    }
+
+    @Test fun listsWhatIsLeftForTheChao() {
+        fun free(at: Int, n: Int) = repeat(n) { ram.write(at + it * 0x14, -1, 2) }
+        val garden = BSS + 0x3E80
+        free(garden + 0x6B8, 10); free(garden + 0x0C8, 40); free(garden + 0x3E8, 12); free(garden + 0x4D8, 24)
+        assertEquals(emptyList<Item>(), reader.leftovers())
+        ram.write(garden + 0x6B8 + 0x14, 3, 2)
+        ram.write(garden + 0x0C8, 10, 2); ram.write(garden + 0x0C8 + 0x14, 0, 2) // a heart fruit, and one from the garden's own tree
+        ram.write(garden + 0x3E8, 1, 2); ram.write(garden + 0x4D8, 12, 2)
+        ram.write(p.stockCount, 1, 4); ram.write(p.stockFirst, 21, 4)
+        assertEquals(setOf("crystal:yellow", "animal:rabbit", "fruit:heart fruit", "seed:tasty seed"), reader.leftovers()!!.map { it.toString() }.toSet())
+        ram.write(garden + 0x6B8, 99, 2)
+        assertNull(reader.leftovers())
+    }
+
     @Test fun findsTheChaoInSonicsHands() {
         chao(0, "Momo")
         chao(1, "Bo")
