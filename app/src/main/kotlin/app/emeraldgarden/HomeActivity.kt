@@ -90,7 +90,8 @@ class HomeActivity : Activity() {
     private var games: List<Game> = emptyList()
     private val acts get() = games.flatMap { it.profile.acts }
     private val titles by lazy { App.titles(assets) }
-    private var listed: Triple<List<Game>, Set<String>, Set<String>>? = null
+    private var listed: List<Any>? = null
+    private lateinit var unlocks: List<Pair<Boolean, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
     private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple) }
@@ -112,6 +113,9 @@ class HomeActivity : Activity() {
         }
         pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
             wide to Ui.button(this, name) { prefs.edit().putBoolean("wide", wide).apply(); refresh() }
+        }
+        unlocks = listOf(true to "On", false to "Off").map { (on, name) ->
+            on to Ui.button(this, name) { prefs.edit().putBoolean("allLevels", on).apply(); refresh() }
         }
         tunes = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { prefs.edit().putBoolean("music", on).apply(); if (on) music.play() else music.pause(); refresh() }
@@ -156,6 +160,7 @@ class HomeActivity : Activity() {
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Picture", Ui.text(context, "16:9 shows more of the level and the garden at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
+            part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
             below(Ui.row(context, shareSonic, shareGarden), 10)
         }
         backdrop = Backdrop(this, Page.HOME.color)
@@ -283,11 +288,11 @@ class HomeActivity : Activity() {
     private fun listZones(p: Profile, cleared: Set<String>, out: Set<String>) {
         val zones = p.acts.groupBy { it.zoneName }.map { (zone, acts) ->
             val color = Color.parseColor(acts.first().color)
-            val open = acts.any { p.open(it, cleared) }
+            val open = acts.any { open(p, it, cleared) }
             Ui.slab(this, if (open) color else Ui.card) {
                 setPadding(Ui.dp(context, 11), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 8))
                 below(Ui.text(context, zone, 16f, if (open) Ui.ink else LOCKED, true).apply { maxLines = 1 }, 0)
-                below(Ui.row(context, *acts.map { act -> levelButton(p, act, if (acts.size == 1) "Play" else act.actName, p.open(act, cleared), act.key in out, color) }.toTypedArray()), 4)
+                below(Ui.row(context, *acts.map { act -> levelButton(p, act, if (acts.size == 1) "Play" else act.actName, open(p, act, cleared), act.key in out, color) }.toTypedArray()), 4)
             }
         }
         val across = if (Ui.wide(this)) 3 else 2
@@ -295,6 +300,8 @@ class HomeActivity : Activity() {
             levels.below(Ui.row(this, *(some + List(across - some.size) { Space(this) }).toTypedArray()), 6)
         }
     }
+
+    private fun open(p: Profile, act: Act, cleared: Set<String>) = App.allLevels(this) || p.open(act, cleared)
 
     private fun levelButton(p: Profile, act: Act, label: String, open: Boolean, out: Boolean, color: Int) = Ui.button(this, if (open && out) "$label ✓" else label) {}.apply {
         textSize = 14f
@@ -397,7 +404,8 @@ class HomeActivity : Activity() {
             else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
         }, disc != null)
         val out = journal.knockedOut
-        if (listed != Triple(games, cleared, out)) { listed = Triple(games, cleared, out); listLevels(cleared, out) }
+        val show = listOf(games, cleared, out, App.allLevels(this))
+        if (listed != show) { listed = show; listLevels(cleared, out) }
         sonicText.text = titles.joinToString("\n") { title -> "$title: " + (games.firstOrNull { it.profile.title == title }?.let { "added, ${it.rom.version}" } ?: "not added yet") } +
             if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."
@@ -405,6 +413,7 @@ class HomeActivity : Activity() {
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."
         val chosen = prefs.getString("graphics", "Vulkan")
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
+        unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
         graphics.forEach { (id, view) -> Ui.choose(view, id == chosen) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE

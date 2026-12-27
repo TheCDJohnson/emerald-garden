@@ -208,6 +208,8 @@ The page after a cleared act has a “Special items” section: a slot machine i
 
 The bottom screen has a Cheats menu during a level. Its first cheat is **Invincible Sonic**, and every supported game gets it. Nothing hurts Sonic, air and time never run out, and a fall into a pit puts him back where he last stood. Items still drop. The app remembers the setting.
 
+Files and settings has a Cheats part too. **Unlock all levels** opens every act of every added game in the level select. Acts still count as cleared only once the player clears them.
+
 ## Companion screen
 
 The bottom screen has two jobs during a level: show how far the player has come, and show what they are carrying.

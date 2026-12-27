@@ -78,12 +78,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         return if (wide) copy else g.file
     }
 
-    /** The act picked on the home screen, one that is open there, or the one [pick] gave before the game had to change. */
-    private fun chosen(): Act? {
-        val act = acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) } ?: return null
-        val open = intent.getBooleanExtra(EXTRA_PICKED, false) || games.any { act in it.profile.acts && it.profile.open(act, journal.cleared) }
-        return act.takeIf { open }?.also { journal.levelStarted(it.key) }
-    }
+    /** The act picked on the home screen, which offers only open ones, or the one [pick] gave before the game had to change. */
+    private fun chosen(): Act? = acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) }?.also { journal.levelStarted(it.key) }
 
     /** Chooses the next act and notes it as played. */
     private fun pick(): Act {
@@ -307,8 +303,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         const val EXTRA_WIDE = "wide"
         /** The key of the act to start with. Without it, a random one. */
         const val EXTRA_ACT = "act"
-        /** That act came up at random, so it does not have to be open for the level select. */
-        const val EXTRA_PICKED = "picked"
         /** The acts the player turned down just before. */
         const val EXTRA_SKIPPED = "skipped"
         private const val CORE = "blastem"

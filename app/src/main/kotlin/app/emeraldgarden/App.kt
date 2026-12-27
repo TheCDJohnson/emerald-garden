@@ -23,6 +23,8 @@ object App {
     fun journal(c: Context) = config(c.assets).let { Journal(File(c.filesDir, "journal.json"), it.maxRings, it.maxEmblems) }
     /** Whether the player wants the games in 16:9. */
     fun wide(c: Context) = prefs(c).getBoolean("wide", true)
+    /** The cheat that opens every level in the level select. */
+    fun allLevels(c: Context) = prefs(c).getBoolean("allLevels", false)
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)
     fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
 
@@ -71,7 +73,7 @@ object App {
 
     /** From an act of one game to [act] of another. The process with the core has to end in between. */
     fun change(from: Activity, act: Act, skipped: List<String>) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key)
-        .putExtra(GameActivity.EXTRA_PICKED, true).putExtra(GameActivity.EXTRA_SKIPPED, skipped.toTypedArray()).putExtra(ChangeActivity.EXTRA_NAME, act.name).putExtra(ChangeActivity.EXTRA_COLOR, act.color))
+        .putExtra(GameActivity.EXTRA_SKIPPED, skipped.toTypedArray()).putExtra(ChangeActivity.EXTRA_NAME, act.name).putExtra(ChangeActivity.EXTRA_COLOR, act.color))
 
     /** Opens the garden with everything that waits. [thenPlay] goes on to the next level after it. */
     fun garden(from: Activity, thenPlay: Boolean) {

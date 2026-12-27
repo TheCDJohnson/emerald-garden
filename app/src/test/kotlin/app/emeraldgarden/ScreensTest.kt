@@ -259,6 +259,20 @@ class ScreensTest {
             }
             check(home, size, "home-two-games-3", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
+        // The cheat opens everything, at once, and counts nothing as cleared.
+        page("home-files-cheat", "Files and settings") {}.let { home ->
+            val cheat = generateSequence(find(home, "Cheats")) { it.parent as? View }.first { v -> ArrayList<View>().also { v.findViewsWithText(it, "On", View.FIND_VIEWS_WITH_TEXT) }.any { it.hasOnClickListeners() } }
+            ArrayList<View>().also { cheat.findViewsWithText(it, "On", View.FIND_VIEWS_WITH_TEXT) }.first { it.hasOnClickListeners() }.performClick()
+            assertTrue(App.allLevels(app))
+            generateSequence(find(home, "Cheats")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000)
+            check(home, size, "home-files-cheat", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        }
+        val locked = { home: Activity -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, ", locked", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.size }
+        assertEquals("without the cheat all but the cleared ones wait", 26, locked(both))
+        page("home-levels-cheat", "Level select") {}.let { home ->
+            assertEquals(0, locked(home))
+            assertTrue(find(home, "6 / 32") != null)
+        }
         page("home-files-both", "Files and settings") {}
         App.games(app).forEach { it.file.delete() }
         File(app.filesDir, "journal.json").delete()
