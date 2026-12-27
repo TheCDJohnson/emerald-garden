@@ -76,13 +76,19 @@ def y_lean(lines, i): return sum((round(l[1] * 1.24) + 10) * SLANT for l in line
 class Film:
     """Reads a recording from a moment on, a picture at a time."""
     def __init__(self, name, start, frames, crop, size, speed=1):
-        x, y, w, h = crop; self.size = size
+        # The recorder caught some of the garden's pictures twice, which looks choppy. Those are passed over.
+        x, y, w, h = crop; self.size = size; self.even = crop is GARDEN and size == BIG; self.small = None; frames = frames * (13 if self.even else 10) // 10
         self.p = subprocess.Popen(['ffmpeg', '-v', 'error', '-threads', '1', '-ss', f'{start:.4f}', '-i', f'{DIR}/{name}.mp4', '-frames:v', str(frames + 2), '-an',
             '-vf', f'setpts=PTS/{speed},fps=60,crop={w}:{h}:{x}:{y},scale={size[0]}:{size[1]}:flags=lanczos', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
         self.last = np.zeros((size[1], size[0], 3), np.uint8)
     def next(self):
-        b = self.p.stdout.read(self.size[0] * self.size[1] * 3)
-        if len(b) == self.size[0] * self.size[1] * 3: self.last = np.frombuffer(b, np.uint8).reshape(self.size[1], self.size[0], 3)
+        for _ in range(4 if self.even else 1):
+            b = self.p.stdout.read(self.size[0] * self.size[1] * 3)
+            if len(b) < self.size[0] * self.size[1] * 3: break
+            self.last = np.frombuffer(b, np.uint8).reshape(self.size[1], self.size[0], 3)
+            if self.even:
+                small = cv2.resize(self.last, (320, 180), interpolation=cv2.INTER_AREA).astype(np.int16); same = self.small is not None and np.abs(small - self.small).mean() < .15; self.small = small
+                if not same: break
         return self.last.copy()
     def close(self): self.p.kill(); self.p.stdout.close(); self.p.wait()
 
@@ -91,15 +97,15 @@ LINEAR = ((np.arange(256) / 255.0) ** 2.2 * 65535).astype(np.uint16)
 class Thor:
     """A picture of the Thor with dark screens. The recordings shine on it, and the camera moves in a little."""
     def __init__(self, shot):
-        a = cv2.cvtColor(cv2.imread(f'{DIR}/st/{shot}/thor.png', cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA); a = cv2.resize(a, (2400, 1350), interpolation=cv2.INTER_AREA)
+        a = cv2.cvtColor(cv2.imread(f'{DIR}/st/{shot}/thor.png', cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA); a = cv2.resize(a, (2880, 1620), interpolation=cv2.INTER_AREA)
         self.still = ready(Image.fromarray(a)); s = cv2.imread(f'{DIR}/st/{shot}/shadow.png', cv2.IMREAD_UNCHANGED)[..., 3]
         self.shadow = cv2.GaussianBlur(cv2.resize(s, (960, 540), interpolation=cv2.INTER_CUBIC), (0, 0), 4); self.at = json.load(open(f'{DIR}/st/{shot}/corners.json'))
-    def draw(self, im, k, top, low, light=1.0, about=(.5, .5)):
+    def draw(self, im, k, top, low, light=1.0, about=(.5, .5), zoom=1.0):
         """[k] goes from 0 to 1 over the shot."""
-        z = 1 + .055 * k; cx, cy = about[0] * W, about[1] * H; move = np.array([[z, 0, cx - z * cx], [0, z, cy - z * cy + 8 * math.sin(k * 3)], [0, 0, 1]])
+        z = zoom * (1 + .055 * k); cx, cy = about[0] * W, about[1] * H; move = np.array([[z, 0, cx - z * cx], [0, z, cy - z * cy + 8 * math.sin(k * 3)], [0, 0, 1]])
         half = move @ np.diag([2, 2, 1.]); sh = cv2.warpPerspective(self.shadow, half, (W, H))
         im[:] = (im * (1 - sh[..., None].astype(np.float32) * (.75 / 255)) + .5).astype(np.uint8)
-        body = cv2.warpPerspective(self.still, move @ np.diag([W / 2400, H / 1350, 1.]), (W, H), flags=cv2.INTER_LINEAR)
+        body = cv2.warpPerspective(self.still, move @ np.diag([W / 2880, H / 1620, 1.]), (W, H), flags=cv2.INTER_LINEAR)
         rgb = body[..., :3].astype(np.float32)
         for name, picture in (('top', top), ('low', low)):
             h, w = picture.shape[:2]; to = [(x * W, y * H) for x, y in self.at[name]]
@@ -131,11 +137,11 @@ def flash(im, t):
 
 
 BIG = (W, H)
-def thor(shot, start, color, lines, x, y, about=(.5, .5), crop=TOP):
+def thor(shot, start, color, lines, x, y, about=(.5, .5), crop=TOP, zoom=1.0):
     def make(n):
         a, b, body = Film('top', start, n, crop, (1280, 720)), Film('bottom', start, n, LOW, (720, 624)), Thor(shot)
         def frame(i, t, length):
-            im = backdrop(color, t + start); body.draw(im, t / length, a.next(), b.next(), about=about); words(im, t, length, lines, x, y); return im
+            im = backdrop(color, t + start); body.draw(im, t / length, a.next(), b.next(), about=about, zoom=zoom); words(im, t, length, lines, x, y); return im
         return frame, (a, b)
     return make
 def clips(cuts, lines, x=70, y=800, inset=False):
@@ -205,7 +211,7 @@ def heroes(n):
         words(im, t, length, [('*10* CHARACTERS', 84), ('EACH WITH THEIR OWN COLORS', 38, YELLOW, DARK, WHITE)], 1000, 420); return im
     return frame, [f for p in films for f in p]
 BEAT = .6
-FAST = [(66.6, TOP, 'RUN.'), (131.4, TOP, 'RUN.'), (234.8, TOP, 'RUN.'), (184.0, TOP, 'COLLECT.'), (223.0, TOP, 'COLLECT.'), (294.6, GARDEN, 'RAISE.'), (336.0, GARDEN, 'RAISE.'), (349.4, GARDEN, 'RAISE.')]
+FAST = [(66.6, TOP, 'RUN.'), (131.4, TOP, 'RUN.'), (229.7, TOP, 'RUN.'), (184.0, TOP, 'COLLECT.'), (223.0, TOP, 'COLLECT.'), (299.0, GARDEN, 'RAISE.'), (325.4, GARDEN, 'RAISE.'), (332.0, GARDEN, 'RAISE.')]
 def montage(n):
     films = [Film('top', s, 38, c, BIG) for s, c, _ in FAST]
     def frame(i, t, length):
@@ -219,9 +225,10 @@ def card(n):
     def frame(i, t, length):
         im = backdrop(GREEN, t); body.draw(im, t / length, a.next(), b.next())
         k = 1.9 - .9 * over((t - .55) / .3, 1.6)
-        if t > .55: s = ready(sign.resize((int(270 * k),) * 2, Image.LANCZOS)); blend(im, s, 455 - s.shape[1] / 2, 230 - s.shape[0] / 2, min(1, (t - .55) / .15))
-        words(im, t, 99, [('EMERALD', 118), ('*GARDEN*', 118), ('RUN. COLLECT. RAISE.', 46, YELLOW, DARK, WHITE)], 135, 375)
-        words(im, t - 1.2, 99, [('FOR DUAL-SCREEN ANDROID HANDHELDS', 27), ('BRING YOUR OWN GAMES', 27)], 84, 790)
+        if t > .55: s = ready(sign.resize((int(220 * k),) * 2, Image.LANCZOS)); blend(im, s, 500 - s.shape[1] / 2, 135 - s.shape[0] / 2, min(1, (t - .55) / .15))
+        words(im, t, 99, [('EMERALD', 104), ('*GARDEN*', 104), ('RUN. COLLECT. RAISE.', 42, YELLOW, DARK, WHITE)], 205, 258)
+        words(im, t - .9, 99, [('OUT *12/28/2026*', 78)], 112, 630)
+        words(im, t - 1.3, 99, [('JOIN THE DISCORD FOR MORE INFO', 36, (88, 101, 242), WHITE, WHITE), ('discord.gg/64fM2rACRE', 42)], 78, 775)
         if t > 1.6:
             f = ImageFont.truetype(FONT.replace('BlackItalic', 'Medium'), 21); p = Image.fromarray(im); ImageDraw.Draw(p).text((60, 1030), 'Unofficial fan project. Not affiliated with or endorsed by SEGA.', (214, 240, 224), f); im = np.array(p)
         k = max(0, (t - length + .7) / .6); return (im * (1 - ease(k))).astype(np.uint8) if k > 0 else im
@@ -230,18 +237,19 @@ def card(n):
 
 SUB = (YELLOW, DARK, WHITE)
 # bars, the shot, and whether a band runs across before it
-SHOTS = [(0, opening), (2, thor('menu', 7.3, SUN, [('PICK A LEVEL', 88), ('OR ROLL A RANDOM ONE', 44, *SUB)], 90, 440)),
-    (4, clips([(93.6, 1.2, TOP, 1), (176.6, 1.2, TOP, 1), (228.6, 1.2, TOP, 1), (242.6, 1.2, TOP, 1)], [('*51* LEVELS', 120), ('NO REPEATS UNTIL YOU HAVE SEEN THEM ALL', 40, *SUB)], y=770)),
+SHOTS = [(0, opening), (1.5, clips([(118.9, 1.8, TOP, 1), (190.4, 1.2, TOP, 1)], [('RUN CLASSIC', 120), ('*SONIC LEVELS*', 120)], y=740)),
+    (2.75, clips([(331.2, 3, GARDEN, 1)], [('BRING ITEMS BACK', 104), ('*TO YOUR CHAO GARDEN*', 104)], y=770)),
+    (4, thor('menu', 7.3, SUN, [('PICK ANY OF', 84), ('*51 LEVELS*', 84), ('OR ROLL A RANDOM ONE', 42, *SUB)], 100, 400)),
     (6, thor('drops', 112.9, GREEN, [('EVERY ENEMY', 84), ('*DROPS SOMETHING*', 84)], 76, 420)),
     (9, clips([(218.6, 4.8, TOP, 1)], [('FILL *10* SLOTS', 104), ('TAP YOUR FAVORITES TO KEEP THEM', 40, *SUB)], y=790, inset=True)),
-    (11, clips([(63.6, 2.4, TOP, 1)], [('SONIC *1*', 130)])), (12, clips([(192.55, 2.4, TOP, 1)], [('SONIC *2*', 130)])), (13, clips([(233.4, 2.4, TOP, 1)], [('SONIC *3*', 130)])),
+    (11, clips([(63.6, 2.4, TOP, 1)], [('SONIC *1*', 130)])), (12, clips([(192.55, 2.4, TOP, 1)], [('SONIC *2*', 130)])), (13, clips([(231.35, 2.4, TOP, 1)], [('SONIC *3*', 130)])),
     (14, shape), (16, rate), (17, depth), (19, thor('reel', 159.75, SUN, [('ONE LAST', 92), ('*SURPRISE*', 92), ('AFTER EVERY LEVEL', 40, *SUB)], 80, 380)),
-    (22, clips([(276.6, 2.4, GARDEN, 1), (293.8, 2.4, GARDEN, 1)], [('BRING IT ALL *HOME*', 112), ('TO YOUR CHAO GARDEN', 44, *SUB)], y=780)),
-    (24, clips([(323.7, 2.4, GARDEN, 1), (335.0, 2.4, GARDEN, 1)], [('ANIMALS *CHANGE* THEM', 100)])), (26, clips([(348.6, 2.4, GARDEN, 1)], [('TREATS *RAISE* THEM', 100)])),
-    (27, thor('stats', 304.3, BLUE, [('EVERY STAT', 88), ('*AS IT HAPPENS*', 88)], 1010, 430, crop=GARDEN)), (29, heroes), (32, montage), (34, card), (BARS, None)]
+    (22, clips([(261.4, 2.4, GARDEN, 1), (298.6, 2.4, GARDEN, 1)], [('*RAISE* YOUR CHAO', 112)])),
+    (24, clips([(328.6, 2.4, GARDEN, 1), (343.5, 2.4, GARDEN, 1)], [('IMPROVE THEIR *STATS*', 104)])), (26, clips([(303.9, 2.4, GARDEN, 1)], [('MAKE THEM *HAPPY*', 104)])),
+    (27, thor('reel', 304.3, BLUE, [('EVERY STAT', 84), ('*AS IT HAPPENS*', 84)], 60, 420, about=(.5, .75), crop=GARDEN, zoom=1.38)), (29, heroes), (32, montage), (34, card), (BARS, None)]
 def moment(bar): return 0 if bar == 0 else LEAD + bar * BAR
 PLAN = [(round(moment(a) * FPS), round(moment(b) * FPS), make) for (a, make), (b, _) in zip(SHOTS, SHOTS[1:])]
-CUT = {4: (False, True), 5: (True, True), 6: (True, True), 7: (True, False)}     # shots that follow with a hard cut on the beat
+CUT = {5: (False, True), 6: (True, True), 7: (True, True), 8: (True, False)}     # shots that follow with a hard cut on the beat
 
 
 def run(args):

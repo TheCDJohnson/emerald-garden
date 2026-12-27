@@ -1,21 +1,21 @@
-# The app (phases 1 and 2)
+# The app
 
-One loop of [the spec](../docs/SPEC.md): play a Sonic 2 act, watch what drops on the second screen, take it to the Chao Garden, go on to
+One loop of [the spec](../docs/SPEC.md): play a Sonic act, watch what drops on the second screen, take it to the Chao Garden, go on to
 the next act. Made for the AYN Thor. Uses the handheld's own controls.
 
 ## Set up
 
-1. **Game file**: your own Sonic 2 (revision 00 or 01), your own Sonic 3, or both, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy of each.
+1. **Game file**: your own Sonic 1 (revision 00), Sonic 2 (revision 00 or 01), original Sonic 3, or several of them, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy of each.
 2. **Disc file**: your own USA GameCube copy of SA2B. It is read where it is, not copied.
-3. **Save files**: in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
+3. **Save files** (optional, without them the app makes a new save): in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
    The app copies them and only ever writes to its copies.
 
 ## Play
 
 - The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Files and settings**.
-- The first level ever is Emerald Hill Act 1. After that, random levels are a knockout: each one you clear is off the list,
+- The first level ever is Green Hill Act 1, or Emerald Hill Act 1 without Sonic 1. After that, random levels are a knockout: each one you clear is off the list,
   and none comes back until you have done them all. The level select marks them with a ✓.
-- **Level select** shows all 20 acts. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
+- **Level select** shows all 51 acts once all three games are added. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
   never comes up at random and opens once Wing Fortress is cleared.
 - Acts with a boss end when you beat it.
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
@@ -31,7 +31,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
 - In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
-- In Chao World, **Next level** saves and starts a level, and **Save and quit** saves and goes to the home screen. The teleporter saves too.
+- In Chao World, **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
 **Share level results** and **Share garden results** under Files and settings give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.
