@@ -76,7 +76,7 @@ class SmallPartsTest {
         assertEquals("1 ring", App.haul(0, 1))
     }
 
-    private val wides = listOf("00", "01").map { Profile(File("../profiles/sonic2-genesis-rev$it.json").readText()).wide }
+    private val wides = listOf("00", "01").map { Profile(File("../profiles/sonic2-genesis-rev$it.json").readText()).wide!! }
     private fun bytes(hex: String) = hex.filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     /** Made up, with the few instructions the changes look for, in the order of the real game. */

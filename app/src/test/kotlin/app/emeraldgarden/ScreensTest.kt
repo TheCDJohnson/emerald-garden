@@ -13,6 +13,8 @@ import app.emeraldgarden.haul.ItemType
 import app.emeraldgarden.haul.Slot
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -208,12 +210,14 @@ class ScreensTest {
             profile.headerVersion.toByteArray().copyInto(b, 0x180)
         }
         val app = RuntimeEnvironment.getApplication()
+        // Where the app kept its one game up to version 0.20.
+        val old = File(app.noBackupFilesDir, "game.md")
         val page = { name: String, open: String?, setUp: () -> Unit ->
             setUp()
             val home = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
             // The saved game is read on another thread.
             val until = System.currentTimeMillis() + 5000
-            while (App.romFile(app).exists() && find(home, "Add your Sonic 2 to play.") != null && System.currentTimeMillis() < until) {
+            while (App.hasGame(app) && find(home, "Add your Sonic 2 or Sonic 3 to play.") != null && System.currentTimeMillis() < until) {
                 Thread.sleep(20)
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             }
@@ -222,7 +226,7 @@ class ScreensTest {
             home
         }
         page("home-empty", null) {}
-        page("home-first", null) { App.romFile(app).writeBytes(rom) }
+        page("home-first", null) { old.writeBytes(rom) }
         val journal = App.journal(app)
         journal.actCleared(profile.firstAct.key, slots().map(Slot::item), 152, Item(ItemType.FRUIT, "heart fruit"))
         page("home", null) { App.prefs(app).edit().putString("disc", "content://disc").putString("discName", "game.rvz").commit() }
@@ -237,7 +241,26 @@ class ScreensTest {
             sheet.scrollTo(0, 100_000)
             check(home, size, "home-files-2", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
-        App.romFile(app).delete()
+        assertThrows(IllegalArgumentException::class.java) { App.add(app, Rom(rom.copyOf().also { "GM 12345678".toByteArray().copyInto(it, 0x180) })) }
+        assertThrows("a Sonic 3 without what the app looks for", IllegalArgumentException::class.java) { App.add(app, Rom(Sonic3Test.fakeRom().copyOf(0x400))) }
+        App.add(app, Rom(Sonic3Test.fakeRom()))
+        App.add(app, Rom(rom))
+        assertFalse("the new copy takes the place of the old one", old.exists())
+        assertEquals(listOf("sonic2", "sonic3"), App.games(app).map { it.profile.game })
+        journal.actCleared("sonic3:0:0", emptyList(), 0, null)
+        val both = page("home-two-games", "Level select") {}
+        assertTrue(find(both, "6 / 32") != null && find(both, "1 / 12") != null && find(both, "5 / 20") != null)
+        page("home-two-games-3", "Level select") {}.let { home ->
+            val sheet = generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }
+            sheet.scrollTo(0, 100_000)
+            for (act in listOf("Angel Island Act 2, locked", "Launch Base Act 2, locked")) {
+                val found = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, act, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }
+                assertTrue("$act can be seen", found.single().run { height >= 47 * size.density && (parent.parent as View).height < 200 * size.density })
+            }
+            check(home, size, "home-two-games-3", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        }
+        page("home-files-both", "Files and settings") {}
+        App.games(app).forEach { it.file.delete() }
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()
     }

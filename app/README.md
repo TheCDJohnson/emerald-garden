@@ -5,7 +5,7 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 
 ## Set up
 
-1. **Game file**: your own Sonic 2, revision 00 or 01, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy.
+1. **Game file**: your own Sonic 2 (revision 00 or 01), your own Sonic 3, or both, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy of each.
 2. **Disc file**: your own USA GameCube copy of SA2B. It is read where it is, not copied.
 3. **Save files**: in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
    The app copies them and only ever writes to its copies.

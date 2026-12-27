@@ -165,7 +165,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         finish()
     }
 
-    override val nextLevel get() = if (App.romFile(this).exists()) ({ thenPlay = true; end() }) else null
+    override val nextLevel get() = if (App.hasGame(this)) ({ thenPlay = true; end() }) else null
     override var swapScreens: (() -> Unit)? = null
     override fun shareResults() = share(report())
     override fun quit() { thenPlay = false; end() }

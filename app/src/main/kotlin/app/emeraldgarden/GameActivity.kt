@@ -25,8 +25,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     /** Writes the journal in order, away from the thread that has to keep the game's time. */
     private val disk = Executors.newSingleThreadExecutor()
     private lateinit var config: HaulConfig
-    private var rom: Rom? = null
-    private var profile: Profile? = null
+    private var games: List<Game> = emptyList()
+    private val acts get() = games.flatMap { it.profile.acts }
+    /** The one that runs. The core plays only one per process. */
+    private var game: Game? = null
     private var engine: Engine? = null
     private var panel: LevelPanel? = null
     private var cover: LoadingCover? = null
@@ -48,45 +50,56 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         super.onCreate(savedInstanceState)
         config = App.config(assets)
         emblems = journal.emblems
-        rom = runCatching { App.rom(this) }.getOrNull()
-        profile = rom?.let { App.profile(assets, it) }
-        val game = widen()
+        games = App.games(this)
+        if (games.isEmpty()) { arrange(); return failed("Add your game file again on the home screen.") }
+        intent.getStringArrayExtra(EXTRA_SKIPPED)?.let(skipped::addAll)
+        val act = chosen() ?: pick()
+        val g = games.first { act in it.profile.acts }.also { game = it }
+        val p = g.profile
+        val file = widen(g)
         arrange()
-        val p = profile ?: return failed("Choose your Sonic 2 file again on the home screen.")
         val dir = File(cacheDir, "core").apply { mkdirs() }
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, game.path, dir.path, Core.ram, Core.times, if (wide) p.wide.numbers else null) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (wide) p.wide!!.numbers else null) }, ::onStatus, ::failed).also {
             it.invincible = invincible
-            val act = chosen(p) ?: pick(p)
             it.start(act, journal.attempt(act.key))
         }
     }
 
     /** Sets [wide], and gives the game file to play: for 16:9 a changed copy in the cache. */
-    private fun widen(): File {
-        val own = App.romFile(this)
-        val r = rom
-        val p = profile
-        if (r == null || p == null) return own
-        if (!intent.getBooleanExtra(EXTRA_WIDE, true)) return own
+    private fun widen(g: Game): File {
+        if (!intent.getBooleanExtra(EXTRA_WIDE, true)) return g.file
+        val change = g.profile.wide
+        if (change == null) { picture = "4:3, the only one this game has so far"; return g.file }
         val copy = File(cacheDir, "wide.md")
-        val problem = runCatching { copy.writeBytes(p.wide.apply(r.bytes)) }.exceptionOrNull()
+        val problem = runCatching { copy.writeBytes(change.apply(g.rom.bytes)) }.exceptionOrNull()
         wide = problem == null
         picture = if (wide) "16:9" else "4:3, because of ${problem?.message}"
-        return if (wide) copy else own
+        return if (wide) copy else g.file
     }
 
-    /** The act picked on the home screen, one that is open there. */
-    private fun chosen(p: Profile): Act? = p.acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) && p.open(it, journal.cleared) }?.also { journal.levelStarted(it.key) }
+    /** The act picked on the home screen, one that is open there, or the one [pick] gave before the game had to change. */
+    private fun chosen(): Act? {
+        val act = acts.firstOrNull { it.key == intent.getStringExtra(EXTRA_ACT) } ?: return null
+        val open = intent.getBooleanExtra(EXTRA_PICKED, false) || games.any { act in it.profile.acts && it.profile.open(act, journal.cleared) }
+        return act.takeIf { open }?.also { journal.levelStarted(it.key) }
+    }
 
     /** Chooses the next act and notes it as played. */
-    private fun pick(p: Profile): Act {
-        if (LevelPicker.left(p, journal.knockedOut).isEmpty()) journal.newRound(p.acts.map { it.key })
-        return LevelPicker.next(p, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
+    private fun pick(): Act {
+        if (LevelPicker.left(acts, journal.knockedOut).isEmpty()) journal.newRound(acts.map { it.key })
+        return LevelPicker.next(acts, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
     }
 
     /** True when the list has a level to do besides [act]. */
-    private fun others(act: Act) = profile?.let { p -> LevelPicker.left(p, journal.knockedOut).let { left -> left.isEmpty() || left.any { it.key != act.key } } } == true
+    private fun others(act: Act) = LevelPicker.left(acts, journal.knockedOut).let { left -> left.isEmpty() || left.any { it.key != act.key } }
+
+    /** Goes on with [act] through [here], or with another process when it is from another game. */
+    private fun goTo(act: Act, here: (Act) -> Unit) {
+        if (act in (game ?: return).profile.acts) return here(act)
+        App.change(this, act, skipped)
+        finish()
+    }
 
     override fun onSurface(surface: Surface?) = Core.surface(surface)
 
@@ -101,7 +114,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             LevelPhase.CLEARED -> "${s.act.name} cleared"
             LevelPhase.GAME_OVER -> "Game over"
             LevelPhase.STUCK -> "The level did not start"
-            LevelPhase.BROKEN -> "Sonic 2 stopped working"
+            LevelPhase.BROKEN -> "${game?.profile?.title} stopped working"
         }, working = s == null || s.phase == LevelPhase.STARTING, color = s?.act?.color)
     }
 
@@ -160,7 +173,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     )
 
     private fun brokenPage(s: LevelStatus) = EndPage(
-        "Sonic 2 stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",
+        "${game?.profile?.title} stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",
         listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 
@@ -188,8 +201,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun nextLevel() {
         show(null)
         skipped.clear()
-        val act = pick(profile ?: return)
-        engine?.next(act, journal.attempt(act.key))
+        goTo(pick()) { engine?.next(it, journal.attempt(it.key)) }
     }
 
     /** The very first playthrough has its fixed level. */
@@ -203,8 +215,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         if (!others(s.act)) return Toast.makeText(this, "This is the last level on your list. Clear it, and all of them are back.", Toast.LENGTH_LONG).show()
         if (!playing) journal.levelSkipped(s.act.key)
         skipped += s.act.key
-        val act = pick(profile ?: return)
-        engine?.reroll(act, journal.attempt(act.key))
+        goTo(pick()) { engine?.reroll(it, journal.attempt(it.key)) }
     }
 
     private fun retry() { show(null); engine?.retry() }
@@ -228,7 +239,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun report() {
         val s = status ?: return
-        Report.write(this, CORE, picture, rom ?: return, profile ?: return, invincible, s)
+        val g = game ?: return
+        Report.write(this, CORE, picture, g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {
@@ -295,6 +307,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         const val EXTRA_WIDE = "wide"
         /** The key of the act to start with. Without it, a random one. */
         const val EXTRA_ACT = "act"
+        /** That act came up at random, so it does not have to be open for the level select. */
+        const val EXTRA_PICKED = "picked"
+        /** The acts the player turned down just before. */
+        const val EXTRA_SKIPPED = "skipped"
         private const val CORE = "blastem"
         private const val END_WAIT_MS = 800L
 

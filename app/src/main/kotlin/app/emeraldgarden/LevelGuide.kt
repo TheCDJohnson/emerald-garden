@@ -4,6 +4,7 @@ package app.emeraldgarden
 interface GameRam {
     fun u8(address: Int): Int
     fun u16(address: Int): Int
+    fun u32(address: Int): Int = u16(address) shl 16 or u16(address + 2)
     fun write(address: Int, value: Int, size: Int)
 }
 
@@ -41,7 +42,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     /** The guide is holding Start. */
     var pressStart = false; private set
     var invincible = false
-    val checkpoints get() = lastCheckpoint
+    val checkpoints get() = act.passed(lastCheckpoint)
     var defeated = 0; private set
     /** What the player last held while the act ran. The game may clear its own count on the frame that ends the act. */
     var rings = 0; private set
@@ -57,8 +58,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var lastCount = 0
     private var still = 0
 
-    /** The game went on to its ending, and does not come back from there by itself. */
-    var ended = false; private set
+    /** The game went on to its ending. */
+    private var ended = false
 
     /** Goes to [act], from power-on or from the end of another act. [loaded] tells that the app just put the game back to the start of the last one. */
     fun start(act: Act, loaded: Boolean = false) {
@@ -89,7 +90,11 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
 
     private fun mode() = ram.u8(p.gameMode) and p.titleCardFlag.inv()
     private fun titleCard() = ram.u8(p.gameMode) and p.titleCardFlag != 0
-    private fun inAct() = ram.u8(p.zone) == act.zone && ram.u8(p.act) == act.act
+    private fun inAct() = ram.u8(p.shownAct) == act.zone && ram.u8(p.shownAct + 1) == act.act
+    /** How far along the act the player is, from 0 to 1. */
+    val progress get() = act.progress(ram.u16(p.player.x), inNext = p.shownAct != p.zone && ram.u8(p.act) != act.act)
+    /** The act is over in a way the game does not come back from by itself: its ending, its title screen, or a crash. */
+    val needsReset get() = ended || phase == LevelPhase.GAME_OVER || phase == LevelPhase.BROKEN
 
     private fun starting() {
         frames++
@@ -116,6 +121,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         asked = true
         ram.write(p.zone, act.zone, 1)
         ram.write(p.act, act.act, 1)
+        if (p.shownAct != p.zone) ram.write(p.shownAct, act.zone shl 8 or act.act, 2)
         ram.write(p.lastCheckpoint, 0, 1)
         ram.write(p.restart, 1, 2)
     }
@@ -132,13 +138,14 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
 
     private fun playing() {
         val mode = mode()
+        if (mode == p.levelMode) for ((address, value) in p.hold) if (ram.u16(address) != value) ram.write(address, value, 2)
         if (mode == p.specialStageMode) { primed = false; return }
         if (mode == p.endingMode && act.next == Profile.ENDING) { ended = true; return end(LevelPhase.CLEARED) }
         if (mode != p.levelMode) return end(LevelPhase.GAME_OVER)
         // The game picks the next act only once the score has been counted.
         if (!inAct()) {
-            if (ram.u16(p.zone) == act.next) return end(LevelPhase.CLEARED)
-            return broken("the game went to zone %02X act %d".format(ram.u8(p.zone), ram.u8(p.act)))
+            if (ram.u16(p.shownAct) == act.next) return end(LevelPhase.CLEARED)
+            return broken("the game went to zone %02X act %d".format(ram.u8(p.shownAct), ram.u8(p.shownAct + 1)))
         }
         if (titleCard()) { primed = false; still = 0; return }
         val count = ram.u16(p.frameCounter)
@@ -178,10 +185,10 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private fun objects() {
         for (i in 0 until p.slots) {
             val at = p.tableStart + i * p.stride
-            val id = ram.u8(at + p.idOffset)
-            if (primed && id == p.becomes && lastId[i] != p.becomes && lastId[i] != 0) exploded(lastId[i], lastSpawn[i], ram.u8(at + p.statusOffset))
+            val id = id(at)
+            if (primed && id in p.becomes && lastId[i] !in p.becomes && lastId[i] != 0) exploded(lastId[i], lastSpawn[i], ram.u8(at + p.statusOffset))
             lastId[i] = id
-            lastSpawn[i] = if (id != 0) ram.u8(((if (id == p.partId) ram.u16(at + p.parentOffset) else at) + p.spawnOffset) and 0xFFFF) else 0
+            lastSpawn[i] = if (id != 0) spawn(at, id) else 0
             for ((unwanted, routine) in p.removeObjects) if (id == unwanted && ram.u8(at + p.routineOffset) == routine) {
                 for (offset in 0 until p.stride step 2) ram.write(at + offset, 0, 2)
                 lastId[i] = 0
@@ -190,10 +197,27 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         primed = true
     }
 
+    private fun id(at: Int) = if (p.longIds) ram.u32(at + p.idOffset) else ram.u8(at + p.idOffset)
+
+    /** What tells this enemy from the others in the act, or 0. A part of an enemy counts as that enemy. */
+    private fun spawn(at: Int, id: Int): Int {
+        val own = if (p.partId == null || id != p.partId) number(at) else 0
+        if (own != 0 || (p.partId != null && id != p.partId)) return own
+        val parent = ram.u16(at + p.parentOffset)
+        return if (parent in p.tableStart until p.tableStart + p.slots * p.stride) number(parent) else 0
+    }
+
+    private fun number(at: Int): Int {
+        val list = p.spawnList ?: return ram.u8(at + p.spawnOffset)
+        val place = ram.u16(at + p.spawnOffset)
+        // The map of the next act may come in before this one is over, and starts counting anew.
+        return if (place in list) (ram.u8(p.act) shl 12) + place - list.first + 1 else 0
+    }
+
     private fun exploded(id: Int, spawn: Int, status: Int) {
         val where = "object %02X spawn %02X x %04X".format(id, spawn, ram.u16(p.player.x))
         when {
-            id !in p.enemyIds -> log("not on the list: $where")
+            p.enemyIds?.contains(id) == false -> log("not on the list: $where")
             status and p.byPlayer == 0 -> log("blew itself up: $where")
             spawn == 0 && !act.enemiesHaveIds -> {
                 defeated++
@@ -212,7 +236,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
 
     private companion object {
         /** Above every spawn ID. */
-        const val NO_ID = 0x1000
+        const val NO_ID = 0x100000
         const val START_EVERY = 30
         const val START_HELD = 4
         /** One minute of the game's time. */
@@ -232,6 +256,8 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
     private var frame = 0
     private var lastRescue = -RESCUE_GAP
     private var carrier = 0
+    /** The zone and act whose map is loaded. */
+    private var map = 0
 
     /** [carrier] is the object the player rides through the act, or 0. */
     fun reset(carrier: Int) {
@@ -246,10 +272,12 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
         val o = p.player
         val v = p.invincible
         val routine = ram.u8(o.routine)
+        // Another map has other places.
+        if (ram.u16(p.zone) != map) { map = ram.u16(p.zone); safe.clear() }
         if (ram.u8(p.timerMinute) >= v.lastMinute && ram.u8(p.timerSecond) >= v.lastSecond) ram.write(p.timerSecond, v.backToSecond, 1)
         if (routine == o.dead) return rescue()
         if (routine != o.playing) return false
-        ram.write(o.safeTime, v.safeTime, 2)
+        ram.write(o.safeTime, v.safeTime, v.safeTimeSize)
         ram.write(o.air, v.air, 1)
         val standing = ram.u8(o.status) and (o.inAir or o.rolling or o.onObject) == 0 && ram.u8(o.heldBy) == 0
         if (standing && frame % REMEMBER_EVERY == 0) {
@@ -274,7 +302,7 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
         ram.write(o.status, o.inAir, 1)
         ram.write(o.heldBy, 0, 1)
         ram.write(p.scrollLock, 0, 1)
-        ram.write(o.safeTime, p.invincible.safeTime, 2)
+        ram.write(o.safeTime, p.invincible.safeTime, p.invincible.safeTimeSize)
         ram.write(o.routine, o.playing, 1)
         return true
     }
@@ -283,7 +311,7 @@ class Invincible(private val p: Profile, private val ram: GameRam) {
     private fun onCarrier(): Place? {
         if (carrier == 0) return null
         val o = p.player
-        val at = (0 until p.slots).map { p.tableStart + it * p.stride }.firstOrNull { ram.u8(it + p.idOffset) == carrier } ?: return null
+        val at = (0 until p.slots).map { p.tableStart + it * p.stride }.firstOrNull { (if (p.longIds) ram.u32(it + p.idOffset) else ram.u8(it + p.idOffset)) == carrier } ?: return null
         return Place(ram.u16(at + o.x - o.base), ram.u16(at + o.y - o.base) - ABOVE_CARRIER, ram.u16(o.artTile), ram.u16(o.solidBits))
     }
 

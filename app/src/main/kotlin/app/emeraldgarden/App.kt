@@ -10,11 +10,13 @@ import android.net.Uri
 import android.view.Display
 import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Journal
+import org.json.JSONObject
 import java.io.File
 
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
-    private val PROFILES = listOf("sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json")
+    /** In the order the games appear in the app. The first game the player has also gives their very first level. */
+    private val PROFILES = listOf("sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
 
     fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_PRIVATE)!!
     fun config(assets: AssetManager) = HaulConfig(asset(assets, "haul.json"))
@@ -22,13 +24,35 @@ object App {
     /** Whether the player wants the games in 16:9. */
     fun wide(c: Context) = prefs(c).getBoolean("wide", true)
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)
-    /** A private copy, because the core opens the game by path. Android removes it with the app. */
-    fun romFile(c: Context) = File(c.noBackupFilesDir, "game.md")
-    fun rom(c: Context): Rom? = romFile(c).takeIf { it.exists() }?.let { file -> file.inputStream().use(Rom::read) }
     fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
-    /** The profile for this game file, or null when the app does not know the game. */
-    fun profile(assets: AssetManager, rom: Rom): Profile? =
-        PROFILES.map { Profile(asset(assets, it)) }.firstOrNull { rom.version.startsWith(it.headerVersion) }
+
+    /** Private copies of the games, because the core opens a game by path. Android removes them with the app. Up to version 0.20 there was one, game.md. */
+    private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && f.name.endsWith(".md") }.orEmpty().toList()
+    fun hasGame(c: Context) = files(c).isNotEmpty()
+
+    /** The games the player added. Leaves out what cannot be read. Takes a moment. */
+    fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching { recognize(c.assets, file.inputStream().use(Rom::read))?.let { (p, rom) -> Game(p, rom, file) } }.getOrNull() }
+        .distinctBy { it.profile.game }.sortedBy { titles(c.assets).indexOf(it.profile.title) }
+
+    /** Every game the app can play, by its short name. */
+    fun titles(assets: AssetManager): List<String> = PROFILES.map { JSONObject(asset(assets, it)).getString("title") }.distinct()
+
+    /** The profile for this file and the game in it, which may be only a part of the file. Null when the app does not know the game. */
+    private fun recognize(assets: AssetManager, rom: Rom): Pair<Profile, Rom>? = listOfNotNull(rom, rom.lockedOn()).firstNotNullOfOrNull { r ->
+        PROFILES.map { asset(assets, it) }.firstOrNull { r.version.startsWith(JSONObject(it).getString("headerVersion")) }?.let { Profile(it, r.bytes) to r }
+    }
+
+    /** Keeps a copy of [rom] as one of the player's games, in place of another version of the same game. Throws [IllegalArgumentException] with a reason. */
+    fun add(c: Context, rom: Rom): Profile {
+        val (profile, game) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${titles(c.assets).joinToString(" and ")} so far." }
+        val old = games(c).filter { it.profile.game == profile.game }
+        val file = File(c.noBackupFilesDir, "game-${profile.game}.md")
+        val fresh = File(file.path + ".new")
+        fresh.writeBytes(game.bytes)
+        check(fresh.renameTo(file)) { "Could not save the game." }
+        old.forEach { if (it.file != file) it.file.delete() }
+        return profile
+    }
 
     /** For example "3 items and 1 ring". Leaves out what there is none of. */
     fun haul(items: Int, rings: Int, special: Int = 0): String = listOf(items to "item", special to "special item", rings to "ring").filter { it.first > 0 }
@@ -36,11 +60,18 @@ object App {
         .let { if (it.size < 3) it.joinToString(" and ") else it.dropLast(1).joinToString(", ") + " and " + it.last() }
 
     /** True while a garden visit may still be running in its own process. */
-    fun gardenRuns(c: Context) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(":garden") }
+    fun gardenRuns(c: Context) = runs(c, ":garden")
+    fun levelRuns(c: Context) = runs(c, ":game")
+    private fun runs(c: Context, process: String) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(process) }
 
     /** Starts [act], or a random one. */
-    fun play(from: Activity, act: String? = null) =
-        open(from, Intent(from, GameActivity::class.java).putExtra(GameActivity.EXTRA_WIDE, wide(from)).putExtra(GameActivity.EXTRA_ACT, act))
+    fun play(from: Activity, act: String? = null) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act))
+    /** Starts what [extras] say. */
+    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).putExtra(GameActivity.EXTRA_WIDE, wide(from)))
+
+    /** From an act of one game to [act] of another. The process with the core has to end in between. */
+    fun change(from: Activity, act: Act, skipped: List<String>) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key)
+        .putExtra(GameActivity.EXTRA_PICKED, true).putExtra(GameActivity.EXTRA_SKIPPED, skipped.toTypedArray()).putExtra(ChangeActivity.EXTRA_NAME, act.name).putExtra(ChangeActivity.EXTRA_COLOR, act.color))
 
     /** Opens the garden with everything that waits. [thenPlay] goes on to the next level after it. */
     fun garden(from: Activity, thenPlay: Boolean) {

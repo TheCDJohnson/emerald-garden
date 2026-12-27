@@ -3,7 +3,7 @@
 An Android app for dual-screen handhelds. Play your own 2D Sonic games on the top screen, collect animals and crystals
 on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.
 
-**Status: phase 2, the [home screen, animations and chao stats](docs/phase2/screens.md), is built and waiting for its test on the AYN Thor, like the last parts of phase 1, [one complete loop](app/README.md). Phase 0, the risk tests, is [done](docs/phase0/summary.md).**
+**Status: phase 3 has begun with the original [Sonic 3](docs/phase3/sonic3.md), built and waiting for its first test on the AYN Thor. Phase 2, the [home screen, animations and chao stats](docs/phase2/screens.md), and phase 1, [one complete loop](app/README.md), are built, with some parts still waiting for their test. Phase 0, the risk tests, is [done](docs/phase0/summary.md).**
 
 | Risk test | Status |
 | --- | --- |

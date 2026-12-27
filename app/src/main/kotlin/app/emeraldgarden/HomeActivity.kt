@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import app.emeraldgarden.Ui.below
@@ -86,17 +87,18 @@ class HomeActivity : Activity() {
     private lateinit var pictures: List<Pair<Boolean, TextView>>
     private lateinit var shareGarden: TextView
     private lateinit var shareSonic: TextView
-    private var rom: Rom? = null
-    private var profile: Profile? = null
-    private var listed: Triple<Profile?, Set<String>, Set<String>>? = null
+    private var games: List<Game> = emptyList()
+    private val acts get() = games.flatMap { it.profile.acts }
+    private val titles by lazy { App.titles(assets) }
+    private var listed: Triple<List<Game>, Set<String>, Set<String>>? = null
     private lateinit var tunes: List<Pair<Boolean, TextView>>
 
     private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (profile != null) leave(it) { App.play(this) } else go(Page.FILES, it) }
-        pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { go(if (profile != null) Page.LEVELS else Page.FILES, it) }
+        play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else go(Page.FILES, it) }
+        pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { go(if (games.isNotEmpty()) Page.LEVELS else Page.FILES, it) }
         visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this, thenPlay = false) } else go(Page.FILES, it) }
         settings = Tile(this, R.drawable.settings, "Files and settings", Ui.purple) { go(Page.FILES, it) }
         settings.show("Files and settings", "Your games, the picture and the sound.", true)
@@ -148,7 +150,7 @@ class HomeActivity : Activity() {
                 below(controls, 6)
             }, 8)
             fun choose(label: String, request: Int, several: Boolean) = Ui.button(context, label) { pick(request, several) }.apply { Ui.paint(this, Ui.card) }
-            part("Sonic 2", sonicText, choose("Choose game file", PICK_ROM, false), Ui.accent)
+            part("Sonic games", sonicText, choose("Add game file", PICK_ROM, true), Ui.accent)
             part("SA2B disc", discText, choose("Choose disc file", PICK_DISC, false), Ui.accent)
             part("SA2B save", saveText, choose("Choose save files", PICK_SAVES, true), Ui.accent)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
@@ -171,7 +173,7 @@ class HomeActivity : Activity() {
         })
         show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: Page.HOME)
         refresh()
-        if (App.romFile(this).exists()) work(sonicText, "Could not read the saved game.") { use(App.rom(this)!!) }
+        if (App.hasGame(this)) work(sonicText, "Could not read the saved games.") { games = App.games(this) }
     }
 
     override fun onResume() {
@@ -259,15 +261,26 @@ class HomeActivity : Activity() {
     override fun onBackPressed() { if (page == Page.HOME) @Suppress("DEPRECATION") super.onBackPressed() else go(Page.HOME) }
 
     /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */
-    private fun listLevels(p: Profile?, cleared: Set<String>, out: Set<String>) {
+    private fun listLevels(cleared: Set<String>, out: Set<String>) {
         levels.removeAllViews()
-        if (p == null) { levels.below(title("Level select"), 0); return }
-        levels.below(title("Level select", Ui.text(this, "${p.acts.count { it.key in cleared }} / ${p.acts.size}", 19f, Ui.accent, true)
-            .apply { contentDescription = "${p.acts.count { it.key in cleared }} of ${p.acts.size} levels cleared" }), 0)
-        levels.below(Ui.slab(this, Ui.accent) {
-            below(Ui.text(context, p.title, 18f, Ui.accent, true), 0)
-            below(Ui.text(context, "Clear a level to play it here whenever you like. Random level leaves out the ones with a ✓ until you have done them all.", 14f, Ui.dim), 0)
-        }, 8)
+        if (games.isEmpty()) { levels.below(title("Level select"), 0); return }
+        levels.below(title("Level select", count(acts, cleared, 19f)), 0)
+        games.forEachIndexed { i, game ->
+            val p = game.profile
+            levels.below(Ui.slab(this, Ui.accent) {
+                val name = Ui.text(context, p.title, 18f, Ui.accent, true)
+                below(if (games.size == 1) name else Ui.spread(context, name, count(p.acts, cleared, 16f)), 0)
+                if (i == 0) below(Ui.text(context, "Clear a level to play it here whenever you like. Random level leaves out the ones with a ✓ until you have done them all.", 14f, Ui.dim), 0)
+            }, if (i == 0) 8 else 16)
+            listZones(p, cleared, out)
+        }
+    }
+
+    private fun count(acts: List<Act>, cleared: Set<String>, size: Float) = acts.count { it.key in cleared }.let { n ->
+        Ui.text(this, "$n / ${acts.size}", size, Ui.accent, true).apply { contentDescription = "$n of ${acts.size} levels cleared" }
+    }
+
+    private fun listZones(p: Profile, cleared: Set<String>, out: Set<String>) {
         val zones = p.acts.groupBy { it.zoneName }.map { (zone, acts) ->
             val color = Color.parseColor(acts.first().color)
             val open = acts.any { p.open(it, cleared) }
@@ -279,7 +292,7 @@ class HomeActivity : Activity() {
         }
         val across = if (Ui.wide(this)) 3 else 2
         zones.chunked(across).forEach { some ->
-            levels.below(Ui.row(this, *(some + List(across - some.size) { View(this) }).toTypedArray()), 6)
+            levels.below(Ui.row(this, *(some + List(across - some.size) { Space(this) }).toTypedArray()), 6)
         }
     }
 
@@ -301,11 +314,6 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun use(r: Rom) {
-        profile = requireNotNull(App.profile(assets, r)) { "${r.title} (${r.version}) is not supported yet. The app plays Sonic 2 so far." }
-        rom = r
-    }
-
     private fun pick(request: Int, several: Boolean) = startActivityForResult(
         Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several), request,
     )
@@ -317,9 +325,7 @@ class HomeActivity : Activity() {
         val uri = uris.firstOrNull() ?: return
         when (requestCode) {
             PICK_ROM -> work(sonicText, "Could not read that file.") {
-                val r = contentResolver.openInputStream(uri)!!.use(Rom::read)
-                use(r)
-                App.romFile(this).writeBytes(r.bytes)
+                try { uris.forEach { App.add(this, contentResolver.openInputStream(it)!!.use(Rom::read)) } } finally { games = App.games(this) }
             }
             // A disc is too big to copy, so keep the right to read it where it is.
             PICK_DISC -> work(discText, "Could not open that file.") {
@@ -366,31 +372,34 @@ class HomeActivity : Activity() {
         // If the last visit ended in a crash, find out now whether its items arrived.
         if (journal.visiting && !App.gardenRuns(this)) journal.visitEnded(garden.mark())
         val disc = App.disc(this)
-        val p = profile
+        val acts = acts
+        val ready = acts.isNotEmpty()
+        val missing = "Add your ${titles.joinToString(" or ")} to play."
         val waiting = journal.pending.size
         val special = journal.special.size
         tally.show(journal.emblems, journal.ringTotal)
         val rings = journal.rings
         val firstDone = journal.lastCleared != null
-        play.show(if (firstDone || p == null) "Random level" else "Play", when {
-            p == null -> "Add your Sonic 2 to play."
-            !firstDone -> "Your first level is ${p.firstAct.name}."
-            else -> when (val left = LevelPicker.left(p, journal.knockedOut).size) {
+        play.show(if (firstDone || !ready) "Random level" else "Play", when {
+            !ready -> missing
+            !firstDone -> "Your first level is ${games.first().profile.firstAct.name}."
+            else -> when (val left = LevelPicker.left(acts, journal.knockedOut).size) {
                 0 -> "You did them all. The list starts over."
                 1 -> "One level left on your list."
                 else -> "One of the $left levels left on your list."
             }
-        }, p != null)
+        }, ready)
         val cleared = journal.cleared
-        pick.show("Level select", if (p == null) "Add your Sonic 2 to play." else "${p.acts.count { it.key in cleared }} of ${p.acts.size} levels cleared.", p != null)
+        pick.show("Level select", if (!ready) missing else "${acts.count { it.key in cleared }} of ${acts.size} levels cleared.", ready)
         visit.show("Chao Garden", when {
             disc == null -> "Add your SA2B disc to visit."
             waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
             else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
         }, disc != null)
         val out = journal.knockedOut
-        if (listed != Triple(p, cleared, out)) { listed = Triple(p, cleared, out); listLevels(p, cleared, out) }
-        sonicText.text = rom?.let { "${it.title}\n${it.version}" } ?: "None yet. Use your own copy, as .md, .gen, .bin or a ZIP."
+        if (listed != Triple(games, cleared, out)) { listed = Triple(games, cleared, out); listLevels(cleared, out) }
+        sonicText.text = titles.joinToString("\n") { title -> "$title: " + (games.firstOrNull { it.profile.title == title }?.let { "added, ${it.rom.version}" } ?: "not added yet") } +
+            if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""
         discText.text = if (disc != null) prefs.getString("discName", "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."
         saveText.text = garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."

@@ -72,7 +72,7 @@ class LevelGuideTest {
             val at = p.tableStart + n * p.stride
             write(at + p.idOffset, id, 1); write(at + p.spawnOffset, spawn, 1); write(at + p.statusOffset, status, 1)
         }
-        fun beat(n: Int, id: Int, spawn: Int, status: Int = p.byPlayer) { slot(n, id, spawn); frame(); slot(n, p.becomes, spawn, status); frames(3) }
+        fun beat(n: Int, id: Int, spawn: Int, status: Int = p.byPlayer) { slot(n, id, spawn); frame(); slot(n, p.becomes.first(), spawn, status); frames(3) }
         fun stand(x: Int, y: Int) { write(o.x, x, 2); write(o.y, y, 2); write(o.status, 0, 1) }
         /** What the game's own code does when something kills the player. */
         fun kill() { write(o.routine, o.dead, 1); write(o.ySpeed, -0x700, 2); write(o.status, o.inAir, 1); write(o.artTile, 0x8780, 2); frame() }
@@ -161,7 +161,7 @@ class LevelGuideTest {
 
     @Test fun ignoresEverythingElseThatExplodesOrLeaves() {
         val game = FakeSonic().play(act("Metropolis Act 1"))
-        game.slot(3, 0); game.frame(); game.slot(3, p.becomes); game.frame() // a monitor's explosion
+        game.slot(3, 0); game.frame(); game.slot(3, p.becomes.first()); game.frame() // a monitor's explosion
         game.slot(4, 0x9F, 7); game.frame(); game.slot(4, 0); game.frame() // left the screen
         game.beat(5, 0xA4, 9, status = 0) // the starfish blew itself up
         game.beat(6, 0xC2, 9) // not an enemy
@@ -177,7 +177,7 @@ class LevelGuideTest {
         game.slot(21, 0x97)
         game.write(p.tableStart + 21 * p.stride + p.parentOffset, p.tableStart + 20 * p.stride, 2)
         game.frame()
-        game.slot(21, p.becomes, 0, p.byPlayer)
+        game.slot(21, p.becomes.first(), 0, p.byPlayer)
         game.frame()
         assertEquals(listOf("enemy 33"), game.seen)
     }
@@ -247,8 +247,8 @@ class LevelGuideTest {
     }
 
     @Test fun onlyTheVeryFirstLevelIsFixed() {
-        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p, false, emptySet(), emptyList(), 5, random = Random(it))) }
-        val first = (1..500).map { LevelPicker.next(p, true, emptySet(), emptyList(), 5, random = Random(it)).key }.toSet()
+        repeat(50) { assertEquals(p.firstAct, LevelPicker.next(p.acts, p.firstAct, false, emptySet(), emptyList(), 5, random = Random(it))) }
+        val first = (1..500).map { LevelPicker.next(p.acts, p.firstAct, true, emptySet(), emptyList(), 5, random = Random(it)).key }.toSet()
         assertEquals("Death Egg has no enemies, so it does not come up", p.acts.filter { it.name != "Death Egg" }.map { it.key }.toSet(), first)
     }
 
@@ -263,7 +263,7 @@ class LevelGuideTest {
     @Test fun noLevelComesBackWithinFive() {
         val random = Random(3)
         val played = mutableListOf<String>()
-        repeat(2000) { played += LevelPicker.next(p, true, emptySet(), played, 5, random = random).key }
+        repeat(2000) { played += LevelPicker.next(p.acts, p.firstAct, true, emptySet(), played, 5, random = random).key }
         assertTrue(played.windowed(6).all { it.toSet().size == 6 })
         assertEquals("all of them still come up", p.acts.count { it.random }, played.toSet().size)
     }
@@ -276,8 +276,8 @@ class LevelGuideTest {
             val played = mutableListOf(p.firstAct.key)
             var done = setOf(p.firstAct.key)
             repeat(all.size * 4 - 1) {
-                if (LevelPicker.left(p, done).isEmpty()) done = emptySet()
-                val act = LevelPicker.next(p, true, done, played, 5, random = random).key
+                if (LevelPicker.left(p.acts, done).isEmpty()) done = emptySet()
+                val act = LevelPicker.next(p.acts, p.firstAct, true, done, played, 5, random = random).key
                 assertFalse(act in done)
                 played += act
                 done = done + act
@@ -291,10 +291,10 @@ class LevelGuideTest {
         val keys = p.acts.filter { it.random }.map { it.key }
         val done = keys.drop(2).toSet()
         // Two are left. The one played last waits, and the other comes.
-        assertEquals(keys[1], LevelPicker.next(p, true, done, listOf(keys[0]), 5).key)
-        assertEquals(keys[0], LevelPicker.next(p, true, done, listOf(keys[0], keys[1]), 5, listOf(keys[1])).key)
+        assertEquals(keys[1], LevelPicker.next(p.acts, p.firstAct, true, done, listOf(keys[0]), 5).key)
+        assertEquals(keys[0], LevelPicker.next(p.acts, p.firstAct, true, done, listOf(keys[0], keys[1]), 5, listOf(keys[1])).key)
         // Only one is left, so it comes again whatever happened to it.
-        assertEquals(keys[0], LevelPicker.next(p, true, done + keys[1], listOf(keys[0]), 5, listOf(keys[0])).key)
+        assertEquals(keys[0], LevelPicker.next(p.acts, p.firstAct, true, done + keys[1], listOf(keys[0]), 5, listOf(keys[0])).key)
     }
 
     @Test fun rerollsGoThroughWhatIsLeftBeforeAnythingComesBack() {
@@ -303,13 +303,13 @@ class LevelGuideTest {
         for (seed in 1..100) {
             val random = Random(seed)
             val skipped = mutableListOf<String>()
-            repeat(keys.size - 5) { skipped += LevelPicker.next(p, true, emptySet(), recent, 5, skipped, random).key }
+            repeat(keys.size - 5) { skipped += LevelPicker.next(p.acts, p.firstAct, true, emptySet(), recent, 5, skipped, random).key }
             assertEquals("each of the others once", keys.drop(5).toSet(), skipped.toSet())
-            val again = LevelPicker.next(p, true, emptySet(), recent, 5, skipped, random).key
+            val again = LevelPicker.next(p.acts, p.firstAct, true, emptySet(), recent, 5, skipped, random).key
             assertTrue("still none of the last five, and not the one just turned down", again !in recent && again != skipped.last())
         }
         // More levels to keep apart than there are.
-        assertEquals(keys.first(), LevelPicker.next(p, true, emptySet(), keys, 50).key)
+        assertEquals(keys.first(), LevelPicker.next(p.acts, p.firstAct, true, emptySet(), keys, 50).key)
     }
 
     @Test fun skyChasePaysForEveryEnemyThoughTheyHaveNoNumbers() {
@@ -344,7 +344,7 @@ class LevelGuideTest {
         game.write(p.gameMode, p.endingMode, 1)
         game.guide.onFrame()
         assertEquals(LevelPhase.CLEARED, game.guide.phase)
-        assertTrue(game.guide.ended)
+        assertTrue(game.guide.needsReset)
         // The app loads the state from the start of the act before it goes on.
         game.bytes.position(0); game.bytes.put(start)
         val other = act("Wing Fortress")
@@ -353,7 +353,7 @@ class LevelGuideTest {
         while (game.guide.phase == LevelPhase.STARTING) { game.frame(); check(++n < 4000) }
         assertEquals(LevelPhase.PLAYING, game.guide.phase)
         assertEquals(other.zone, game.u8(p.zone))
-        assertFalse(game.guide.ended)
+        assertFalse(game.guide.needsReset)
     }
 
     @Test fun theEndingAfterAnyOtherLevelIsNotACleared() {

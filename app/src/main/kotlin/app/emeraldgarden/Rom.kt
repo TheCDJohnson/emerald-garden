@@ -10,12 +10,16 @@ class Rom(val bytes: ByteArray) {
     val title: String = text(0x150, 48).ifEmpty { text(0x120, 48) }
     /** Serial and revision, for example "GM 00001051-01". */
     val version: String = text(0x180, 14)
-    val sha1: String = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+    val sha1: String by lazy { MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } }
+
+    /** The game plugged into this one, as in a file of Sonic & Knuckles with another cartridge on top. The console sees it from two megabytes on. */
+    fun lockedOn(): Rom? = if (bytes.size > LOCK_ON) bytes.copyOfRange(LOCK_ON, bytes.size).takeIf(::isGenesis)?.let(::Rom) else null
 
     private fun text(at: Int, n: Int) = String(bytes, at, n, Charsets.US_ASCII).replace(Regex("[^!-~]+"), " ").trim()
 
     companion object {
         private const val MAX = 8 * 1024 * 1024
+        private const val LOCK_ON = 2 * 1024 * 1024
 
         /** Reads a plain Genesis ROM, or the first one inside a ZIP. Throws [IllegalArgumentException] with a reason. */
         fun read(input: InputStream): Rom {

@@ -16,10 +16,10 @@ class WidePicture(json: JSONObject) {
     private val size = json.getString("gameSize").removePrefix("0x").toInt(16)
     private val patches = json.getJSONArray("patches").let { a -> (0 until a.length()).map { Patch(a.getJSONObject(it)) } }
 
-    /** Finds [find], where -1 fits any byte, and puts [put] there, or a call to [code] that fills [length] bytes. */
+    /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. */
     private class Patch(o: JSONObject) {
         val name: String = o.getString("name")
-        val find = o.getString("find").filter { it != ' ' }.chunked(2).map { if (it == "??") -1 else it.toInt(16) }
+        val find = BytePattern(o.getString("find"))
         val offset = o.optInt("offset")
         val times = o.optInt("times", 1)
         val put = o.optString("put").hex()
@@ -35,7 +35,7 @@ class WidePicture(json: JSONObject) {
         var free = size
         var from = START
         for (p in patches) repeat(p.times) {
-            val found = (from..size - p.find.size).firstOrNull { at -> p.find.indices.all { p.find[it] < 0 || p.find[it] == rom[at + it].toInt() and 0xFF } }
+            val found = p.find.find(rom, from, size)
             requireNotNull(found) { "no place for \"${p.name}\"" }
             from = found + p.find.size
             if (p.code.isEmpty()) p.put.copyInto(out, found + p.offset)

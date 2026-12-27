@@ -13,24 +13,51 @@ class Act(val key: String, val name: String, val zone: Int, val act: Int, /** Th
     val enemiesHaveIds: Boolean = true,
     /** The object the player rides through the whole act, or 0. */
     val carrier: Int = 0,
+    /** The number the game gives the first checkpoint of this act. */
+    private val firstCheckpoint: Int = 1,
+    /** The act runs on in the map of the next one, where everything is this much further left. */
+    private val joins: Int = 0,
 ) {
     /** The name without the act, for example "Hill Top", and then the act alone. */
     val zoneName get() = name.substringBeforeLast(" Act ")
     val actName get() = "Act " + name.substringAfterLast(" Act ", "1")
 
-    /** How far along [x] is, from 0 to 1. */
-    fun progress(x: Int) = ((x - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
+    /** How far along [x] is, from 0 to 1. [inNext] when the game is already in the map of the next act. */
+    fun progress(x: Int, inNext: Boolean = false) = ((x + (if (inNext) joins else 0) - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
+
+    /** How many checkpoints the player has passed when the game says the last was [number]. */
+    fun passed(number: Int) = (number - firstCheckpoint + 1).coerceAtLeast(0)
 }
 
-/** A game profile, as read from /profiles. All game-specific values come from here. */
-class Profile(json: String) {
+/**
+ * A game profile, as read from /profiles. All game-specific values come from here.
+ *
+ * Some games tell objects apart by where their code is, which differs from version to version. Such a profile says how to
+ * find the places in the player's own file, [rom], and names them with an @. Throws [IllegalArgumentException] when one is
+ * not there.
+ */
+class Profile(json: String, rom: ByteArray? = null) {
     private val root = JSONObject(json)
     private val memory = root.getJSONObject("memory")
     private val defeated = root.getJSONObject("enemyDefeated")
     private val table = defeated.getJSONObject("table")
     private val fromParent = defeated.getJSONObject("spawnIdFromParent")
+    private val code: Map<String, Int> = root.optJSONObject("code")?.let { all ->
+        all.keys().asSequence().toList().associateWith { name ->
+            val o = all.getJSONObject(name)
+            val pattern = BytePattern(o.getString("find"))
+            val file = requireNotNull(rom) { "this profile needs the game file" }
+            val at = requireNotNull(pattern.find(file)) { "This version of ${root.getString("title")} is not one the app knows. It has no \"$name\"." }
+            require(pattern.find(file, at + 1) == null) { "This version of ${root.getString("title")} is not one the app knows. It has more than one \"$name\"." }
+            (0 until 4).fold(0) { n, i -> n shl 8 or (file[at + o.getInt("offset") + i].toInt() and 0xFF) }
+        }
+    }.orEmpty()
+    /** A number that says what an object is. */
+    private fun kind(s: String) = if (s.startsWith("@")) code.getValue(s.drop(1)) else parseHex(s)
 
     val id: String = root.getString("id")
+    /** The same for all versions of a game. The player has one of them in the app. */
+    val game: String = root.getString("game")
     /** The game's short name, for lists. */
     val title: String = root.getString("title")
     val headerVersion: String = root.getString("headerVersion")
@@ -42,6 +69,8 @@ class Profile(json: String) {
     val endingMode = memory.hex("endingMode")
     val zone = memory.hex("zone")
     val act = memory.hex("act")
+    /** The zone and act the player is in, one byte each. Some games load the next act's map before the act is over, and have the truth here. */
+    val shownAct = memory.optString("shownAct").let { if (it.isEmpty()) zone else parseHex(it) }
     /** Not 0 makes the game load the level in [zone] and [act]. This is how it goes to the next act itself. */
     val restart = memory.hex("restart")
     /** Goes up by one each frame a level runs, except while [paused] is not 0. */
@@ -54,6 +83,8 @@ class Profile(json: String) {
     val timerSecond = memory.hex("timerSecond")
     val scrollLock = memory.hex("scrollLock")
     val startLives = root.getInt("startLives")
+    /** Values to keep in the game's memory, two bytes each, as address and value. */
+    val hold: List<Pair<Int, Int>> = root.optJSONArray("hold")?.objects().orEmpty().map { it.hex("address") to it.hex("value") }
 
     val player = Player(root.getJSONObject("player"))
     val invincible = InvincibleValues(root.getJSONObject("invincible"))
@@ -62,29 +93,37 @@ class Profile(json: String) {
     val stride = table.hex("stride")
     val slots = (table.hex("end") - tableStart) / stride
     val idOffset = table.hex("id")
+    /** What an object is takes four bytes instead of one. */
+    val longIds = table.optInt("idSize", 1) == 4
     val statusOffset = table.hex("status")
     val spawnOffset = table.hex("spawnId")
     val routineOffset = table.hex("routine")
-    val becomes = defeated.hex("becomes")
+    /** Without this, an object's spawn ID is one byte. With it, it is the address of the object's place in this list. */
+    val spawnList: IntRange? = table.optJSONObject("spawnList")?.let { it.hex("start") until it.hex("end") }
+    /** What a defeated enemy turns into, step by step. */
+    val becomes: Set<Int> = defeated.getString("becomes").split('|').map(::kind).toSet()
     /** The status bit the game sets when the player broke the enemy. Without it, the enemy blew itself up. */
     val byPlayer = defeated.hex("byPlayer")
-    val enemyIds: Set<Int> = defeated.getJSONArray("enemyIds").let { a -> (0 until a.length()).map { parseHex(a.getString(it)) }.toSet() }
-    /** This object is a part of an enemy and has no spawn ID. The object at the address in [parentOffset] has it. */
-    val partId = fromParent.hex("id")
+    /** Null when only enemies can be defeated by the player. */
+    val enemyIds: Set<Int>? = defeated.optJSONArray("enemyIds")?.let { a -> (0 until a.length()).map { parseHex(a.getString(it)) }.toSet() }
+    /** This object, or any when it is null, is a part of an enemy when it has no spawn ID. The object at the address in [parentOffset] has it. */
+    val partId: Int? = fromParent.optString("id").ifEmpty { null }?.let(::parseHex)
     val parentOffset = fromParent.hex("parent")
     /** Objects that must not appear, as ID and routine. */
-    val removeObjects: List<Pair<Int, Int>> = root.getJSONArray("removeObjects").objects().map { it.hex("id") to it.hex("routine") }
+    val removeObjects: List<Pair<Int, Int>> = root.getJSONArray("removeObjects").objects().map { kind(it.getString("id")) to it.hex("routine") }
 
     val acts: List<Act> = root.getJSONArray("acts").objects().map {
         val zone = it.hex("zone")
         val act = it.getInt("act")
         Act(
-            "${root.getString("game")}:$zone:$act", it.getString("name"), zone, act, it.getString("next").let { n -> if (n == "ending") ENDING else parseHex(n) }, it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
+            "$game:$zone:$act", it.getString("name"), zone, act, it.getString("next").let { n -> if (n == "ending") ENDING else parseHex(n) }, it.getInt("enemyCount"), it.hex("startX"), it.hex("endX"),
             it.getJSONArray("checkpoints").let { a -> (0 until a.length()).map { i -> parseHex(a.getString(i)) } },
             it.getString("color"), it.optBoolean("random", true), it.optBoolean("enemiesHaveIds", true), it.optString("carrier").let { c -> if (c.isEmpty()) 0 else parseHex(c) },
+            it.optInt("firstCheckpoint", 1), it.optString("joins").let { j -> if (j.isEmpty()) 0 else parseHex(j) },
         )
     }
-    val wide = WidePicture(root.getJSONObject("wide"))
+    /** Null when the app cannot show this game in 16:9. */
+    val wide: WidePicture? = root.optJSONObject("wide")?.let(::WidePicture)
     /** Where everyone's very first playthrough begins. */
     val firstAct: Act = root.getJSONObject("firstAct").let { f -> acts.first { it.zone == f.hex("zone") && it.act == f.getInt("act") } }
 
@@ -115,6 +154,8 @@ class Profile(json: String) {
     class InvincibleValues(o: JSONObject) {
         /** Frames of "cannot be hurt" to keep on the clock. Chosen so the sprite does not blink and rings can still be picked up. */
         val safeTime = o.hex("safeTime")
+        /** Bytes that clock takes. */
+        val safeTimeSize = o.optInt("safeTimeSize", 2)
         val air = o.getInt("air")
         val lastMinute = o.getInt("lastMinute")
         val lastSecond = o.getInt("lastSecond")

@@ -143,7 +143,7 @@ An act counts as cleared only when the game moves on to the act that really come
 
 1. Sonic 2 (Genesis), as the prototype.
 2. Sonic Advance 2 (GBA), which has a [decompilation in progress](https://github.com/SAT-R/sa2).
-3. Sonic 1 and Sonic 3 (Genesis).
+3. Sonic 1 and Sonic 3 (Genesis). Both the original Sonic 3 and Sonic 3 & Knuckles, the original first. Each version of a game is a profile of its own.
 4. Sonic Advance 1 and Sonic Advance 3 (GBA).
 
 References: [Sonic 1](https://github.com/sonicretro/s1disasm), [Sonic 2](https://github.com/sonicretro/s2disasm) and [Sonic 3 & Knuckles](https://github.com/sonicretro/skdisasm) disassemblies.
@@ -251,7 +251,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 | Random level | Starts an act at random that is still on the knockout list, from all added games |
 | Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
 
-- **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
+- **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Without Sonic 2 it is the first act of the first game the player added. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, slanted shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music can be switched off.

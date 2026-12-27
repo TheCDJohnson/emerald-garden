@@ -83,8 +83,8 @@ class Engine(
         haul = Haul(config, Random.Default, kept)
         val canLoad = hasStart
         hasStart = false
-        // The ending does not listen, so go back to where the last act began and on from there.
-        guide.start(act, loaded = guide.ended && canLoad && Core.load())
+        // Go back to where the last act began when the game would not listen, and on from there.
+        guide.start(act, loaded = guide.needsReset && canLoad && Core.load())
     }
 
     private fun log(text: String) {
@@ -179,7 +179,7 @@ class Engine(
         val h = haul!!
         return LevelStatus(
             guide.phase, guide.act, ram.u8(profile.timerMinute), ram.u8(profile.timerSecond), ram.u16(profile.rings), ram.u8(profile.lives),
-            guide.act.progress(ram.u16(profile.player.x)), guide.checkpoints, h.slots,
+            guide.progress, guide.checkpoints, h.slots,
             guide.defeated, timing, events.toList(),
         )
     }
