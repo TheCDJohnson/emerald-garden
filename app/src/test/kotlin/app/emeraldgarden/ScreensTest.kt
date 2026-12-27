@@ -67,6 +67,9 @@ class ScreensTest {
         if (v.hasOnClickListeners() && (v.height < 47 * size.density || v.width < 47 * size.density)) problems += "too small to tap: $what ${v.width}x${v.height}"
         // Everything to press leans, and Android adds no upright box when a gamepad selects it.
         if (v.hasOnClickListeners() && (v.background !is Slab || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
+        if (v.hasOnClickListeners() && generateSequence(v.parent) { it.parent }.none { it is android.widget.ScrollView } &&
+            (at[0] < 0 || at[1] < 0 || at[0] + v.width > size.width || at[1] + v.height > size.height)) problems += "off the screen: $what"
+        if (v is TextView && v.hasOnClickListeners() && (0 until (v.layout?.lineCount ?: 1) - 1).any { v.text[v.layout.getLineEnd(it) - 1] != ' ' }) problems += "splits a word: $what"
         if (v is TextView && v.text.isNotEmpty()) {
             val l = v.layout
             if (l == null || l.height > v.height - v.paddingTop - v.paddingBottom + 1) problems += "cut off: $what"
@@ -161,6 +164,8 @@ class ScreensTest {
                 override fun quit() = Unit
                 override val swapScreens = {}
                 override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
+                override fun care(care: Care) = Unit; override val song = null; override fun play(song: Int?) = Unit
+                override val hero = Hero.SONIC; override val chosenHero = Hero.SONIC; override fun choose(hero: Hero) = Unit; override fun changeNow() = Unit
             }
             GardenPanel(c, 250, doors).apply {
                 show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), null), ""))
@@ -170,7 +175,7 @@ class ScreensTest {
             }
         }
         screen(size, "garden-loading") { c ->
-            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit })
+            GardenPanel(c, 0, Doors())
                 .apply { show(garden(GardenPhase.CHOOSE_FILE, slots().take(4).map(Slot::item), null, "Sonic is bringing 4 items")) }
         }
     }
@@ -180,12 +185,41 @@ class ScreensTest {
         screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }
     }
 
+    private class Doors(override val hero: Hero = Hero.SONIC, override val song: Int? = null) : GardenActions {
+        override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
+        override fun care(care: Care) = Unit; override fun play(song: Int?) = Unit
+        override var chosenHero = hero; override fun choose(hero: Hero) { chosenHero = hero }; override fun changeNow() = Unit
+    }
+
+    @Test fun gardenSettings() = sizes.forEach { size ->
+        fun page(name: String, doors: Doors, then: (GardenPanel) -> Unit) =
+            screen(size, name) { c -> GardenPanel(c, 3, doors).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); then(this) } }
+        page("garden-settings", Doors(Hero.AMY)) {}
+        page("garden-chao", Doors(Hero.SHADOW)) { press(it, "Chao settings"); it.cared("Your chao could not be found, so the app changed nothing. Please share the results.", false) }
+        page("garden-heroes", Doors()) { press(it, "Character") }
+        for (hero in listOf(Hero.METAL, Hero.CHAO_WALKER)) page("garden-hero-${hero.id.replace(' ', '-')}", Doors(Hero.TIKAL)) { panel ->
+            press(panel, "Character")
+            val found = ArrayList<View>().also { panel.findViewsWithText(it, hero.title, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }
+            found.first { it is Portrait }.performClick()
+        }
+        page("garden-jukebox", Doors(Hero.TAILS, 126)) { press(it, "Jukebox") }
+        for (group in Songs.groups) page("garden-songs-${group.first.lowercase().replace(' ', '-')}", Doors(Hero.ROUGE, group.second[1].number)) { press(it, "Jukebox"); press(it, group.first) }
+        screen(size, "loading-hero") { c -> LoadingCover(c).apply { with(Hero.ROUGE); show("Opening your garden") } }
+    }
+
+    @Test fun faces() = screen(Size("large", 1920, 1080, 2.25f), "faces") { c ->
+        object : View(c) { override fun onDraw(canvas: Canvas) {
+            canvas.drawColor(Ui.green)
+            Hero.entries.filter { it.art == it }.forEachIndexed { i, h -> HeroArt.of(h).draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
+        } }
+    }
+
     @Test fun cheats() = sizes.forEach { size ->
         screen(size, "cheats") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
         screen(size, "options") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Options") } }
         screen(size, "garden-more") { c ->
-            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit })
-                .apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "More") }
+            GardenPanel(c, 0, Doors())
+                .apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); press(this, "Visit details") }
         }
     }
 

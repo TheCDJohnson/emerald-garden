@@ -264,7 +264,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 | --- | --- |
 | Level select | Shows every level of every Sonic game the user has added, grouped by game and zone. Levels the player has cleared can be chosen. The others are greyed out |
 | Random level | Starts an act at random that is still on the knockout list, from all added games |
-| Chao Garden | Opens the garden as Sonic with no level first, for as long as the player likes |
+| Chao Garden | Opens the garden as the chosen character with no level first, for as long as the player likes |
 
 - **The very first playthrough always starts with Sonic 2, Emerald Hill Act 1.** Without Sonic 2 it is the first act of the first game the player added. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
@@ -277,6 +277,11 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - A level started from here never overwrites the player’s progress in that game’s normal playthrough.
 - A garden visit from here delivers any haul still waiting in the journal. With none waiting, it adds nothing and leaves the garden as it was.
 - Leaving a garden visit that started here returns to the home screen.
+- **Settings** in the garden has:
+  - **Character**: Sonic, Tails, Knuckles, Amy, Tikal, Shadow, Rouge, Eggman, Metal Sonic or Chaos. The app remembers the choice and gives the garden menus that character's color. The four walkers are shown but cannot be chosen, because the game cannot bring them into Chao World.
+  - **Jukebox**: any of SA2B's 156 songs in the lobby and the gardens, or the garden's own music. The app remembers the choice.
+  - **Chao settings**: make all chao hungry, or wake all chao and take away their need for sleep.
+  - **Swap screens** and the details of the visit.
 - The Chao Garden choice needs only the SA2B disc, so it works before any Sonic game is added.
 
 ## Garden handoff

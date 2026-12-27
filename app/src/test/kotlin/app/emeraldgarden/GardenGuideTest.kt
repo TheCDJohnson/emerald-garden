@@ -145,8 +145,8 @@ class GardenGuideTest {
     private val givenRings = ArrayList<Int>()
     private val givenSpecial = ArrayList<List<Int>>()
 
-    private fun play(game: FakeGame, items: List<Int> = emptyList(), rings: Int = 0, special: List<MarketItem> = emptyList(), fields: Int = 3000, way: List<Int> = listOf(profile.gardens[0]), each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
-        val guide = GardenGuide(profile, game, items, special, rings, { if (it > 0) givenRings += it }, { n, s -> if (n > 0) given += n; if (s.isNotEmpty()) givenSpecial += s }, game::button, 99_999) { log += it }
+    private fun play(game: FakeGame, items: List<Int> = emptyList(), rings: Int = 0, special: List<MarketItem> = emptyList(), fields: Int = 3000, way: List<Int> = listOf(profile.gardens[0]), hero: Hero = Hero.SONIC, each: (GardenGuide, Int) -> Unit = { _, _ -> }): GardenGuide {
+        val guide = GardenGuide(profile, game, items, special, rings, { if (it > 0) givenRings += it }, { n, s -> if (n > 0) given += n; if (s.isNotEmpty()) givenSpecial += s }, game::button, 99_999, hero) { log += it }
         // The game draws a frame every other field in places, so check it at half speed too.
         val doors = ArrayDeque(way)
         repeat(fields) {
@@ -172,6 +172,45 @@ class GardenGuideTest {
         assertFalse(guide.handedOver)
         assertEquals("the items wait", emptyList<Any>(), given + givenSpecial + list(game))
         assertEquals(0, game.i32(profile.stockCount))
+    }
+
+    /** The start of the function that makes a player, as a compiler would write it. [second] is where the second question goes when the answer is no. */
+    private fun FakeGame.maker(at: Int, second: Int = 0x18) = listOf(
+        0x7C0802A6, 0x3C80801D, 0x38A4C168.toInt(), 0x8805001E.toInt(), 0x7C000775, 0x41820000 or 0x24, 0x7C851A14, 0x88040055.toInt(), 0x7C000775, 0x41820000 or (second - 4), 0x48000001,
+    ).forEachIndexed { i, word -> write(at + i * 4, word, 4) }
+
+    @Test fun takesTheChosenCharacter() {
+        for ((hero, number) in listOf(Hero.SONIC to 0, Hero.SHADOW to 1, Hero.TAILS to 2, Hero.EGGMAN to 3, Hero.KNUCKLES to 4, Hero.ROUGE to 5)) {
+            val game = FakeGame(profile)
+            assertEquals(hero, play(game, way = emptyList(), hero = hero).hero)
+            assertEquals(number, game.i32(profile.playerCharacter))
+            assertEquals(0, game.u8(profile.cast.special))
+        }
+    }
+
+    @Test fun letsInThoseTheGameKeepsForTwoPlayers() {
+        for ((hero, number) in listOf(Hero.AMY to 0, Hero.METAL to 1, Hero.TIKAL to 4, Hero.CHAOS to 5)) {
+            val game = FakeGame(profile)
+            val at = profile.cast.create(hero)!!
+            game.maker(at)
+            val before = HashMap(game.ram)
+            assertEquals(hero, play(game, way = emptyList(), hero = hero).hero)
+            assertEquals(number, game.i32(profile.playerCharacter))
+            assertEquals(1, game.u8(profile.cast.special))
+            assertEquals(0x60000000, game.i32(at + 20))
+            for (i in 0 until 128 step 4) if (i != 20) assertEquals(before[at + i], game.ram[at + i])
+        }
+    }
+
+    @Test fun leavesUnknownCodeAlone() {
+        val at = profile.cast.create(Hero.AMY)!!
+        for (setUp in listOf<FakeGame.() -> Unit>({}, { maker(at, second = 0x1C) }, { maker(at); write(at + 12, 0x8805001F.toInt(), 4) })) {
+            val game = FakeGame(profile).apply(setUp)
+            assertEquals(Hero.SONIC, play(game, way = emptyList(), hero = Hero.AMY).hero)
+            assertEquals(0, game.i32(profile.playerCharacter))
+            assertEquals(0, game.u8(profile.cast.special))
+            assertFalse(game.i32(at + 20) == 0x60000000)
+        }
     }
 
     @Test fun bringsTheItemsToWhicheverGardenComesFirst() {
@@ -459,7 +498,7 @@ class GardenGuideTest {
         val several = FakeGame(profile, files = 3)
         assertFalse(play(several).loading)
         val stuck = FakeGame(profile)
-        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { }, { _, _ -> }, { _, _ -> }, 99_999, {})
+        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { }, { _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, {})
         repeat(1000) { guide.onField() }
         assertTrue(guide.loading)
         repeat(1000) { guide.onField() }
@@ -487,7 +526,7 @@ class GardenGuideTest {
             else hurried = hurried || g.hurry
         }
         assertTrue(hurried)
-        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { }, { _, _ -> }, { _, _ -> }, 99_999, {})
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { }, { _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, {})
         repeat(18_000) { stuck.onField() }
         assertFalse(stuck.hurry)
     }
@@ -504,7 +543,7 @@ class GardenGuideTest {
     @Test fun stopsWhenTheCodeIsNotWhereTheProfileSays() {
         val real = FakeGame(profile)
         val broken = object : GameMemory by real { override fun find(from: Int, to: Int, first: Int, second: Int) = 0 }
-        val guide = GardenGuide(profile, broken, emptyList(), emptyList(), 0, { }, { _, _ -> }, real::button, 99_999) { log += it }
+        val guide = GardenGuide(profile, broken, emptyList(), emptyList(), 0, { }, { _, _ -> }, real::button, 99_999, Hero.SONIC) { log += it }
         repeat(3000) { guide.onField(); real.frame() }
         assertEquals(profile.modeMenu, real.i32(profile.topMode))
         assertEquals(1, log.count { it.startsWith("cannot start") })

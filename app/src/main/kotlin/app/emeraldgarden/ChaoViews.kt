@@ -66,7 +66,7 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
         name.text = if (chao != null) chao.name.ifEmpty { "No name yet" } else if (n?.known == false) "Could not read your chao" else if (n == null) "Your chao" else "No chao yet"
         where.text = when {
             chao == null -> if (n?.known == false) "Please share the results." else if (n == null) "Its stats show here in the garden." else "Hatch an egg to see its stats here."
-            focus.holding -> "Sonic holds it"
+            focus.holding -> "In your hands"
             else -> listOfNotNull(GARDENS.getOrNull(chao.place - 1), if (focus.count > 1) "${focus.index + 1} of ${focus.count}" else null).joinToString(", ")
         }
         if (chao != null) stats.show(chao, ChaoStat.entries.associateWith(focus::gained))

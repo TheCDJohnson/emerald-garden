@@ -55,6 +55,8 @@ class GardenGuide(
     private val press: (button: Int, down: Boolean) -> Unit,
     /** The app adds rings only up to here. A total that is already higher stays as it is. */
     private val ringCap: Int,
+    /** Who goes to the garden. */
+    private val wanted: Hero,
     private val log: (String) -> Unit,
 ) {
     @Volatile var phase = GardenPhase.STARTING; private set
@@ -86,6 +88,8 @@ class GardenGuide(
         (phase == GardenPhase.STARTING || phase == GardenPhase.LOADING_SAVE || phase == GardenPhase.LOADING_CHAO_WORLD)
     /** The game was asked to save and leave, and has not finished. */
     @Volatile var saving = false; private set
+    /** Who really went: [wanted], or the one the game makes in their place when its code is not what the app expects. */
+    @Volatile var hero = wanted; private set
     /** Why the last [saveAndLeave] did not work. */
     @Volatile var saveProblem: String? = null; private set
     /** On the main menu the player's buttons must do nothing, or they could start the rest of the game. */
@@ -164,13 +168,40 @@ class GardenGuide(
         }
         release()
         memory.write(p.stageNumber, p.chaoStage, 2)
-        memory.write(p.playerCharacter, p.sonic, 4)
+        hero = if (letIn(wanted)) wanted else p.cast.base(wanted)
+        memory.write(p.playerCharacter, p.cast.number(hero), 4)
         for (flag in listOf(p.playMode, p.twoPlayer, p.demoMode, p.stageEntryMode, p.transition)) memory.write(flag, 0, 1)
         memory.write(p.nextMode, p.modeStageStart, 4)
         memory.write(module + p.moduleManager, returnsOne, 4)
         jumped = true
-        log("sent Sonic to Chao World")
+        log("sent ${hero.title} to Chao World")
         phase(GardenPhase.LOADING_CHAO_WORLD)
+    }
+
+    /**
+     * Makes the game accept [hero]. Amy and three others only come when two players race, so the function that makes the
+     * player first asks for two players. The app takes out that one question, and only when the code around it is what the
+     * game's source says: load "two players", go on to X if it is 0, load "special", go on to the same X if it is 0.
+     */
+    private fun letIn(hero: Hero): Boolean {
+        val c = p.cast
+        val create = c.create(hero)
+        if (create == null) { memory.write(c.special, 0, 1); return true }
+        val code = List(CREATE_WORDS) { memory.i32(create + it * 4) }
+        fun load(from: Int, offset: Int) = (from until code.size).firstOrNull { code[it] and LOAD_BYTE_MASK == LOAD_BYTE or offset }
+        fun branch(from: Int) = (from until minOf(from + 5, code.size)).firstOrNull { code[it] and 0xFFFF0003.toInt() == BRANCH_IF_ZERO }
+        fun target(at: Int) = at * 4 + code[at].toShort()
+        val asks = load(0, c.twoPlayerOffset)
+        val first = asks?.let { branch(it + 1) }
+        val special = first?.let { load(it + 1, c.specialOffset) }?.takeIf { it - first <= 4 }
+        val second = special?.let { branch(it + 1) }
+        if (first == null || second == null || target(first) != target(second) || !memory.write(create + first * 4, NOP, 4)) {
+            log("cannot bring ${hero.title}: the game's code is not what the profile says")
+            memory.write(c.special, 0, 1)
+            return false
+        }
+        memory.write(c.special, 1, 1)
+        return true
     }
 
     private fun chaoWorld(module: Int) {
@@ -243,7 +274,7 @@ class GardenGuide(
         memory.write(p.stockCount, give.size, 4)
         stock = give.size
         delivered = give.size
-        log("gave Sonic ${give.size} of ${items.size} items")
+        log("gave ${hero.title} ${give.size} of ${items.size} items")
     }
 
     private fun itemsThatFit(): List<Int> {
@@ -387,5 +418,12 @@ class GardenGuide(
         private const val HURRY_FIELDS = 18_000L
         private const val LI_R3_1 = 0x38600001
         private const val BLR = 0x4E800020
+        private const val CREATE_WORDS = 32
+        /** lbz any, offset(any) */
+        private const val LOAD_BYTE = 0x88000000.toInt()
+        private const val LOAD_BYTE_MASK = 0xFC00FFFF.toInt()
+        /** beq to a place further on */
+        private const val BRANCH_IF_ZERO = 0x41820000
+        private const val NOP = 0x60000000
     }
 }

@@ -86,6 +86,10 @@ object App {
             .putExtra(GardenActivity.EXTRA_WIDE, wide(from)))
     }
 
+    /** From the garden, once it is saved, back into it as [hero]. */
+    fun gardenAgain(from: Activity, hero: Hero, thenPlay: Boolean) = open(from, Intent(from, ChangeActivity::class.java)
+        .putExtra(ChangeActivity.EXTRA_GARDEN, true).putExtra(ChangeActivity.EXTRA_HERO, hero.id).putExtra(GardenActivity.EXTRA_THEN_PLAY, thenPlay))
+
     private fun open(from: Activity, intent: Intent) = from.startActivity(
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle(),
     )

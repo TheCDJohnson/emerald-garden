@@ -27,6 +27,9 @@ class LoadingCover(context: Context) : FrameLayout(context) {
         visibility = GONE
     }
 
+    /** Puts the color of [hero] behind the words. */
+    fun with(hero: Hero) = apply { backdrop.turnTo(hero.color) }
+
     /** Shows [text], or uncovers the game when it is null. */
     fun show(text: String?, working: Boolean = true, color: String? = null) {
         busy.visibility = if (working) View.VISIBLE else View.GONE

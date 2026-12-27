@@ -87,6 +87,26 @@ class ChaoTest {
         assertTrue(reader.read().known)
     }
 
+    @Test fun makesAllHungryOrRested() {
+        chao(0, "Momo"); chao(3, "", type = 1); chao(5, "Bo")
+        for (i in listOf(0, 3, 5)) for ((n, at) in listOf(0x134, 0x136, 0x138, 0x13A, 0x140).withIndex()) ram.write(record(i) + at, 700 + n, 2)
+        fun needs(i: Int) = listOf(0x134, 0x136, 0x138, 0x13A, 0x140).map { ram.u16(record(i) + it) }
+        assertEquals("the egg does not count", 2, reader.makeHungry())
+        assertEquals(listOf(700, 701, 10000, 703, 704), needs(0))
+        assertEquals(2, reader.wake())
+        assertEquals(listOf(0, 0, 10000, 703, 0), needs(5))
+        assertEquals(listOf(700, 701, 702, 703, 704), needs(3))
+    }
+
+    @Test fun changesNoNeedsItDoesNotUnderstand() {
+        chao(0, "Momo"); chao(1, "Bo")
+        ram.write(record(1) + 0x136, 30000, 2)
+        val before = HashMap(ram.ram)
+        assertNull(reader.makeHungry())
+        assertNull(reader.wake())
+        assertEquals(before, ram.ram)
+    }
+
     @Test fun findsTheChaoInSonicsHands() {
         chao(0, "Momo")
         chao(1, "Bo")

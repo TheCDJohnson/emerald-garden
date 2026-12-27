@@ -15,7 +15,7 @@ data class Chao(val id: String, val name: String, val egg: Boolean, val place: I
 /** All chao of the player, and which one Sonic holds. [known] is false when the records are not where the profile says. */
 class ChaoList(val all: List<Chao>, val held: String?, val known: Boolean = true)
 
-/** Reads the chao from the game's memory, and writes nothing but a new name. Use it while the game stands still. */
+/** Reads the chao from the game's memory, and writes nothing but a new name and what the chao settings change. Use it while the game stands still. */
 class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
     fun read(): ChaoList {
         val b = p.bought
@@ -46,6 +46,22 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
         val at = first() + place * p.bought.chaoStride
         if (!read().known || memory.u8(at + p.record.type) == 0 || chao(place, at)?.id != id) return false
         return (0 until p.record.nameLength).all { memory.write(at + p.record.name + it, codes.getOrElse(it) { 0 }, 1) }
+    }
+
+    /** Makes every hatched chao as hungry as it gets. Gives how many, or null when the records are not where the profile says. */
+    fun makeHungry(): Int? = each { memory.write(it + p.needs.hunger, p.needs.max, 2) }
+
+    /** Takes away everything that lets a chao sleep. Those that sleep then wake up by themselves. */
+    fun wake(): Int? = each { at -> p.needs.sleep.forEach { memory.write(at + it, 0, 2) } }
+
+    private fun each(change: (record: Int) -> Unit): Int? {
+        val chao = read()
+        if (!chao.known) return null
+        val records = chao.all.filter { !it.egg }.map { first() + it.id.substringBefore(':').toInt() * p.bought.chaoStride }
+        // The same numbers must make sense in every record before the app changes one.
+        if (records.any { at -> (p.needs.sleep + p.needs.hunger).any { memory.u16(at + it) > p.needs.max } }) return null
+        records.forEach(change)
+        return records.size
     }
 
     private fun chao(place: Int, at: Int): Chao? {

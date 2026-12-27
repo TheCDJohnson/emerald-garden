@@ -33,7 +33,7 @@ object Ui {
     /** Behind the home screen. */
     val sun = Color.rgb(244, 170, 16)
 
-    private val heavy = Typeface.create("sans-serif-black", Typeface.ITALIC)
+    internal val heavy = Typeface.create("sans-serif-black", Typeface.ITALIC)
 
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density + 0.5f).toInt()
 

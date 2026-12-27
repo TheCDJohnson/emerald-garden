@@ -154,6 +154,46 @@ class GardenProfile(json: String) {
         val heldRecord = o.hex("heldRecord")
     }
 
+    /** Where a chao's record keeps its needs, from 0 to [Needs.max]. */
+    val needs = Needs(root.getJSONObject("needs"))
+
+    inner class Needs(o: JSONObject) {
+        val max = o.getInt("max")
+        val hunger = o.hex("hunger")
+        /** What makes a chao sleep: how sleepy it is, how deep it sleeps, and how tired it is. */
+        val sleep = listOf(o.hex("sleepy"), o.hex("sleepDepth"), o.hex("tired"))
+    }
+
+    val music = Music(root.getJSONObject("music"))
+
+    /** The game's list of song names, and the work of the part that plays them. */
+    inner class Music(o: JSONObject) {
+        val work = o.hex("work")
+        val names = o.hex("names")
+        val count = o.getInt("count")
+        val timer = o.hex("timer")
+        val state = o.hex("state")
+        val handle = o.hex("handle")
+        val requested = o.hex("requested")
+        val pending = o.hex("pending")
+        val current = o.hex("current")
+    }
+
+    val cast = Cast(root.getJSONObject("characters"))
+
+    /** The game's number for a character. The game makes those in [second] in place of another one, and only for two players. */
+    inner class Cast(o: JSONObject) {
+        val special = o.hex("special")
+        val twoPlayerOffset = o.hex("twoPlayerOffset")
+        val specialOffset = o.hex("specialOffset")
+        private val numbers = o.getJSONObject("numbers")
+        private val second = o.getJSONObject("second")
+        fun number(hero: Hero): Int = numbers.getInt(base(hero).id)
+        fun base(hero: Hero): Hero = second.optJSONObject(hero.id)?.let { Hero.of(it.getString("as")) } ?: hero
+        /** The function that makes the character [hero] takes the place of, or null when the game makes [hero] itself. */
+        fun create(hero: Hero): Int? = second.optJSONObject(hero.id)?.hex("create")
+    }
+
     val camera = Camera(root.getJSONObject("camera"))
 
     /** The camera's task and its work, which has the [goal] the camera follows, and the player's work with their [position]. */

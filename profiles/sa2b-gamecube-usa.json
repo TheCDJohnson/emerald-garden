@@ -59,6 +59,24 @@
     "egg": 1, "maxType": 28, "maxLevel": 99, "maxGrade": 5,
     "player": "0x801E7728", "held": "0x94", "heldWork": "0x34", "heldRecord": "0x5C"
   },
+  "needs": {
+    "status": "UNVERIFIED: from source. AL_EMOTION.State in a chao's record, 16 bits each",
+    "max": 10000, "sleepy": "0x134", "sleepDepth": "0x136", "hunger": "0x138", "tired": "0x140"
+  },
+  "music": {
+    "status": "UNVERIFIED: from source. bgmPlaybackWork points to a MUSIC_WORK, bgmFileNames is the game's list of songs",
+    "work": "0x803AD7D0", "names": "0x80180FA0", "count": 156,
+    "timer": "0x02", "state": "0x0C", "handle": "0x10", "requested": "0x14", "pending": "0x18", "current": "0x1C"
+  },
+  "characters": {
+    "status": "UNVERIFIED: from source. The Stage Map itself sends the first six to Chao World. 'create' is the function that makes the character in 'as', and for two players makes the other one when 'special' is set",
+    "special": "0x801CC1BD", "twoPlayerOffset": "0x1E", "specialOffset": "0x55",
+    "numbers": { "sonic": 0, "shadow": 1, "tails": 2, "eggman": 3, "knuckles": 4, "rouge": 5 },
+    "second": {
+      "amy": { "as": "sonic", "create": "0x800874C0" }, "metal sonic": { "as": "shadow", "create": "0x80086E3C" },
+      "tikal": { "as": "knuckles", "create": "0x800A2360" }, "chaos": { "as": "rouge", "create": "0x800A1F00" }
+    }
+  },
   "camera": {
     "status": "UNVERIFIED: from source. pCamTask, ChaoCameraTuning and subprg_header in ChaoMain, and the fields of AL_CAMERA_WORK. 'distanceInData' counts from the start of the module's data, where 'headerInData' is the active module",
     "taskInBss": "0x1894", "headerInData": "0x972D0", "distanceInData": "0x800", "player": "0x801E7768",

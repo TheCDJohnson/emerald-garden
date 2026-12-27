@@ -10,7 +10,7 @@ import android.widget.ScrollView
 import app.emeraldgarden.Ui.below
 import app.emeraldgarden.haul.Item
 
-/** What the second screen shows during a garden visit. [waiting] is what Sonic has not brought to a garden yet, [chao] is null until it was read. */
+/** What the second screen shows during a garden visit. [waiting] is what the player has not brought to a garden yet, [chao] is null until it was read. */
 class GardenStatus(
     val phase: GardenPhase, val fps: Float, val speed: Float, val waiting: List<Item>, val chao: ChaoList?,
     val items: String, val rings: Int, val saving: Boolean, val saved: Boolean, val onDisk: Boolean, val problem: String?, val events: List<String>,
@@ -26,9 +26,20 @@ interface GardenActions {
     fun shareResults()
     /** Gives chao [id] the name [name]. */
     fun rename(id: String, name: String)
+    /** The answer comes to [GardenPanel.cared]. */
+    fun care(care: Care)
+    /** The number of the chosen song, or null for the garden's own music. */
+    val song: Int?
+    fun play(song: Int?)
+    /** Who is in the garden now, and who comes next time. */
+    val hero: Hero
+    val chosenHero: Hero
+    fun choose(hero: Hero)
+    /** Saves, and comes back as [chosenHero]. */
+    fun changeNow()
 }
 
-/** The second screen during a garden visit: a chao's stats, what Sonic brings, and the ways out. */
+/** The second screen during a garden visit: a chao's stats, what the player brings, and the ways out. */
 @SuppressLint("ViewConstructor")
 class GardenPanel(context: Context, private val emblems: Int, private val actions: GardenActions) : FrameLayout(context) {
     private val tally = Tally(context)
@@ -43,10 +54,14 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
     // It stands still, so the garden has the whole device.
-    private val backdrop = Backdrop(context, Ui.green, moves = false).also { addView(it) }
+    private val backdrop = Backdrop(context, actions.chosenHero.color, moves = false).also { addView(it) }
     private val visit = page()
     private val details = page()
     private val naming: NamePage = NamePage(context, actions::rename) { turn(visit) }.also(::fit)
+    private val settings = page()
+    private val chaoPage: ChaoPage = ChaoPage(context, actions::care) { turn(settings) }.also(::fit)
+    private val jukebox: JukeboxPage = JukeboxPage(context, actions::play) { turn(settings) }.also(::fit)
+    private val heroes: HeroPage = HeroPage(context, ::choose, actions::changeNow) { turn(settings) }.also(::fit)
     private val wipe = Wipe(context).also { addView(it) }
     private val head = Ui.slab(context, Ui.red) { below(Ui.spread(context, phase, tally), 0); below(problem, 2) }
 
@@ -64,19 +79,27 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(LinearLayout(context).apply {
                 val buttons = listOfNotNull(
                     if (actions.nextLevel != null) next to 1.25f else null, quit to 1.45f,
-                    actions.swapScreens?.let { Ui.button(context, "Swap", onClick = it) to 0.9f },
-                    Ui.button(context, "More") { turn(details) } to 0.9f,
+                    Ui.button(context, "Settings") { turn(settings) } to 1.2f,
                 )
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         }
+        settings.apply {
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Settings", 26f, Ui.accent, true), 0) }, 0)
+            below(Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) }, 14)
+            below(Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }, 10)
+            below(Ui.button(context, "Chao settings") { chaoPage.tell(null); turn(chaoPage) }, 10)
+            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 12)
+        }
         details.apply {
             below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
             addView(Ui.slab(context) { addView(ScrollView(context).apply { addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
-            below(Ui.row(context, Ui.button(context, "Back", true) { turn(visit) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
+            below(Ui.row(context, Ui.button(context, "Back", true) { turn(settings) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }
         show(visit)
     }
@@ -92,7 +115,15 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     /** Changes the page behind the bands. */
     private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }
 
-    private fun show(page: View) { for (p in listOf(visit, details, naming)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private fun show(page: View) { for (p in listOf(visit, details, naming, settings, chaoPage, jukebox, heroes)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+
+    private fun choose(hero: Hero) {
+        actions.choose(hero)
+        backdrop.turnTo(hero.color)
+    }
+
+    /** What came of [GardenActions.care]. */
+    fun cared(text: String, good: Boolean) = chaoPage.tell(text, good)
 
     fun show(s: GardenStatus) {
         tally.show(emblems, s.rings)

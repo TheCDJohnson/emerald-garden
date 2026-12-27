@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
-/** Runs the user's SA2B disc in Dolphin and takes Sonic straight to the Chao Garden. */
+/** Runs the user's SA2B disc in Dolphin and takes the player straight to the Chao Garden. */
 class GardenActivity : TwoScreenActivity(), GardenActions {
     override val prefsName = "garden"
     private val main = Handler(Looper.getMainLooper())
@@ -38,6 +38,16 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** A chao and its new name, for the game's thread to write. */
     private val newName = AtomicReference<Pair<String, String>?>()
     private var heldOne = false
+    private lateinit var jukebox: Jukebox
+    private val care = AtomicReference<Care?>()
+    /** Only this process reads and writes them. */
+    private val choices by lazy { getSharedPreferences(prefsName, MODE_PRIVATE) }
+    override var chosenHero = Hero.SONIC; private set
+    override val hero get() = guide.hero
+    override val song get() = jukebox.want
+    /** Open the garden again after this visit, as another character. */
+    private var comeBack = false
+    private var sent = Hero.SONIC
     /** Go on to a level after the garden, else to the home screen. The buttons change it. */
     private var thenPlay = false
     private var disc: ParcelFileDescriptor? = null
@@ -72,11 +82,23 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         special = journal.special
         rings = journal.rings
         ringsBefore = journal.ringTotal
+        chosenHero = Hero.of(choices.getString("hero", null))
+        // Still there when the last visit ended before Chao World: do not let one character lock the player out.
+        val tried = choices.getString("trying", null) == chosenHero.id
+        sent = if (tried) Hero.SONIC else chosenHero
+        if (tried) {
+            log("${chosenHero.title} did not arrive last time")
+            Toast.makeText(this, "The garden did not open with ${chosenHero.title} last time, so Sonic goes. Choose ${chosenHero.title} again to try again.", Toast.LENGTH_LONG).show()
+            chosenHero = Hero.SONIC
+        }
+        choices.edit().putString("hero", chosenHero.id).putString("trying", sent.id.takeIf { profile.cast.create(sent) != null }).commit()
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
-            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, ::log)
+            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
         reader = ChaoReader(profile, Dolphin.memory)
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
+        jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
+        jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
         thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false)
         wide = intent.getBooleanExtra(EXTRA_WIDE, true)
         arrange()
@@ -104,9 +126,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 val before = guide.phase
                 guide.onField()
                 camera.onField(guide.walking)
+                jukebox.onField(guide.walking)
+                care.getAndSet(null)?.let(::careForAll)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
-                if (guide.phase != before) main.post(::refresh)
+                if (guide.phase != before) main.post(::arrived)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
                 if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
             }
@@ -118,6 +142,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             if (Dolphin.run() != 0) "Dolphin could not start the disc. ${problem.orEmpty()}" else null
         }.getOrElse { it.message ?: it.toString() }
         running = false
+        // Dolphin came back in one piece, so the character did no harm.
+        choices.edit().remove("trying").commit()
         main.post { if (reason != null) failed(reason) else closed() }
     }
 
@@ -126,7 +152,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         val now = reader.read()
         if (now.known && now.all.size != chaoCount) { chaoCount = now.all.size; log("chao $chaoCount") }
         if (!now.known && chao?.known != false) log("the chao are not where the profile says")
-        if (now.held != null && !heldOne) { heldOne = true; log("Sonic holds one of the chao") }
+        if (now.held != null && !heldOne) { heldOne = true; log("${guide.hero.title} holds one of the chao") }
         chao = now
     }
 
@@ -138,6 +164,44 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         log(if (done) "a chao got a new name" else "a chao could not get its new name")
         if (done) readChao()
         main.post { if (done) refresh() else Toast.makeText(this, "The name did not change. Pick the chao up and try again.", Toast.LENGTH_LONG).show() }
+    }
+
+    override fun care(care: Care) {
+        if (running && guide.phase == GardenPhase.CHAO_WORLD) this.care.set(care) else panel?.cared("Wait until the garden is open.", false)
+    }
+
+    /** On the game's thread, between two of its frames. */
+    private fun careForAll(care: Care) {
+        val here = guide.walking
+        val done = if (!here) null else if (care == Care.HUNGRY) reader.makeHungry() else reader.wake()
+        log("$care: ${done ?: if (here) "the chao are not where the profile says" else "not in a garden"}")
+        val text = when {
+            !here -> "Not now. Close the game's menu and go to the lobby or a garden first."
+            done == null -> "The app could not find your chao, so it changed nothing. Please share the results."
+            done == 0 -> "You have no hatched chao yet."
+            else -> (if (done == 1) "Your chao is " else "All $done chao are ") + if (care == Care.HUNGRY) "very hungry now." else "rested now."
+        }
+        main.post { panel?.cared(text, here && done != null) }
+    }
+
+    override fun play(song: Int?) {
+        jukebox.want = song
+        choices.edit().putInt("song", song ?: -1).apply()
+    }
+
+    override fun choose(hero: Hero) {
+        chosenHero = hero
+        choices.edit().putString("hero", hero.id).remove("trying").commit()
+    }
+
+    override fun changeNow() { comeBack = true; thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false); end() }
+
+    private fun arrived() {
+        if (guide.phase == GardenPhase.CHAO_WORLD) {
+            choices.edit().remove("trying").commit()
+            if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
+        }
+        refresh()
     }
 
     /** Dolphin has stopped and the memory card is on the disk. */
@@ -161,14 +225,15 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** To the next level or back to the home screen. */
     private fun goOn() {
         if (isFinishing) return
-        if (thenPlay) App.play(this)
+        if (quitting) choices.edit().remove("trying").commit()
+        if (comeBack) App.gardenAgain(this, chosenHero, thenPlay) else if (thenPlay) App.play(this)
         finish()
     }
 
-    override val nextLevel get() = if (App.hasGame(this)) ({ thenPlay = true; end() }) else null
+    override val nextLevel get() = if (App.hasGame(this)) ({ comeBack = false; thenPlay = true; end() }) else null
     override var swapScreens: (() -> Unit)? = null
     override fun shareResults() = share(report())
-    override fun quit() { thenPlay = false; end() }
+    override fun quit() { comeBack = false; thenPlay = false; end() }
 
     override val quitHint get() = if (guide.phase == GardenPhase.CHAO_WORLD) "Press back again to save and quit" else super.quitHint
 
@@ -223,11 +288,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         return when {
             items.isEmpty() -> null
             guide.floorUnknown -> "The app could not check the garden floor, so your ${count(items.size)} stayed safe in the app. Please share the results."
-            guide.delivered > 0 -> "Sonic brought: " + items.take(guide.delivered).joinToString { ItemArt.name(it).lowercase() } + "." +
+            guide.delivered > 0 -> "${hero.title} brought: " + items.take(guide.delivered).joinToString { ItemArt.name(it).lowercase() } + "." +
                 if (waiting > 0) "\nThe garden floor is full. ${count(waiting)} will come next time." else ""
             guide.handedOver -> "The garden floor is full. Your ${count(items.size)} will come next time."
             guide.phase == GardenPhase.CHAO_WORLD -> "Pick a garden. Your ${count(items.size)} will drop in the first one you enter."
-            else -> "Sonic is bringing ${count(items.size)}"
+            else -> "${hero.title} is bringing ${count(items.size)}"
         }
     }
 
@@ -257,10 +322,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private fun askToQuit(problem: String) {
         if (isFinishing) return
         AlertDialog.Builder(this).setTitle("Your garden is not saved").setMessage(problem)
-            .setPositiveButton("Keep playing") { _, _ -> thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false) }.setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
+            .setPositiveButton("Keep playing") { _, _ -> comeBack = false; thenPlay = intent.getBooleanExtra(EXTRA_THEN_PLAY, false) }.setNegativeButton("Quit without saving") { _, _ -> quitNow() }.show()
     }
 
-    override fun cover(context: Context) = LoadingCover(context).also { cover = it; it.show(coverText()) }
+    override fun cover(context: Context) = LoadingCover(context).also { cover = it; it.with(chosenHero).show(coverText()) }
 
     private fun report(): String? {
         val s = status ?: return null
@@ -271,8 +336,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Picture: ${if (wide) "16:9" else "4:3"}")
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
+            appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
+            appendLine("Song: ${song?.let { "$it, ${Songs.title(it)}" } ?: "the garden's own"}")
             appendLine("Memory card: $cardFiles files at the start")
-            appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to Sonic, ${guide.stock} still carried, ${journal.pending.size} waiting now")
+            appendLine("Items: ${items.size} waiting at the start, ${guide.delivered} given to the game, ${guide.stock} still carried, ${journal.pending.size} waiting now")
             appendLine("Special items: ${special.joinToString().ifEmpty { "none" }} waiting at the start, ${guide.deliveredSpecial.size} given to the game, ${journal.special.size} waiting now")
             appendLine("Rings: $rings waiting at the start, ${guide.deliveredRings} added, game total ${guide.ringTotal}, ${journal.rings} waiting now")
             appendLine()
