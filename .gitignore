@@ -30,3 +30,4 @@ build/
 *.jks
 *.keystore
 signing.properties
+__pycache__/
