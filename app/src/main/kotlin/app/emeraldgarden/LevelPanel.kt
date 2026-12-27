@@ -55,15 +55,16 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val end = page()
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
-    private val endText = Ui.text(context, "", 15f, Ui.dim)
+    private val endText = Ui.text(context, "", 14f, Ui.dim)
     private val endSlots = SlotsView(context, slotCount, null)
     private val machine = MachineWindow(context, ::prize)
-    private val prizeText = Ui.text(context, "", 12f, Ui.ink).apply { gravity = Gravity.CENTER; setLines(2) }
-    private val special = Ui.slab(context) {
-        setPadding(Ui.dp(context, 12), Ui.dp(context, 6), Ui.dp(context, 12), Ui.dp(context, 6))
-        below(Ui.text(context, "Special items", 12f, Ui.accent, true).apply { gravity = Gravity.CENTER }, 0)
-        addView(machine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 2) })
-        below(prizeText, 2)
+    private val prizeText = Ui.text(context, "", 12f, Ui.ink).apply { gravity = Gravity.CENTER; setLines(3) }
+    private lateinit var prizeSlab: View
+    private val special = SlantLayout(context).apply {
+        val piece = { v: View -> Ui.slab(context) { setPadding(Ui.dp(context, 4), Ui.dp(context, 3), Ui.dp(context, 4), Ui.dp(context, 4)); below(v, 0) } }
+        below(piece(Ui.text(context, "Special items", 12f, Ui.accent, true).apply { gravity = Gravity.CENTER }), 0)
+        addView(machine, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 3) })
+        below(piece(prizeText).also { prizeSlab = it }, 3)
     }
     private val tallies = List(2) { Tally(context) }
     private val levelTitle = Ui.slab(context, Ui.red) { below(Ui.spread(context, name, cheating, tallies[0]), 0) }
@@ -76,7 +77,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val endHead = Ui.slab(context, Ui.red) { below(Ui.spread(context, endTitle, tallies[1]), 0); below(endText, 2) }
     private val endMiddle = LinearLayout(context).apply {
         addView(endSlots, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        addView(special, LinearLayout.LayoutParams(Ui.dp(context, 128), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
+        addView(special, LinearLayout.LayoutParams(Ui.dp(context, if (resources.configuration.screenWidthDp >= 560) 176 else 140), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
     }
     private var reel: Reel? = null
     private var counting: Pair<TextView, (Float) -> Unit>? = null
@@ -177,7 +178,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         hint.text = when {
             s.slots.size < slotCount -> "Tap an item to lock it."
             locked == slotCount -> "Every item is locked, so new drops are lost. Tap one to unlock it."
-            else -> "Full. The next drop replaces the orange slot. Tap an item to lock it."
+            else -> "Full. The next drop replaces the orange slot. Tap to lock one."
         }
         endSlots.show(s.slots)
     }
@@ -197,6 +198,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private fun prize() {
         val r = reel ?: return
         prizeText.text = r.rarity.replaceFirstChar(Char::uppercase) + "\n" + ItemArt.name(r.prize)
+        prizeSlab.visibility = VISIBLE
+        Fly.slam(prizeSlab)
         prizeText.setTextColor(MachineWindow.color(r.rarity))
     }
 
@@ -206,6 +209,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         machine.show(reel)
         special.visibility = if (reel != null) View.VISIBLE else View.GONE
         prizeText.text = ""
+        prizeSlab.visibility = INVISIBLE
         if (page == null) {
             show(level)
             backdrop.turnTo(actColor)

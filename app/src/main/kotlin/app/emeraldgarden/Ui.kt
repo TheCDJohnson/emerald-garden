@@ -67,7 +67,11 @@ object Ui {
         view.setTextColor(if (on) background else ink)
     }
 
-    fun paint(v: View, color: Int, edge: Int = 0) { v.background = Slab(v.context, color, edge) }
+    fun paint(v: View, color: Int, edge: Int = 0) {
+        v.background = Slab(v.context, color, edge)
+        // Android would lay its own upright box over a slab that a gamepad selects.
+        v.defaultFocusHighlightEnabled = false
+    }
 
     /** Gives a primary button a darker part that grows from the left. The result sets how far, from 0 to 1. */
     fun fill(v: View): (Float) -> Unit {
@@ -77,10 +81,9 @@ object Ui {
     }
 
     /** A dark slab for words to stand on, over the bright backdrop. */
-    fun slab(c: Context, edge: Int = 0, content: LinearLayout.() -> Unit) = LinearLayout(c).apply {
-        orientation = LinearLayout.VERTICAL
+    fun slab(c: Context, edge: Int = 0, content: LinearLayout.() -> Unit): LinearLayout = SlantLayout(c).apply {
         background = Slab(c, Ui.background, edge, shadow = false)
-        setPadding(dp(c, 18), dp(c, 8), dp(c, 16), dp(c, 8))
+        setPadding(dp(c, 12), dp(c, 8), dp(c, 12), dp(c, 8))
         content()
     }
 

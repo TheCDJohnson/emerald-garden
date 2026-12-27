@@ -1,7 +1,7 @@
 # Screens, animations and chao stats
 
 **Status: chao stats, animations and Next level from 0.14 confirmed on the AYN Thor on 2026-12-26. The new look, level select, naming and
-music are from 0.15 and not yet tested there.**
+music are from 0.15 and 0.16 and not yet tested there.**
 
 ## Home screen
 
@@ -15,6 +15,9 @@ music are from 0.15 and not yet tested there.**
 The app keeps one Sonic game for now. The list has a heading per game, ready for more.
 
 ## Look and music
+
+Everything leans by the same angle, `Slab.SLANT`, whatever its height: panels, buttons, item slots, the prize window, the stripes and the outline
+of what a gamepad selects. `SlantLayout` moves what is inside a panel along its slanted side.
 
 Slanted slabs, drifting stripes, bands that sweep over the screen, and pieces that fly in and bounce, in the spirit of Sonic Mania. Everything is
 drawn by the app (`Ui.kt`, `Motion.kt`), and nothing comes from a game. The backdrop stands still during a garden visit, to leave the device to

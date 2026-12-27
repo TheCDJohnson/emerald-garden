@@ -14,7 +14,7 @@ class LoadingCover(context: Context) : FrameLayout(context) {
     private val title = Ui.text(context, "", 34f, Ui.ink, true)
     private val busy = Waiting(context)
     private val band = Ui.slab(context, Ui.accent) {
-        setPadding(Ui.dp(context, 44), Ui.dp(context, 16), Ui.dp(context, 40), Ui.dp(context, 20))
+        setPadding(Ui.dp(context, 28), Ui.dp(context, 16), Ui.dp(context, 28), Ui.dp(context, 20))
         // As wide as its words, which makes the band as wide.
         addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         addView(busy, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 10) })

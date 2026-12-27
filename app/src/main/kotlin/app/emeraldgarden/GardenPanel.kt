@@ -59,15 +59,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         val news = Ui.slab(context, Ui.blue) { below(row, 0); below(items, 2) }.also { this.news = it }
         visit.apply {
             below(head, 0)
-            // Beside each other on a wide screen, else below each other.
-            val wide = actions.swapScreens != null && Ui.wide(context)
-            addView(LinearLayout(context).apply {
-                orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-                val fill = LinearLayout.LayoutParams.MATCH_PARENT
-                addView(chao, if (wide) LinearLayout.LayoutParams(0, fill, 3f) else LinearLayout.LayoutParams(fill, 0, 1f))
-                addView(news, if (wide) LinearLayout.LayoutParams(0, fill, 2f).apply { marginStart = gap }
-                    else LinearLayout.LayoutParams(fill, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+            addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+            below(news, 8)
             addView(LinearLayout(context).apply {
                 val buttons = listOfNotNull(
                     if (actions.nextLevel != null) next to 1.25f else null, quit to 1.45f,
@@ -81,7 +74,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         details.apply {
             below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
-            addView(ScrollView(context).apply { background = Slab(context, Ui.background, shadow = false); val pad = Ui.dp(context, 18); setPadding(pad, pad / 2, pad, pad / 2); addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+            addView(Ui.slab(context) { addView(ScrollView(context).apply { addView(events) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(Ui.row(context, Ui.button(context, "Back", true) { turn(visit) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }
         show(visit)

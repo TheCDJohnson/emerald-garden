@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -88,6 +89,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
     private val shackle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ink }
     private val dashed = Paint(solid).apply { pathEffect = DashPathEffect(floatArrayOf(6 * density, 5 * density), 0f) }
     private val box = RectF()
+    private val path = Path()
     private var slots = emptyList<Slot>()
     private class Flying(val item: Item, val slot: Int, val start: Long, val scatter: Boolean)
     private val flying = ArrayList<Flying>()
@@ -114,23 +116,29 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
         invalidate()
     }
 
-    private fun side(columns: Int) = minOf(width.toFloat() / columns, height.toFloat() / ((count + columns - 1) / columns))
+    /** From one slot to the next. The rows stand along the slant, which takes some width. */
+    private fun side(columns: Int): Float {
+        val rows = (count + columns - 1) / columns
+        return minOf(width / (columns + rows * Slab.SLANT), height.toFloat() / rows)
+    }
     private val columns get() = listOf(count, (count + 1) / 2).maxBy(::side)
     private val rows get() = (count + columns - 1) / columns
 
-    /** The square of slot [i]. */
+    /** The upright square in the middle of slot [i]. Its sides lean over the edge of it. */
     private fun place(i: Int) {
         val gap = 6 * density
         val side = minOf(side(columns), LARGEST * density) - gap
-        val left = (width - columns * (side + gap)) / 2 + gap / 2
+        val step = side + gap
+        val left = (width - columns * step - rows * step * Slab.SLANT) / 2 + gap / 2 + (rows - i / columns - 0.5f) * step * Slab.SLANT
         val top = (height - rows * (side + gap)) / 2 + gap / 2
         val x = left + i % columns * (side + gap)
         val y = top + i / columns * (side + gap)
         box.set(x, y, x + side, y + side)
     }
 
+    private fun shape(): Path = path.lean(box.left - box.height() * Slab.SLANT / 2, box.top, box.right + box.height() * Slab.SLANT / 2, box.bottom, box.height() * Slab.SLANT)
+
     override fun onDraw(c: Canvas) {
-        val round = 3 * density
         val now = SystemClock.uptimeMillis()
         val out = if (onSlot != null) slots.nextOut(count) else null
         for (i in 0 until count) {
@@ -138,15 +146,15 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             box.inset(2 * density, 2 * density)
             val slot = slots.getOrNull(i)
             fill.color = if (slot?.banked == true) Ui.card else Ui.background
-            c.drawRoundRect(box, round, round, fill)
+            c.drawPath(shape(), fill)
             val line = if (slot?.banked == true || slot?.locked == true) solid else dashed
             line.color = if (i == out) Ui.warn else if (slot?.locked == true) Ui.ink else if (slot != null) Ui.safe else Ui.dim
-            c.drawRoundRect(box, round, round, line)
+            c.drawPath(path, line)
             val safe = secured[i]?.let { (now - it) / SECURE_MS } ?: 1f
-            if (safe < 1) { line.color = Ui.ink; line.alpha = ((1 - safe) * 255).toInt(); c.drawRoundRect(box, round, round, line) } else secured.remove(i)
+            if (safe < 1) { line.color = Ui.ink; line.alpha = ((1 - safe) * 255).toInt(); c.drawPath(path, line) } else secured.remove(i)
             if (i in landing) continue
-            slot?.let { ItemArt.draw(c, it.item, box.centerX(), box.centerY(), box.width() * 0.68f) }
-            if (slot?.locked == true) padlock(c, box.right - box.width() * 0.17f, box.top + box.width() * 0.19f, box.width() * 0.13f)
+            slot?.let { ItemArt.draw(c, it.item, box.centerX(), box.centerY(), box.width() * 0.64f) }
+            if (slot?.locked == true) padlock(c, box.right - box.width() * 0.12f, box.top + box.width() * 0.19f, box.width() * 0.13f)
         }
         // The moving items come last, so they pass in front of the slots.
         flying.removeAll { now - it.start >= FLY_MS }
@@ -157,7 +165,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             val down = (if (f.scatter) 3.2f * t * t - 1.4f * t else 0.6f * t) * box.height()
             c.saveLayerAlpha(null, ((1 - t) * 255).toInt())
             c.rotate(if (f.scatter) aside / box.width() * 120 else 0f, box.centerX() + aside, box.centerY() + down)
-            ItemArt.draw(c, f.item, box.centerX() + aside, box.centerY() + down, box.width() * 0.68f)
+            ItemArt.draw(c, f.item, box.centerX() + aside, box.centerY() + down, box.width() * 0.64f)
             c.restore()
         }
         for ((i, start) in landing.toMap()) {
@@ -166,7 +174,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             val slot = slots.getOrNull(i) ?: continue
             place(i)
             val goal = box.centerY()
-            ItemArt.draw(c, slot.item, box.centerX(), goal - (top + goal + box.height()) * (1 - bounce.getInterpolation(t.coerceIn(0f, 1f))), box.width() * 0.68f)
+            ItemArt.draw(c, slot.item, box.centerX(), goal - (top + goal + box.height()) * (1 - bounce.getInterpolation(t.coerceIn(0f, 1f))), box.width() * 0.64f)
         }
         if (landing.isNotEmpty() || flying.isNotEmpty() || secured.isNotEmpty()) postInvalidateOnAnimation()
     }
@@ -185,7 +193,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
         val tap = onSlot ?: return false
         if (event.action == MotionEvent.ACTION_DOWN) for (i in slots.indices) {
             place(i)
-            if (box.contains(event.x, event.y)) tap(i)
+            if (box.contains(event.x + (event.y - box.centerY()) * Slab.SLANT, event.y)) tap(i)
         }
         return true
     }

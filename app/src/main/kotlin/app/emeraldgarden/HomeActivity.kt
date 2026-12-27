@@ -33,7 +33,7 @@ private class Tile(context: Context, icon: Int, label: String, color: Int, onCli
     init {
         gravity = Gravity.CENTER_VERTICAL
         Ui.paint(this, Ui.background, color)
-        setPadding(Ui.dp(context, 20), Ui.dp(context, 6), Ui.dp(context, 16), Ui.dp(context, 9))
+        setPadding(Ui.dp(context, 24), Ui.dp(context, 6), Ui.dp(context, 22), Ui.dp(context, 9))
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick(this) }
@@ -126,15 +126,10 @@ class HomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             below(heading, 0)
             val across = Ui.wide(context)
-            val column = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
+            // The choices stand along the slant.
+            val column = SlantLayout(context).apply {
                 clipChildren = false
-                // Each choice stands a little further in than the one above it, along the slant.
-                listOf(play, pick, visit, settings).forEachIndexed { i, tile ->
-                    below(tile, if (i == 0) 0 else if (across) 12 else 6)
-                    (tile.layoutParams as LinearLayout.LayoutParams).apply { marginStart = Ui.dp(context, (3 - i) * if (across) 22 else 8); marginEnd = Ui.dp(context, i * if (across) 22 else 8) }
-                }
+                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 6) }
             }
             clipChildren = false
             addView(LinearLayout(context).apply {
@@ -147,26 +142,18 @@ class HomeActivity : Activity() {
         val files = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             below(title("Files and settings"), 0)
-            below(Ui.slab(context, Ui.accent) {
-                below(Ui.text(context, "Sonic 2", 17f, Ui.accent, true), 0)
-                below(sonicText, 2)
-                below(Ui.button(context, "Choose game file") { pick(PICK_ROM, false) }.apply { Ui.paint(this, Ui.card) }, 6)
-                below(Ui.text(context, "SA2B disc", 17f, Ui.accent, true), 16)
-                below(discText, 2)
-                below(Ui.button(context, "Choose disc file") { pick(PICK_DISC, false) }.apply { Ui.paint(this, Ui.card) }, 6)
-                below(Ui.text(context, "SA2B save", 17f, Ui.accent, true), 16)
-                below(saveText, 2)
-                below(Ui.button(context, "Choose save files") { pick(PICK_SAVES, true) }.apply { Ui.paint(this, Ui.card) }, 6)
-            }, 10)
-            below(Ui.slab(context, Ui.red) {
-                below(Ui.text(context, "Menu music", 17f, Ui.accent, true), 0)
-                below(Ui.row(context, *tunes.map { it.second }.toTypedArray()), 6)
-                below(Ui.text(context, "Picture", 17f, Ui.accent, true), 16)
-                below(Ui.text(context, "16:9 shows more of the level and the garden at both sides.", 15f, Ui.dim), 2)
-                below(Ui.row(context, *pictures.map { it.second }.toTypedArray()), 6)
-                below(Ui.text(context, "Garden graphics", 17f, Ui.accent, true), 16)
-                below(Ui.row(context, *graphics.map { it.second }.toTypedArray()), 6)
-            }, 10)
+            fun part(name: String, says: View?, controls: View, edge: Int) = below(Ui.slab(context, edge) {
+                below(Ui.text(context, name, 17f, Ui.accent, true), 0)
+                if (says != null) below(says, 2)
+                below(controls, 6)
+            }, 8)
+            fun choose(label: String, request: Int, several: Boolean) = Ui.button(context, label) { pick(request, several) }.apply { Ui.paint(this, Ui.card) }
+            part("Sonic 2", sonicText, choose("Choose game file", PICK_ROM, false), Ui.accent)
+            part("SA2B disc", discText, choose("Choose disc file", PICK_DISC, false), Ui.accent)
+            part("SA2B save", saveText, choose("Choose save files", PICK_SAVES, true), Ui.accent)
+            part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
+            part("Picture", Ui.text(context, "16:9 shows more of the level and the garden at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
+            part("Garden graphics", null, Ui.row(context, *graphics.map { it.second }.toTypedArray()), Ui.red)
             below(Ui.row(context, shareSonic, shareGarden), 10)
         }
         backdrop = Backdrop(this, Page.HOME.color)
@@ -240,6 +227,7 @@ class HomeActivity : Activity() {
     /** [content] in the middle, at most [most] dp wide, scrolling when it is too tall. */
     private fun sheet(content: View, most: Int) = ScrollView(this).apply {
         isFillViewport = true
+        defaultFocusHighlightEnabled = false
         clipChildren = false
         val pad = Ui.dp(context, 14)
         addView(LinearLayout(context).apply {
@@ -251,7 +239,7 @@ class HomeActivity : Activity() {
     }
 
     private fun title(text: String, vararg last: View) = Ui.slab(this, Ui.red) {
-        setPadding(Ui.dp(context, 18), Ui.dp(context, 4), Ui.dp(context, 16), Ui.dp(context, 4))
+        setPadding(Ui.dp(context, 12), Ui.dp(context, 4), Ui.dp(context, 12), Ui.dp(context, 4))
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(Ui.button(context, "Back") { go(Page.HOME) }.apply { Ui.paint(this, Ui.card) })
@@ -284,7 +272,7 @@ class HomeActivity : Activity() {
             val color = Color.parseColor(acts.first().color)
             val open = acts.any { p.open(it, cleared) }
             Ui.slab(this, if (open) color else Ui.card) {
-                setPadding(Ui.dp(context, 18), Ui.dp(context, 6), Ui.dp(context, 10), Ui.dp(context, 8))
+                setPadding(Ui.dp(context, 11), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 8))
                 below(Ui.text(context, zone, 16f, if (open) Ui.ink else LOCKED, true).apply { maxLines = 1 }, 0)
                 below(Ui.row(context, *acts.map { act -> levelButton(p, act, if (acts.size == 1) "Play" else act.actName, p.open(act, cleared), color) }.toTypedArray()), 4)
             }

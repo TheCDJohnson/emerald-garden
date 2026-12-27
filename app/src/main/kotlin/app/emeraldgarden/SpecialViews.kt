@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
@@ -43,12 +44,13 @@ class Tally(context: Context) : LinearLayout(context) {
 
 /** The square window of the special item machine. The reel runs downward behind it. */
 @SuppressLint("ViewConstructor")
-class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(context) {
+class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(context), Leaning {
     private val d = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val box = RectF()
+    private val path = Path()
     private var reel: Reel? = null
     private var stopped = false
 
@@ -59,7 +61,7 @@ class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val side = minOf(w, h) - 4 * d
+        val side = minOf(w / (1 + Slab.SLANT), h.toFloat()) - 4 * d
         box.set((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2)
         val edge = Color.argb(210, 0, 0, 0)
         shade.shader = LinearGradient(0f, box.top, 0f, box.bottom, intArrayOf(edge, Color.TRANSPARENT, Color.TRANSPARENT, edge), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
@@ -68,12 +70,12 @@ class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(
     override fun onDraw(c: Canvas) {
         val r = reel ?: return
         val now = SystemClock.uptimeMillis()
-        val round = 3 * d
         val done = r.done(now)
         fill.color = Ui.card
-        c.drawRoundRect(box, round, round, fill)
+        val by = box.height() * Slab.SLANT
+        c.drawPath(path.lean(box.left - by / 2, box.top, box.right + by / 2, box.bottom, by), fill)
         c.save()
-        c.clipRect(box)
+        c.clipPath(path)
         val at = r.position(now)
         val step = box.height() * 0.82f
         val glow = r.afterglow(now)
@@ -84,11 +86,11 @@ class MachineWindow(context: Context, private val onStopped: () -> Unit) : View(
             val pop = if (done && i == r.strip.lastIndex) 1 + 0.18f * kotlin.math.sin(glow * Math.PI).toFloat() else 1f
             ItemArt.draw(c, item, box.centerX(), box.centerY() - (i - at) * step, box.width() * 0.62f * pop)
         }
-        c.drawRect(box, shade)
+        c.drawPath(path, shade)
         c.restore()
         frame.strokeWidth = (if (done) 4 else 3) * d
         frame.color = if (done) color(r.rarity) else Ui.dim
-        c.drawRoundRect(box, round, round, frame)
+        c.drawPath(path, frame)
         if (done && !stopped) { stopped = true; post(onStopped) }
         if (!done || glow < 1) postInvalidateOnAnimation()
     }

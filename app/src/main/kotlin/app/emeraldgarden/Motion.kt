@@ -20,7 +20,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 
 /** Four corners that lean to the right, like "/". */
-private fun Path.lean(left: Float, top: Float, right: Float, bottom: Float, by: Float): Path {
+internal fun Path.lean(left: Float, top: Float, right: Float, bottom: Float, by: Float): Path {
     rewind()
     moveTo(left + by, top); lineTo(right, top); lineTo(right - by, bottom); lineTo(left, bottom)
     close()
@@ -56,9 +56,9 @@ class Slab(context: Context, private val color: Int, private val edge: Int = 0, 
     override fun draw(c: Canvas) {
         val b = bounds
         val drop = if (shadow) 3 * d else 0f
-        val by = lean(b.height().toFloat(), d)
         val right = b.right - drop
         val bottom = b.bottom - drop
+        val by = (bottom - b.top) * SLANT
         if (shadow) { paint.color = SHADOW; c.drawPath(path.lean(b.left + drop, b.top + drop, b.right.toFloat(), b.bottom.toFloat(), by), paint) }
         paint.color = if (pressed) Ui.mix(color, Color.WHITE, 0.35f) else color
         c.drawPath(path.lean(b.left.toFloat(), b.top.toFloat(), right, bottom, by), paint)
@@ -79,8 +79,8 @@ class Slab(context: Context, private val color: Int, private val edge: Int = 0, 
 
     companion object {
         private val SHADOW = Color.argb(120, 0, 0, 0)
-        /** How far a slab of this height leans over. */
-        fun lean(height: Float, density: Float) = minOf(height * 0.24f, 12 * density)
+        /** How far everything in the app leans to the right for each step up. */
+        const val SLANT = 0.24f
     }
 }
 
@@ -110,7 +110,7 @@ class Backdrop(context: Context, private var color: Int, /** False keeps it stil
         val clock = if (moves && Ui.moving) now % 3_600_000 / 1000f else 0f
         if (sweep < 1) scene(c, before, clock)
         c.save()
-        if (sweep < 1) c.clipPath(path.lean(-height.toFloat(), 0f, -height + (width + 2f * height) * sweep, height.toFloat(), height * 0.5f))
+        if (sweep < 1) c.clipPath(path.lean(-height.toFloat(), 0f, -height + (width + 2f * height) * sweep, height.toFloat(), height * Slab.SLANT))
         scene(c, color, clock)
         c.restore()
         if (sweep < 1 || (moves && Ui.moving)) postInvalidateOnAnimation()
@@ -122,7 +122,7 @@ class Backdrop(context: Context, private var color: Int, /** False keeps it stil
         val step = 120 * d
         paint.color = Ui.mix(color, Color.WHITE, 0.11f)
         var x = -h - step + clock * 14 * d % step
-        while (x < width) { c.drawPath(path.lean(x, 0f, x + step / 2 + h * 0.6f, h, h * 0.6f), paint); x += step }
+        while (x < width) { c.drawPath(path.lean(x, 0f, x + step / 2 + h * Slab.SLANT, h, h * Slab.SLANT), paint); x += step }
         val r = h * 0.52f
         ring.color = Ui.mix(color, Color.BLACK, 0.13f)
         ring.strokeWidth = r * 0.2f
@@ -135,7 +135,7 @@ class Backdrop(context: Context, private var color: Int, /** False keeps it stil
         for (i in 0 until 3) c.drawArc(box, -clock * 16 + i * 120f, 84f, false, ring)
         // A dark corner at the top left and one at the bottom right.
         paint.color = Ui.mix(color, Color.BLACK, 0.22f)
-        path.rewind(); path.moveTo(0f, 0f); path.lineTo(h * 0.42f, 0f); path.lineTo(0f, h * 0.7f); path.close()
+        path.rewind(); path.moveTo(0f, 0f); path.lineTo(h * Slab.SLANT, 0f); path.lineTo(0f, h); path.close()
         c.drawPath(path, paint)
     }
 
@@ -186,7 +186,7 @@ class Wipe(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
-        val by = h * 0.45f
+        val by = h * Slab.SLANT
         val way = width + by
         BANDS.forEachIndexed { i, color ->
             // The bands come one after the other and leave the same way, the dark one covering all of it.
@@ -221,7 +221,7 @@ class Waiting(context: Context) : View(context) {
         val lit = (SystemClock.uptimeMillis() / 130 % (COUNT + 2)).toInt()
         for (i in 0 until COUNT) {
             paint.color = if (i == lit) Ui.accent else if (i == lit - 1) Ui.accentShade else Ui.card
-            c.drawPath(path.lean(i * 26 * d, 0f, i * 26 * d + 24 * d, height.toFloat(), 6 * d), paint)
+            c.drawPath(path.lean(i * 26 * d, 0f, i * 26 * d + 24 * d, height.toFloat(), height * Slab.SLANT), paint)
         }
         if (Ui.moving && isShown) postInvalidateDelayed(65)
     }

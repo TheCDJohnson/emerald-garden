@@ -63,6 +63,8 @@ class ScreensTest {
         val what = (v as? TextView)?.text ?: v.contentDescription ?: v.javaClass.simpleName
         val at = IntArray(2).also(v::getLocationInWindow)
         if (v.hasOnClickListeners() && (v.height < 47 * size.density || v.width < 47 * size.density)) problems += "too small to tap: $what ${v.width}x${v.height}"
+        // Everything to press leans, and Android adds no upright box when a gamepad selects it.
+        if (v.hasOnClickListeners() && (v.background !is Slab || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
         if (v is TextView && v.text.isNotEmpty()) {
             val l = v.layout
             if (l == null || l.height > v.height - v.paddingTop - v.paddingBottom + 1) problems += "cut off: $what"
@@ -96,6 +98,7 @@ class ScreensTest {
     }
 
     @Test fun afterALevel() = sizes.forEach { size ->
+        var panel: LevelPanel? = null
         screen(size, "end") { c ->
             LevelPanel(c, config.slots, actions).apply {
                 tally(250, 99_999)
@@ -104,8 +107,16 @@ class ScreensTest {
                 end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it. With the levels before: 20 items and 1,304 rings.",
                     listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(prize, config.special, 0)))
                 countdown(0.4f, 6)
+                panel = this
             }
         }
+        // The machine has stopped and says what it gave.
+        repeat(3) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4))
+            check(panel!!.context as Activity, size, "end-prize", panel!!)
+        }
+        val said = ArrayList<View>().also { panel!!.findViewsWithText(it, "shiny sky blue egg", View.FIND_VIEWS_WITH_TEXT) }
+        assertTrue("the prize has its name", said.any { it.isShown })
     }
 
     private fun garden(phase: GardenPhase, waiting: List<Item>, chao: ChaoList?, text: String, problem: String? = null) =
@@ -137,6 +148,20 @@ class ScreensTest {
     @Test fun naming() = sizes.forEach { size ->
         screen(size, "naming") { c -> NamePage(c, { _, _ -> }, {}).apply { setBackgroundColor(Ui.green); val pad = Ui.dp(c, 14); setPadding(pad, pad, pad, pad); open(chao("a", "Momo", 1)) } }
         screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }
+    }
+
+    @Test fun cheats() = sizes.forEach { size ->
+        screen(size, "cheats") { c -> LevelPanel(c, config.slots, actions).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
+        screen(size, "garden-more") { c ->
+            GardenPanel(c, 0, object : GardenActions { override val nextLevel = {}; override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit })
+                .apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "More") }
+        }
+    }
+
+    private fun press(root: View, text: String) {
+        val found = ArrayList<View>()
+        root.findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT)
+        found.first { it.hasOnClickListeners() }.performClick()
     }
 
     /** One moment of each animation, only to look at. */
@@ -180,6 +205,12 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("home-files", "Files and settings") {}
+        page("home-files-2", "Files and settings") {}.let { home ->
+            val sheet = generateSequence(find(home, "Garden graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
+            find(home, "Vulkan")!!.run { isFocusableInTouchMode = true; requestFocus() }
+            sheet.scrollTo(0, 100_000)
+            check(home, size, "home-files-2", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        }
         App.romFile(app).delete()
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()
