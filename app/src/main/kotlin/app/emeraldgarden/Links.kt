@@ -3,12 +3,12 @@ package app.emeraldgarden
 import android.graphics.Color
 import java.net.URLEncoder
 
-/** The icons in the corner of the main menu. An [address] stays null until its owner gives it. */
+/** The icons in the corner of the main menu. One without an [address] does not show. */
 enum class Link(val title: String, val icon: Int, val color: Int, val address: String?) {
-    YOUTUBE("YouTube", R.drawable.link_youtube, Color.rgb(214, 24, 34), null),
-    DISCORD("Discord", R.drawable.link_discord, Color.rgb(88, 101, 242), null),
+    YOUTUBE("YouTube", R.drawable.link_youtube, Color.rgb(214, 24, 34), "https://www.youtube.com/@CDsRetroCorner"),
+    DISCORD("Discord", R.drawable.link_discord, Color.rgb(88, 101, 242), "https://discord.gg/64fM2rACRE"),
     X("X", R.drawable.link_x, Color.rgb(17, 17, 28), null),
-    KOFI("Ko-fi", R.drawable.link_kofi, Color.rgb(18, 140, 196), null),
+    COFFEE("Buy Me a Coffee", R.drawable.link_coffee, Color.rgb(255, 221, 0), "https://buymeacoffee.com/cdsretro"),
 }
 
 /** A new issue on GitHub, already filled in. The player sends it, or does not. A long [report] loses its middle, because GitHub refuses long addresses. */

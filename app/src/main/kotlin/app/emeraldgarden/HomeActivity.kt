@@ -264,7 +264,7 @@ class HomeActivity : Activity() {
 
     /** The creator's own pages. */
     private fun links() = LinearLayout(this).apply {
-        Link.entries.forEachIndexed { i, link ->
+        Link.entries.filter { it.address != null }.forEachIndexed { i, link ->
             addView(ImageView(context).apply {
                 setImageResource(link.icon)
                 contentDescription = link.title
@@ -273,7 +273,7 @@ class HomeActivity : Activity() {
                 setPadding(pad + Ui.dp(context, 2), pad - Ui.dp(context, 1), pad, pad + Ui.dp(context, 1))
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { if (link.address == null) say("The ${link.title} link is not set yet.") else visit(link.address) }
+                setOnClickListener { visit(link.address!!) }
                 setOnFocusChangeListener { v, on -> v.animate().scaleX(if (on) 1.15f else 1f).scaleY(if (on) 1.15f else 1f).setDuration(if (Ui.moving) 120 else 0).start() }
             }, LinearLayout.LayoutParams(Ui.dp(context, 54), Ui.dp(context, 50)).apply { if (i > 0) marginStart = Ui.dp(context, 6) })
         }
