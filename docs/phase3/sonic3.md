@@ -62,5 +62,5 @@ counter, pause, lives, rings and timer.
 - [ ] Confirm 16:9 on the Thor (0.26, see `../phase1/wide.md`).
 - [ ] Confirm "No slowdown" on the Thor. On a computer, about 28 seconds of Angel Island Act 2 fell behind in 29 of 1708 frames with the console's own
   processor speed and in none with the faster one. Hydrocity 2, IceCap 1 and Launch Base 1 did not fall behind either way.
-- [ ] A profile for Sonic 3 & Knuckles.
+- [ ] After version 1: a profile for Sonic 3 & Knuckles.
 - [ ] Sonic 3 from Japan or Europe, if its header is another one. The app then says that it is not supported.
