@@ -13,7 +13,6 @@ class HeldCards(context: Context) {
     private val focus = ChaoFocus()
     val stats = HeldStats(context)
     val life = HeldLife(context)
-    private var shown = false
 
     init { for (v in listOf(stats, life)) v.visibility = View.GONE }
 
@@ -25,25 +24,10 @@ class HeldCards(context: Context) {
             stats.show(chao, ChaoStat.entries.associateWith(focus::gained))
             chao.life?.let { life.show(it, if (it.left == null || it.left == 0) "" else "About ${Life.time(it.left * news!!.minutes)} left") }
         }
-        if ((chao != null) == shown) return
-        shown = chao != null
-        slide(stats, shown, -1)
-        slide(life, shown && chao?.life != null, 1)
+        // At once, like the menu: over the game, something that slides can stop halfway for a few seconds on a Retroid.
+        stats.visibility = if (chao != null) View.VISIBLE else View.GONE
+        life.visibility = if (chao?.life != null) View.VISIBLE else View.GONE
     }
-
-    /** Both come in together, each from its own side. */
-    private fun slide(v: View, on: Boolean, side: Int) {
-        v.animate().cancel()
-        val away = side * v.width * 0.35f
-        if (!Ui.moving || v.width == 0) { v.alpha = 1f; v.translationX = 0f; v.visibility = if (on) View.VISIBLE else View.GONE; return }
-        if (on) {
-            if (v.visibility != View.VISIBLE) { v.alpha = 0f; v.translationX = away }
-            v.visibility = View.VISIBLE
-            v.animate().alpha(1f).translationX(0f).setDuration(IN_MS).withEndAction(null).start()
-        } else if (v.visibility == View.VISIBLE) v.animate().alpha(0f).translationX(away).setDuration(OUT_MS).withEndAction { v.visibility = View.GONE }.start()
-    }
-
-    private companion object { const val IN_MS = 140L; const val OUT_MS = 160L }
 }
 
 /** A slanted card that draws in its own units, [WIDE] by [HIGH], at whatever size it gets. */

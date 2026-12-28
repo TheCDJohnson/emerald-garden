@@ -57,20 +57,16 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         close()
     }
 
-    /** Brings the panel, over the whole screen. */
+    /**
+     * Brings the panel, over the whole screen. It is in its place from the first picture on: when it slid in, it could
+     * stop halfway for up to a few seconds on a Retroid, over a level and over the garden.
+     */
     fun open() {
-        val was = isOpen
         panel.visibility = VISIBLE
         refresh()
-        if (!was && Ui.moving && isAttachedToWindow && width > 0) {
-            panel.translationX = width * 0.65f
-            panel.animate().translationX(0f).setDuration(160).start()
-        }
     }
 
     fun close() {
-        panel.animate().cancel()
-        panel.translationX = 0f
         panel.visibility = GONE
         refresh()
     }

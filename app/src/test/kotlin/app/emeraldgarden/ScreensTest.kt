@@ -259,7 +259,7 @@ class ScreensTest {
         val chao = { c: android.content.Context, done: () -> Unit -> GardenPanel(c, 250, AloneInside(done)).apply {
             show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), "a", area = 1), "Sonic brought: rabbit.")) } }
         one("one-level", { null }, sonic) { assertFalse(it.isOpen) }
-        one("one-level-menu", { null }, sonic) { press(it, "Options"); assertTrue(it.isOpen); press(it, "Resume"); assertFalse(it.isOpen); it.open() }
+        one("one-level-menu", { null }, sonic) { press(it, "Options"); assertTrue(it.isOpen); assertEquals("in place at once", 0f, it.getChildAt(it.childCount - 1).translationX); press(it, "Resume"); assertFalse(it.isOpen); it.open() }
         one("one-level-options", { null }, sonic) { it.open(); press(it.getChildAt(it.childCount - 1), "Options") }
         one("one-level-look", { null }, sonic) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Options"); press(p, "2.5D graphics") } }
         one("one-level-end", { null }, { c, done -> sonic(c, done).apply { end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it.",
