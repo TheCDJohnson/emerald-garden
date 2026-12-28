@@ -25,7 +25,7 @@
 
 </div>
 
-> **This is a beta.** It is tested and works well on the **AYN Thor**, **Retroid Pocket Duo** and **Anbernic RG DDS**. Other Android handhelds with two screens may work too, but are not tested yet.
+> **This is a beta.** It is tested and works well on the **AYN Thor**, **Retroid Pocket Duo** and **Anbernic RG DDS** with two screens, and on the **Retroid Pocket Nova** and **AYN Odin 3 Portal** with one. Other Android handhelds may work too, but are not tested yet.
 
 ## See it in action
 
@@ -131,8 +131,9 @@
   | AYN Thor | ✅ Works |
   | Retroid Pocket Duo | ✅ Works |
   | Anbernic RG DDS | ✅ Works |
-  | One screen, 16:9 or 4:3 | New, not tested yet |
-  | Others with two screens | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
+  | Retroid Pocket Nova (one screen, 4:3) | ✅ Works |
+  | AYN Odin 3 Portal (one screen, 16:9) | ✅ Works |
+  | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden

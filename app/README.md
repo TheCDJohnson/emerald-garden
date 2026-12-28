@@ -1,7 +1,7 @@
 # The app
 
 One loop of [the spec](../docs/SPEC.md): play a Sonic act, watch what drops on the second screen, take it to the Chao Garden, go on to
-the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS. Uses the handheld's own controls.
+the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, and with one screen on the Retroid Pocket Nova and AYN Odin 3 Portal. Uses the handheld's own controls.
 
 ## Set up
 
