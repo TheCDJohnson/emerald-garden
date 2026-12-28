@@ -13,7 +13,7 @@ import android.widget.FrameLayout
  * panel that a second screen would show, which covers the game.
  */
 @SuppressLint("ViewConstructor")
-class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val onOpen: () -> Unit) : FrameLayout(context) {
+class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val held: HeldCards? = null, private val onOpen: () -> Unit) : FrameLayout(context) {
     private val button = Ui.button(context, "Options") { onOpen() }.apply {
         textSize = 13f
         minHeight = Ui.dp(context, 48)
@@ -46,6 +46,10 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
     init {
         val gap = Ui.dp(context, 10)
         addView(game, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (held != null) {
+            addView(held.stats, LayoutParams(0, 0, Gravity.TOP or Gravity.START))
+            addView(held.life, LayoutParams(0, 0, Gravity.TOP or Gravity.END))
+        }
         if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(gap, gap, gap, gap) })
         if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = Ui.dp(context, 8) })
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
@@ -88,6 +92,17 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
             // One row of ten, or two of five where they would get too small to see.
             val one = width / (10 + Slab.SLANT)
             height = if (one >= Ui.dp(context, 26)) minOf(one, Ui.dp(context, 46).toFloat()).toInt() else minOf(width / (5 + 2 * Slab.SLANT), Ui.dp(context, 36).toFloat()).toInt() * 2
+        }
+        if (held != null) {
+            // Between the rings and the button, where the game has its own box, and clear of Sonic in the middle and of the touch controls.
+            val scale = minOf(w * 0.365f / HeldCard.WIDE, h * (if (between) 0.42f else 0.55f) / HeldCard.HIGH)
+            for (v in listOf(held.stats, held.life)) (v.layoutParams as LayoutParams).run {
+                width = (HeldCard.WIDE * scale).toInt()
+                height = (HeldCard.HIGH * scale).toInt()
+                topMargin = maxOf((h * 0.165f).toInt(), Ui.dp(context, 58)).coerceAtMost(h - height)
+                marginStart = Ui.dp(context, 6)
+                marginEnd = Ui.dp(context, 6)
+            }
         }
         super.onMeasure(widthSpec, heightSpec)
     }

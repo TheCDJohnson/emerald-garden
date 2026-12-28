@@ -251,7 +251,7 @@ class ScreensTest {
         class AloneInside(val done: () -> Unit) : GardenActions by Doors() { override val swapScreens = null; override val resume = done }
         fun one(name: String, corner: (Activity) -> View?, panel: (android.content.Context, () -> Unit) -> View, then: (OneScreen) -> Unit) = screen(size, name) { c ->
             lateinit var all: OneScreen
-            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), if (name.startsWith("one-level")) SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots().take(8)) } else null, panel(OneScreen.panelContext(c)) { all.close() }, { all.open() })
+            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), if (name.startsWith("one-level")) SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots().take(8)) } else null, panel(OneScreen.panelContext(c)) { all.close() }) { all.open() }
             all.also { it.ready = true; it.showCorner = true; then(it) }
         }
         val tally = { c: Activity -> Ui.slab(c) { addView(Tally(c).apply { show(250, 99_999) }) } }
@@ -265,6 +265,19 @@ class ScreensTest {
         one("one-level-end", { null }, { c, done -> sonic(c, done).apply { end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it.",
             listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(Item(ItemType.EGG, "gold egg"), config.special, 0))) } }) { it.open() }
         one("one-garden", tally, chao) {}
+        screen(size, "one-garden-held") { c ->
+            val cards = HeldCards(c)
+            val list = { points: Int -> ChaoList(listOf(chao("a", "Momo", points), chao("b", "Bo", 90)), "a", area = 1) }
+            OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, tally(c), null, View(c), cards) {}.apply {
+                ready = true; showCorner = true
+                cards.show(list(1000), false)
+                assertEquals("only while Sonic holds it", View.GONE, cards.stats.visibility)
+                cards.show(list(1000), true); cards.show(list(1040), true)
+                assertTrue(cards.stats.visibility == View.VISIBLE && cards.life.visibility == View.VISIBLE)
+                measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY))
+                assertTrue("Sonic can be seen", cards.stats.measuredWidth + cards.life.measuredWidth < size.width * 0.76f)
+            }
+        }
         one("one-garden-menu", tally, chao) { it.open() }
         one("one-garden-graphics", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Graphics") } }
         one("one-garden-heroes", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Character") } }
@@ -357,7 +370,7 @@ class ScreensTest {
     @Test fun touchControls() = (sizes + single).forEach { size ->
         for (inside in listOf(false, true)) screen(size, if (inside) "touch-garden" else "touch-level") { c ->
             val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside) {}) }
-            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), {}).apply { between = true; ready = true }
+            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), if (inside) HeldCards(c).apply { show(ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), true) } else null, {}).apply { between = true; ready = true }
         }
     }
 

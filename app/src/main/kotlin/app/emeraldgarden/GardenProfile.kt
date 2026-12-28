@@ -229,6 +229,21 @@ class GardenProfile(json: String) {
         fun create(hero: Hero): Int? = second.optJSONObject(hero.id)?.hex("create")
     }
 
+    val statsBox = StatsBox(root.getJSONObject("statsBox"))
+
+    /** The game's box with the stats of a chao: its task, its work and what is in there. */
+    inner class StatsBox(o: JSONObject) {
+        val task = o.hex("taskInBss")
+        val work = o.hex("work")
+        val mode = o.hex("mode")
+        val lastMode = o.getInt("lastMode")
+        val x = o.hex("x")
+        val y = o.hex("y")
+        val goalX = o.hex("goalX")
+        val record = o.hex("record")
+        val usualY = o.getDouble("usualY").toFloat()
+    }
+
     val camera = Camera(root.getJSONObject("camera"))
 
     /** The camera's task and its work, which has the [goal] the camera follows, and the player's work with their [position]. */

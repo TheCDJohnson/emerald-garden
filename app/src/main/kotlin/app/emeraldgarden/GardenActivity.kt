@@ -57,6 +57,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var status: GardenStatus? = null
     private var cover: LoadingCover? = null
     private var corner: Tally? = null
+    private var cards: HeldCards? = null
+    private lateinit var box: HeldBox
+    /** Sonic holds a chao and the game shows its stats, but the app's cards stand in for them. */
+    @Volatile private var holding = false
     private val emblems by lazy { journal.emblems }
     private var shownProblem: String? = null
     private var problem: String? = null
@@ -115,6 +119,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         reader = ChaoReader(profile, Dolphin.memory)
         growing = ChaoGrowth(profile, Dolphin.memory, reader)
         growing.times = choices.getInt("growth", 1).takeIf { it in ChaoGrowth.CHOICES } ?: 1
+        box = HeldBox(profile, Dolphin.memory, reader, ::log)
         focus = GardenFocus(profile, Dolphin.memory)
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
@@ -154,6 +159,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 care.getAndSet(null)?.let(::careForAll)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
+                val holds = guide.phase == GardenPhase.CHAO_WORLD && guide.walking && box.onField(ours = one != null && chao?.known == true)
+                if (holds != holding) { holding = holds; if (holds) readChao(); main.post(::showHeld) }
                 if (guide.phase != before) main.post(::arrived)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
                 if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
@@ -286,6 +293,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override var resume: (() -> Unit)? = null
     override fun corner(context: Context) = Ui.slab(context) { addView(Tally(context).also { corner = it }) }
 
+    override fun held(context: Context) = HeldCards(context).also { cards = it }
+    private fun showHeld() { cards?.show(chao, holding) }
+
     /** Lets go of everything the player held. The garden goes on, because saving and the chao need the game. */
     override fun onMenu(open: Boolean) {
         if (!open) return
@@ -337,6 +347,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList(), !quitting && problem == null && guide.loading).also { panel?.show(it) }
         cover?.show(coverText())
         corner?.show(emblems, status!!.rings)
+        showHeld()
         playable = !status!!.loading && !guide.saving && phase != GardenPhase.LEFT
         one?.run { ready = !status!!.loading && phase != GardenPhase.LEFT; showCorner = phase == GardenPhase.CHAO_WORLD }
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }

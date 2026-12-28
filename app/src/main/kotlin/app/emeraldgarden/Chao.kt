@@ -258,7 +258,7 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
     }
 
     /** The record of the chao in Sonic's hands. It may be something else he holds, so compare it with the real records. */
-    private fun held(): Int {
+    fun held(): Int {
         var at = memory.i32(p.record.player)
         for (step in listOf(p.record.held, p.record.heldWork, p.record.heldRecord)) {
             if (at ushr 24 !in 0x80..0x81) return 0

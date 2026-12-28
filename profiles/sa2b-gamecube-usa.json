@@ -113,6 +113,10 @@
     "taskInBss": "0x1894", "headerInData": "0x972D0", "distanceInData": "0x800", "player": "0x801E7768",
     "work": "0x34", "position": "0x14", "goal": "0x40", "targetHeight": "0x78", "height": "0x80"
   },
+  "statsBox": {
+    "status": "UNVERIFIED: from source. ParamFukidasiTask in ChaoMain and the fields of SParamFukidasiWork: the box with the stats of a chao. 'x' and 'goalX' are where it is and where it goes, 'usualY' is where the game always puts it",
+    "taskInBss": "0x3A4D8", "work": "0x40", "mode": "0x00", "lastMode": 10, "x": "0x10", "y": "0x14", "goalX": "0x18", "record": "0x3C", "usualY": 216
+  },
   "scene": {
     "status": "UNVERIFIED: from source. 'end' is RunLevelTaskDelayedDisplay, which DrawTaskFramePass first calls with level 0 when all but the delayed parts is drawn. 'shadowMarker' is the buffer DrawTaskShadowPass copies to first and last. 'eye' is camera_system_work[0].njcam",
     "end": "0x80071858", "shadowMarker": "0x80FFFE60", "eye": "0x801FF590"

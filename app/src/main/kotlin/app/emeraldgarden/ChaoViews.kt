@@ -309,7 +309,7 @@ class LifeView(context: Context) : View(context), Leaning {
         line(4) { y -> say(past(now), 0f, y, Ui.dim, bold = false) }
     }
 
-    private companion object { val SHADE = Color.rgb(196, 120, 255); val SKY = Color.rgb(110, 200, 255) }
+    companion object { val SHADE = Color.rgb(196, 120, 255); val SKY = Color.rgb(110, 200, 255) }
 }
 
 val ChaoStat.label get() = name.lowercase().replaceFirstChar(Char::uppercase)
