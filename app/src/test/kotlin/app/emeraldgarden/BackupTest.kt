@@ -101,4 +101,11 @@ class BackupTest {
         assertTrue(app.filesDir.parentFile!!.walk().none { it.name == "evil.gci" })
         assertEquals(name, GardenFiles(app).cardFiles().single().name)
     }
+
+    @Test fun aFreshInstallStartsWithTheBestPicture() {
+        App.prefs(app).edit().clear().commit()
+        assertEquals("120", App.rate(app))
+        assertTrue(App.wide(app))
+        assertEquals("on (blur soft, depth off, shadows on, light on)", App.stage(app).toString())
+    }
 }

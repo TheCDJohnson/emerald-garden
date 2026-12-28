@@ -7,7 +7,7 @@ import android.widget.LinearLayout
 import app.emeraldgarden.Ui.below
 
 /** How the Sonic games are drawn when they stand on a stage: see stage.c. Only the picture changes, never the game. */
-data class Stage(val on: Boolean = false, val blur: Int = 1, val depth: Int = 1, val shadows: Boolean = true, val light: Boolean = true) {
+data class Stage(val on: Boolean = true, val blur: Int = 1, val depth: Int = 0, val shadows: Boolean = true, val light: Boolean = true) {
     fun save() = "$on,$blur,$depth,$shadows,$light"
     override fun toString() = if (!on) "off" else "on (blur ${BLUR[blur]}, depth ${DEPTH[depth]}, shadows ${ON[if (shadows) 1 else 0]}, light ${ON[if (light) 1 else 0]})".lowercase()
 

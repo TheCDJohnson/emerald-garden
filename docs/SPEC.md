@@ -244,7 +244,7 @@ Every game fills a 16:9 screen with more of its world, not with a stretched pict
 
 ### Frame rate
 
-One setting for all games, next to the aspect ratio: Original, 60 or 120. A game always runs at its normal speed.
+One setting for all games, next to the aspect ratio: Original, 60 or 120. It starts at 120. A game always runs at its normal speed.
 
 - The Genesis games make 60 pictures a second by themselves, so Original and 60 are the same there.
 - **120:** the app draws one more picture between every two, with everything halfway between its two places. Nothing is blended. When the app cannot tell what lies between, it shows the last picture twice.
@@ -253,7 +253,7 @@ One setting for all games, next to the aspect ratio: Original, 60 or 120. A game
 
 ### 2.5D graphics
 
-An experiment for the Sonic games, off until the player turns it on, in the settings or under Options during a level. Background blur (off, soft, strong), depth (off, low, high), shadows and lighting each have their own switch. It changes only the picture, works the same in every Sonic game, and keeps everything the player can touch in its exact place.
+An experiment for the Sonic games, on from the start with a soft blur, shadows and lighting, and with depth off. The player changes it in the settings or under Options during a level. Background blur (off, soft, strong), depth (off, low, high), shadows and lighting each have their own switch. It changes only the picture, works the same in every Sonic game, and keeps everything the player can touch in its exact place.
 
 ### Options during a level
 

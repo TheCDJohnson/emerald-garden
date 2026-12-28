@@ -25,7 +25,7 @@ object App {
     /** Whether the player wants the games in 16:9. */
     fun wide(c: Context) = prefs(c).getBoolean("wide", true)
     /** The frame rate the player wants from every game: "original", "60" or "120". */
-    fun rate(c: Context) = prefs(c).getString("rate", "original")!!
+    fun rate(c: Context) = prefs(c).getString("rate", "120")!!
     /** Whether the console gets a faster processor, so that the games do not slow down. */
     fun fast(c: Context) = prefs(c).getBoolean("fast", true)
     /** The 2.5D look of the Sonic games. */
