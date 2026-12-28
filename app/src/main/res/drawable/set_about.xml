@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An i in a circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:pathData="M24,4 a20,20 0 1 0 0.01,0 Z" />
+    <path android:fillColor="#11111C" android:pathData="M24,10.5 a3.2,3.2 0 1 0 0.01,0 Z M18,20 h9 v13 h4 v4 h-13 v-4 h4 v-9 h-4 Z" />
+</vector>

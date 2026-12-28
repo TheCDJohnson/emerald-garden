@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A screen with hills and a sun. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:pathData="M7,7 h34 a4,4 0 0 1 4,4 v22 a4,4 0 0 1 -4,4 h-34 a4,4 0 0 1 -4,-4 v-22 a4,4 0 0 1 4,-4 Z M15,40 h18 v4 h-18 Z" />
+    <path android:fillColor="#11111C" android:pathData="M7,11 h34 v22 h-34 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M7,33 L17,19 L25,29 L30,23 L41,33 Z" />
+    <path android:fillColor="#FFCE00" android:pathData="M33,13 a4,4 0 1 0 0.01,0 Z" />
+</vector>

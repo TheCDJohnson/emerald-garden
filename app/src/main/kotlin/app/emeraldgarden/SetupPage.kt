@@ -107,12 +107,12 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
 
     private fun shapeText() = "Your screen looks like ${if (picture.fits) "16:9" else "4:3"}. " +
         (if (picture.fits == picture.chosen) "Is that right? Then tap Next." else "You chose ${if (picture.chosen) "16:9" else "4:3"}, so there will be black bars.") +
-        "\n\nYou can change this at any time under Files and settings."
+        "\n\nYou can change this at any time under Settings."
 
     private fun summary() = listOf(Part.GAMES to "Sonic games", Part.DISC to "Chao Garden", Part.SAVE to "Your chao").joinToString("\n") { (part, name) ->
         if (states[part]?.ready == true) "\u2713  $name" else "\u2013  $name: " + if (part == Part.SAVE) "a new save on your first visit" else "not yet"
     } + "\n\n" + (if (states[Part.GAMES]?.ready == true) (if (oneScreen()) "Open Options during a level and tap an item to lock it. Clear" else "Tap an item on the second screen to lock it, and clear") + " the act to take everything to the garden." else "Without a Sonic game there is nothing to play yet.") +
-        " You can add or change your files at any time under Files and settings."
+        " You can add or change your files at any time under Settings."
 
     private companion object {
         const val TWO = "Play Sonic on one screen and catch what the badniks drop on the other."

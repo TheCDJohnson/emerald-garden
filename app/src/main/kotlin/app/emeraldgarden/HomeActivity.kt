@@ -65,7 +65,46 @@ private class Tile(context: Context, icon: Int, label: String, color: Int, onCli
     }
 }
 
-/** The main menu, the level select, and the game files and settings. */
+/** One group of settings: a large picture, its name, and how things stand. */
+@SuppressLint("ViewConstructor")
+private class Bucket(context: Context, icon: Int, private val label: String, color: Int, onClick: (View) -> Unit) : LinearLayout(context) {
+    private val text = Ui.text(context, "", 13f, Ui.dim).apply { gravity = Gravity.CENTER; maxLines = 2 }
+
+    init {
+        // Three rows of them on a small, nearly square screen leave less room for the picture.
+        val short = resources.displayMetrics.run { across(context) == 2 && heightPixels / density < 480 }
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        Ui.paint(this, Ui.background)
+        // The words stay clear of the slanted sides.
+        setPadding(Ui.dp(context, 22), Ui.dp(context, if (short) 3 else 6), Ui.dp(context, 25), Ui.dp(context, if (short) 6 else 9))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick(this) }
+        addView(ImageView(context).apply {
+            setImageResource(icon)
+            background = Slab(context, color, shadow = false)
+            val pad = Ui.dp(context, if (short) 4 else 9)
+            setPadding(pad, pad, pad, pad)
+        }, LayoutParams(Ui.dp(context, if (short) 76 else 136), Ui.dp(context, if (short) 42 else 86)))
+        addView(Ui.text(context, label, if (short) 17f else 22f, Ui.ink, true), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, if (short) 0 else 4) })
+        // Further down the tile lies further to the left.
+        addView(text, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(context, if (short) 4 else 6) })
+        setOnFocusChangeListener { _, on ->
+            Ui.paint(this, if (on) color else Ui.background)
+            text.setTextColor(if (on) Ui.ink else Ui.dim)
+        }
+    }
+
+    fun show(says: String) { text.text = says; contentDescription = "$label. $says" }
+
+    companion object {
+        /** How many stand beside each other. */
+        fun across(c: Context) = c.resources.displayMetrics.run { if (widthPixels / density >= 600) 3 else 2 }
+    }
+}
+
+/** The main menu, the level select, and the settings. */
 class HomeActivity : Activity() {
     private val prefs get() = App.prefs(this)
     private val garden by lazy { GardenFiles(this) }
@@ -119,16 +158,18 @@ class HomeActivity : Activity() {
     private var newer: Release? = null
     private var offer = false
     private var updating = false
+    private lateinit var buckets: Map<Page, Bucket>
+    /** The group of settings that was open last. */
+    private var bucket = Page.GAMES
 
-    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue), UPDATE(Ui.green) }
+    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), SETTINGS(Ui.purple), GAMES(Ui.green), GENERAL(Ui.red), GRAPHICS(Ui.blue), INPUT(Ui.purple), HELP(Ui.sun), ABOUT(TEAL), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue), UPDATE(Ui.green) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else setUp(it) }
         pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { if (games.isNotEmpty()) go(Page.LEVELS, it) else setUp(it) }
         visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
-        settings = Tile(this, R.drawable.settings, "Files and settings", Ui.purple) { go(Page.FILES, it) }
-        settings.show("Files and settings", "Your games, the picture and the sound.", true)
+        settings = Tile(this, R.drawable.settings, "Settings", Ui.purple) { bucket = if (newer != null) Page.ABOUT else Page.GAMES; go(Page.SETTINGS, it) }
         tally = Tally(this)
         levels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         sonicText = Ui.text(this, "", 16f, Ui.dim)
@@ -142,7 +183,7 @@ class HomeActivity : Activity() {
             rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
         }
         screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
-            how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }
+            how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }.apply { textSize = 12f; setPadding(Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 9)) }
         }
         touches = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { App.touch(this, on); refresh() }
@@ -186,41 +227,67 @@ class HomeActivity : Activity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
             if (!across) addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END; topMargin = Ui.dp(context, 3) })
         }
-        val files = LinearLayout(this).apply {
+        fun part(name: String, says: View?, controls: View?, edge: Int): View = Ui.slab(this, edge) {
+            below(Ui.text(context, name, 17f, Ui.accent, true), 0)
+            if (says != null) below(says, 2)
+            if (controls != null) below(controls, 6)
+        }
+        fun says(text: String) = Ui.text(this, text, 15f, Ui.dim)
+        fun choose(label: String, part: Part) = Ui.button(this, label) { pick(part) }.apply { Ui.paint(this, Ui.card) }
+        fun gray(vararg all: View) = Ui.row(this, *all.onEach { Ui.paint(it, Ui.card) })
+        fun <T> options(all: List<Pair<T, TextView>>) = Ui.row(this, *all.map { it.second }.toTypedArray())
+        // Two columns where there is room for them, so that most of it shows without scrolling.
+        fun group(name: String, left: List<View>, right: List<View>) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            below(title("Files and settings"), 0)
-            below(Ui.button(context, "Setup guide") { setup.start(); go(Page.SETUP) }, 8)
-            fun part(name: String, says: View?, controls: View, edge: Int): View = Ui.slab(context, edge) {
-                below(Ui.text(context, name, 17f, Ui.accent, true), 0)
-                if (says != null) below(says, 2)
-                below(controls, 6)
-            }.also { below(it, 8) }
-            fun choose(label: String, part: Part) = Ui.button(context, label) { pick(part) }.apply { Ui.paint(this, Ui.card) }
-            slabs[Part.GAMES] = part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
-            slabs[Part.DISC] = part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
-            slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
-            slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
-            part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
-            screensText = Ui.text(context, "", 15f, Ui.dim)
-            part("Screens", screensText, Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
-            part("Touch controls", Ui.text(context, "Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera.", 15f, Ui.dim), Ui.row(context, *touches.map { it.second }.toTypedArray()), Ui.red)
-            part("Aspect ratio", Ui.text(context, "For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
-            part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
-            part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
-            part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)
-            part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord.", 15f, Ui.dim), Ui.row(context, *listOf(Ui.button(context, "Report a bug", onClick = ::reportBug), Ui.button(context, "Copy report", onClick = ::copyReport)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
-            below(Ui.row(context, shareSonic, shareGarden), 10)
-            below(Ui.button(context, "Credits and licenses") { go(Page.CREDITS) }, 10)
-            updateText = Ui.text(context, "You have version ${Updates.installed(context)}. The app looks for a new one on GitHub each time it starts.", 15f, Ui.dim)
-            updateButton = Ui.button(context, "Check for updates") { lookForUpdate(asked = true) }.apply { Ui.paint(this, Ui.card) }
-            part("Updates", updateText, updateButton, Ui.green)
+            below(title(name, to = Page.SETTINGS), 0)
+            if (!Ui.wide(context)) (left + right).forEach { below(it, 8) }
+            else below(Ui.row(context, *listOf(left, right).map { side -> LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; side.forEach { below(it, 8) } } }.toTypedArray()), 0)
+        }
+        slabs[Part.GAMES] = part("Sonic games", sonicText, choose("Add game file", Part.GAMES), Ui.accent)
+        slabs[Part.DISC] = part("SA2B disc", discText, choose("Choose disc file", Part.DISC), Ui.accent)
+        slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
+        slabs[Part.BACKUP] = part("Backup", backupText, gray(Ui.button(this, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)), Ui.blue)
+        val gamesPage = group("Games", listOf(slabs.getValue(Part.GAMES), slabs.getValue(Part.DISC)), listOf(slabs.getValue(Part.SAVE), slabs.getValue(Part.BACKUP)))
+        screensText = says("")
+        val generalPage = group("General",
+            listOf(part("Menu music", null, options(tunes), Ui.red)),
+            listOf(part("Cheats", says("Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it."), options(unlocks), Ui.red)))
+        val graphicsPage = group("Graphics",
+            listOf(part("Screens", screensText, options(screens), Ui.blue),
+                part("Aspect ratio", says("For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides."), options(pictures), Ui.blue),
+                part("Frame rate", says("For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60."), options(rates), Ui.blue)),
+            listOf(part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.blue),
+                part("Chao Garden", says("Its graphics have their own page: visit the garden and open Settings, then Graphics."), null, Ui.blue)))
+        val inputPage = group("Input",
+            listOf(part("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches), Ui.purple)),
+            listOf(part("Controller", says("Works by itself, built in or connected. Select opens the options in a level and in the garden. With one screen, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null, Ui.purple)))
+        val helpPage = group("Help",
+            listOf(part("Setup guide", says("Goes through your screen, the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) }), Ui.sun)),
+            listOf(part("Bug report", says("Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord."), gray(Ui.button(this, "Report a bug", onClick = ::reportBug), Ui.button(this, "Copy report", onClick = ::copyReport)), Ui.sun),
+                Ui.row(this, shareSonic, shareGarden)))
+        updateText = says("You have version ${Updates.installed(this)}. The app looks for a new one on GitHub each time it starts.")
+        updateButton = Ui.button(this, "Check for updates") { lookForUpdate(asked = true) }.apply { Ui.paint(this, Ui.card) }
+        val aboutPage = group("About",
+            listOf(part("Updates", updateText, updateButton, TEAL)),
+            listOf(part("Emerald Garden", says("Free and open source, by CD's Retro Corner. Based on PokeDaisy by Lidor Itzhari."), gray(Ui.button(this, "Credits and licenses") { go(Page.CREDITS) }), TEAL), links()))
+        buckets = listOf(Triple(Page.GAMES, R.drawable.set_games, "Games"), Triple(Page.GENERAL, R.drawable.set_general, "General"), Triple(Page.GRAPHICS, R.drawable.set_graphics, "Graphics"),
+            Triple(Page.INPUT, R.drawable.set_input, "Input"), Triple(Page.HELP, R.drawable.set_help, "Help"), Triple(Page.ABOUT, R.drawable.set_about, "About"))
+            .associate { (to, icon, name) -> to to Bucket(this, icon, name, to.color) { bucket = to; go(to, it) } }
+        val overview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            below(title("Settings"), 0)
+            buckets.values.chunked(Bucket.across(context)).forEach { line ->
+                addView(LinearLayout(context).apply {
+                    line.forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = Ui.dp(context, 2) }) }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+            }
         }
         update = UpdatePage(this, title("Update"), ::takeUpdate, { newer?.let { visit(it.page) } }, { go(Page.HOME) }) {
             newer?.let { prefs.edit().putString("skipped", it.version).apply() }
             go(Page.HOME)
         }
         setup = SetupPage(this, ::pick, ::shape, { App.touch(this, it); refresh() }, { SecondScreen.wanted(this) == null }, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
-        val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES), { visit(SOURCE) }) { credit ->
+        val credits = CreditsPage(this, title("Credits and licenses", to = Page.ABOUT), { visit(SOURCE) }) { credit ->
             licenseTitle.text = credit.name
             licenseText.text = credit.text(assets)
             (pages.getValue(Page.LICENSE) as ScrollView).scrollTo(0, 0)
@@ -243,7 +310,8 @@ class HomeActivity : Activity() {
         }
         backdrop = Backdrop(this, Page.HOME.color)
         wipe = Wipe(this)
-        pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.FILES to sheet(files, 560),
+        pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.SETTINGS to sheet(overview, 1100),
+            *listOf(Page.GAMES to gamesPage, Page.GENERAL to generalPage, Page.GRAPHICS to graphicsPage, Page.INPUT to inputPage, Page.HELP to helpPage, Page.ABOUT to aboutPage).map { (to, view) -> to to sheet(view, if (Ui.wide(this)) 1100 else 560) }.toTypedArray(),
             Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760), Page.UPDATE to sheet(update, 680))
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Ui.background)
@@ -453,14 +521,16 @@ class HomeActivity : Activity() {
         backdrop.turnTo(to.color)
         pages.forEach { (p, view) -> view.visibility = if (p == to) View.VISIBLE else View.GONE }
         // For players who use the pad here. A touch screen shows no selection.
-        if (to == Page.HOME) play.requestFocus() else pages.getValue(to).requestFocus()
+        if (to in buckets) bucket = to
+        if (to == Page.HOME) play.requestFocus() else if (to == Page.SETTINGS) buckets.getValue(bucket).requestFocus() else pages.getValue(to).requestFocus()
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = when (page) {
         Page.HOME -> @Suppress("DEPRECATION") super.onBackPressed()
         Page.SETUP -> if (setup.back()) Unit else { setupDone(); go(Page.HOME) }
-        Page.CREDITS -> go(Page.FILES)
+        Page.CREDITS -> go(Page.ABOUT)
+        in buckets -> go(Page.SETTINGS)
         Page.LICENSE -> go(Page.CREDITS)
         else -> go(Page.HOME)
     }
@@ -682,7 +752,13 @@ class HomeActivity : Activity() {
         }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
-        settings.show("Files and settings", newer?.let { "Version ${it.version} is out. Get it at the bottom." } ?: "Your games, the picture and the sound.", true)
+        val fresh = newer?.let { "Version ${it.version} is out." }
+        settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
+        val files = listOfNotNull(if (ready) "${games.size} of ${titles.size} games" else null, if (disc != null) "SA2B" else null)
+        val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
+        for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music and cheats",
+            Page.GRAPHICS to "Screens, picture, FPS",
+            Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
@@ -704,6 +780,7 @@ class HomeActivity : Activity() {
     }
 
     private companion object {
+        val TEAL = Color.rgb(14, 146, 160)
         val LOCKED = Color.rgb(169, 172, 196)
         const val PICK = 1
         const val MAKE = 50

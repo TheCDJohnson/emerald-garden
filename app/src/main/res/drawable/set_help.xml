@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A question in a speech bubble. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:pathData="M8,5 h32 a4,4 0 0 1 4,4 v24 a4,4 0 0 1 -4,4 h-16 l-10,8 v-8 h-6 a4,4 0 0 1 -4,-4 v-24 a4,4 0 0 1 4,-4 Z" />
+    <path android:strokeColor="#11111C" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M18,16 C18,8 30,9 30,16 C30,20 24,20 24,25" />
+    <path android:fillColor="#11111C" android:pathData="M24,29 a2.4,2.4 0 1 0 0.01,0 Z" />
+</vector>

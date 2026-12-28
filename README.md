@@ -140,7 +140,7 @@ More in [how to play](app/README.md).
 
 **Will there be more games?** Sonic Advance 1 to 3 and Sonic 3 & Knuckles are planned.
 
-**I found a bug.** Use **Report a bug** under Files and settings, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
+**I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
 
 **How was it made?** With a lot of help from AI (Claude), which wrote the code and made the artwork and the menu music. The idea, the design decisions and the testing on real devices are by CD's Retro Corner.
 

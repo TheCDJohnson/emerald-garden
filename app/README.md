@@ -12,7 +12,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS. Us
 
 ## Play
 
-- The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Files and settings**.
+- The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Settings**.
 - The first level ever is Green Hill Act 1, or Emerald Hill Act 1 without Sonic 1. After that, random levels are a knockout: each one you clear is off the list,
   and none comes back until you have done them all. The level select marks them with a ✓.
 - **Level select** shows all 51 acts once all three games are added. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
@@ -22,23 +22,23 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS. Us
 - Every enemy drops an item. 1 in 20 animals is a rare one, which sparkles. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - With one screen, your items lie in a bar along the bottom of the level. **Options** in the bottom right corner of the game opens what the second screen would show, and so do Select and Back on the device. With two screens, Select turns the second one to the options. A level waits meanwhile; the garden goes on. The D-pad or the stick moves through the menu, A chooses and locks items, and B goes back. **Resume**, Select, or B on its first page closes it.
-- **Touch controls** puts buttons on the game: a D-pad and Jump in a level, a stick, A, B, X, Y and the camera (drag on a free place) in the garden. It is off at first. Switch it in the setup guide, under Files and settings, or in the options of a level or the garden.
+- **Touch controls** puts buttons on the game: a D-pad and Jump in a level, a stick, A, B, X, Y and the camera (drag on a free place) in the garden. It is off at first. Switch it in the setup guide, under Settings, or in the options of a level or the garden.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
 - The **Special items** machine on that page gives one prize per cleared act: usually fruit, sometimes a seed, a hat or a chao egg.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
-- The picture takes the shape that fits the screen it is on, 16:9 or 4:3. **Aspect ratio** under Files and settings can hold it to one of them. **Frame rate** is next to it: 120 from the start, or 60. The **2.5D graphics** are on too, and can be turned off there. **Menu music** is there too.
+- The picture takes the shape that fits the screen it is on, 16:9 or 4:3. **Aspect ratio** under Settings can hold it to one of them. **Frame rate** is next to it: 120 from the start, or 60. The **2.5D graphics** are on too, and can be turned off there. **Menu music** is there too.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
 - In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
 - In Chao World, **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
-The app looks for a new version on GitHub each time it starts, and asks before it downloads or installs anything. **Check for updates** is at the
-bottom of Files and settings. This is the only thing the app uses the internet for.
+The app looks for a new version on GitHub each time it starts, and asks before it downloads or installs anything. **Check for updates** is on the
+About page of the settings. This is the only thing the app uses the internet for.
 
-**Share level results** and **Share garden results** under Files and settings give a text with your device model, timings, events and the game's
+**Share level results** and **Share garden results** under Settings, Help give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.
 
 How it works: [levels](../docs/phase1/levels.md), [16:9](../docs/phase1/wide.md), [screens and chao stats](../docs/phase2/screens.md), [garden items](../docs/phase0/3-inventory.md).
@@ -58,7 +58,7 @@ tools/build-garden.sh                 # about 30 minutes, once
 
 The app's id is `app.emeraldgarden`. The official build is signed with a key that is not in this repository: `signing.properties` with `file`, `password` and
 `alias`, in `~/.emerald-garden` or wherever `EMERALD_GARDEN_SIGNING` points. Without it the build uses your own debug key, and an APK signed with another key
-will not install over it. Make a backup under Files and settings, uninstall, and restore it.
+will not install over it. Make a backup under Settings, uninstall, and restore it.
 
 Up to 0.36 the id was `app.emeraldgarden.phase0`. `-PoldId` builds the app with that id and the debug key, so that players can back up from it.
 For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_64`.

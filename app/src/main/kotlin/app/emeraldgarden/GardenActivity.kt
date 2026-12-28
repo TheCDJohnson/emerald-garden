@@ -269,7 +269,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 Toast.makeText(applicationContext, "Your garden is saved", Toast.LENGTH_SHORT).show()
                 goOn()
             }
-            !guide.visited -> failed("The game could not load or make a save. Try again, or choose your own save files under Files and settings. Your items are still in the app.")
+            !guide.visited -> failed("The game could not load or make a save. Try again, or choose your own save files under Settings, Games. Your items are still in the app.")
             else -> failed("The game left Chao World, but the app did not see the save reach the memory card. Please share the results.", "The garden closed")
         }
     }

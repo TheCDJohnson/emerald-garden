@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gamepad. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:pathData="M14,11 H34 C42,11 46,21 46,31 C46,38 39,40 35,34 L32,30 H16 L13,34 C9,40 2,38 2,31 C2,21 6,11 14,11 Z" />
+    <path android:fillColor="#11111C" android:pathData="M13,15 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 Z" />
+    <path android:fillColor="#FFCE00" android:strokeColor="#11111C" android:strokeWidth="1.5" android:pathData="M31,20 a3,3 0 1 0 0.01,0 Z M37,15 a3,3 0 1 0 0.01,0 Z" />
+</vector>

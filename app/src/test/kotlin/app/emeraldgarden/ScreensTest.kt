@@ -501,7 +501,14 @@ class ScreensTest {
                 Thread.sleep(20)
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             }
-            if (open != null) { var v: View? = find(home, open); while (v != null && !v.hasOnClickListeners()) v = v.parent as? View; v!!.performClick() }
+            // The way there, with > between the pages.
+            open?.split(" > ")?.forEach { step ->
+                val all = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, step, View.FIND_VIEWS_WITH_TEXT) }
+                var v: View? = all.first { (it as? TextView)?.text?.toString() == step && it.isShown }
+                while (v != null && !v.hasOnClickListeners()) v = v.parent as? View
+                v!!.performClick()
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+            }
             check(home, size, name, (home.findViewById<ViewGroup>(android.R.id.content)).getChildAt(0))
             home
         }
@@ -540,20 +547,27 @@ class ScreensTest {
         val levels = page("home-levels", "Level select") {}
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
-        page("home-files", "Files and settings") {}
-        page("credits", "Files and settings") {}.let { home ->
+        page("settings", "Settings") {}.let { home ->
+            assertTrue(find(home, "1 of 3 games, SA2B") != null)
+            val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
+            assertFalse("all groups fit", sheet.canScrollVertically(1))
+            // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
+            fun settle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+            (find(home, "Graphics")!!.parent as View).performClick(); settle()
+            assertTrue(find(home, "Aspect ratio") != null && find(home, "Single screen") != null && find(home, "Guide, bug report") == null)
+            @Suppress("DEPRECATION") home.onBackPressed(); settle()
+            assertTrue(find(home, "Aspect ratio") == null && find(home, "Guide, bug report") != null)
+            @Suppress("DEPRECATION") home.onBackPressed(); settle()
+            assertTrue(find(home, "Guide, bug report") == null && find(home, "Level select") != null)
+        }
+        for (group in listOf("Games", "General", "Graphics", "Input", "Help", "About")) page("settings-${group.lowercase()}", "Settings > $group") {}
+        page("credits", "Settings > About") {}.let { home ->
             press(home.window.decorView, "Credits and licenses")
             check(home, size, "credits", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Read the license")
             check(home, size, "license", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             assertTrue(ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "GNU GENERAL PUBLIC LICENSE", View.FIND_VIEWS_WITH_TEXT) }.isNotEmpty())
             assertTrue(Credit.all(home.assets).all { it.text(home.assets).isNotBlank() })
-        }
-        page("home-files-2", "Files and settings") {}.let { home ->
-            val sheet = generateSequence(find(home, "2.5D graphics (experimental)")) { it.parent as? View }.first { it is android.widget.ScrollView }
-            find(home, "16:9")!!.run { isFocusableInTouchMode = true; requestFocus() }
-            sheet.scrollTo(0, 100_000)
-            check(home, size, "home-files-2", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
         // The next version comes up by itself, stays away once skipped, and is there again for who asks.
         fun shown(home: Activity, text: String): Boolean {
@@ -574,24 +588,26 @@ class ScreensTest {
                 assertTrue(shown(home, "Emerald Garden 99.1 is out"))
                 check(home, size, "home-update", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
                 press(home.window.decorView, "Skip")
-                assertTrue(shown(home, "Version 99.1 is out. Get it at the bottom."))
+                assertTrue(shown(home, "Version 99.1 is out. Get it under About."))
             }
             Updates.looked = false
             page("home-update-skipped", null) {}.let { home ->
-                assertTrue(shown(home, "Version 99.1 is out. Get it at the bottom."))
+                assertTrue(shown(home, "Version 99.1 is out. Get it under About."))
                 assertFalse(find(home, "Emerald Garden 99.1 is out")?.isShown == true)
-                press(home.window.decorView, "Version 99.1 is out. Get it at the bottom.")
+                press(home.window.decorView, "Version 99.1 is out. Get it under About.")
+                assertTrue(shown(home, "Version 99.1 is out."))
+                (find(home, "Version 99.1 is out.")!!.parent as View).performClick()
                 assertTrue(shown(home, "Check for updates"))
                 press(home.window.decorView, "Check for updates")
                 assertTrue(shown(home, "Emerald Garden 99.1 is out"))
             }
             Updates.latest = { throw java.io.IOException() }
-            page("home-update-offline", "Files and settings") {}.let { home ->
+            page("home-update-offline", "Settings > About") {}.let { home ->
                 press(home.window.decorView, "Check for updates")
                 assertTrue(shown(home, "Could not find out. Check your internet connection and try again."))
             }
             Updates.latest = { next.copy(version = "0.1") }
-            page("home-update-none", "Files and settings") {}.let { home ->
+            page("home-update-none", "Settings > About") {}.let { home ->
                 press(home.window.decorView, "Check for updates")
                 assertTrue(shown(home, "You have the newest version, ${Updates.installed(app)}."))
             }
@@ -622,12 +638,12 @@ class ScreensTest {
             check(home, size, "home-two-games-3", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
         // The cheat opens everything, at once, and counts nothing as cleared.
-        page("home-files-cheat", "Files and settings") {}.let { home ->
+        page("settings-cheat", "Settings > General") {}.let { home ->
             val cheat = generateSequence(find(home, "Cheats")) { it.parent as? View }.first { v -> ArrayList<View>().also { v.findViewsWithText(it, "On", View.FIND_VIEWS_WITH_TEXT) }.any { it.hasOnClickListeners() } }
             ArrayList<View>().also { cheat.findViewsWithText(it, "On", View.FIND_VIEWS_WITH_TEXT) }.first { it.hasOnClickListeners() }.performClick()
             assertTrue(App.allLevels(app))
             generateSequence(find(home, "Cheats")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000)
-            check(home, size, "home-files-cheat", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            check(home, size, "settings-cheat", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
         val locked = { home: Activity -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, ", locked", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.size }
         assertEquals("without the cheat all but the cleared ones wait", 26, locked(both))
@@ -635,7 +651,7 @@ class ScreensTest {
             assertEquals(0, locked(home))
             assertTrue(find(home, "6 / 32") != null)
         }
-        page("home-files-both", "Files and settings") {}
+        page("settings-games-both", "Settings > Games") {}
         App.games(app).forEach { it.file.delete() }
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()

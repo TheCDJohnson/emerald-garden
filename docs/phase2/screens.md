@@ -10,7 +10,7 @@ music are from 0.15 and 0.16 and not yet tested there.**
   A chosen act counts as played for the random choice. The journal keeps the cleared acts. One from before 0.15 has no such list, so there the
   last cleared act counts, and those of the last 30 played that were not left with an attempt unfinished.
 - **Chao Garden** needs only the disc.
-- **Files and settings** holds the game files, the backup (`Backup.kt`), the picture, the garden graphics and the reports.
+- **Settings** opens on six groups with large icons (Games, General, Graphics, Input, Help, About). They hold the game files, the backup (`Backup.kt`), the picture, the garden graphics and the reports.
 
 The second screen shows `ChaoScreen` as long as `HomeActivity` is visible.
 
