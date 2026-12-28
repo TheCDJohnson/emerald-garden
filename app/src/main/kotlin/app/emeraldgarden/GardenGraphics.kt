@@ -34,12 +34,12 @@ data class Look(val resolution: Int, val smoothing: Smoothing, val shadows: Int,
 enum class Preset(val title: String, val own: Look) {
     /** The console's own picture. */
     LOW("Low", Look(1, Smoothing.OFF, 1, Blur.OFF)),
-    MEDIUM("Medium", Look(2, Smoothing.FXAA, 2, Blur.OFF)),
+    MEDIUM("Medium", Look(2, Smoothing.FXAA, 2, Blur.SOFT)),
     HIGH("High", Look(3, Smoothing.MSAA4, 4, Blur.SOFT)),
 }
 
 /** The chosen preset, and what the player made of each of them. */
-data class GardenGraphics(val preset: Preset = Preset.LOW, private val changed: Map<Preset, Look> = emptyMap()) {
+data class GardenGraphics(val preset: Preset = Preset.MEDIUM, private val changed: Map<Preset, Look> = emptyMap()) {
     val look get() = changed[preset] ?: preset.own
     val custom get() = look != preset.own
     fun with(preset: Preset) = copy(preset = preset)
@@ -53,7 +53,7 @@ data class GardenGraphics(val preset: Preset = Preset.LOW, private val changed: 
         fun of(saved: String?): GardenGraphics {
             val parts = saved.orEmpty().split(";")
             val changed = Preset.entries.mapNotNull { p -> Look.of(parts.find { it.startsWith("${p.name}=") }?.substringAfter("="))?.let { p to it } }
-            return GardenGraphics(Preset.entries.find { it.name == parts[0] } ?: Preset.LOW, changed.toMap())
+            return GardenGraphics(Preset.entries.find { it.name == parts[0] } ?: Preset.MEDIUM, changed.toMap())
         }
     }
 }
