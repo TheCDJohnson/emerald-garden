@@ -209,6 +209,15 @@ class ScreensTest {
 
     private fun button(root: View, text: String): View? = ArrayList<View>().also { root.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.firstOrNull { it.hasOnClickListeners() }
 
+    @Test fun shapeOfTheScreen() {
+        for ((w, h) in listOf(1920 to 1080, 1080 to 1920, 1280 to 800, 2400 to 1080)) assertTrue("$w x $h", App.fitsWide(w, h))
+        for ((w, h) in listOf(1280 to 960, 640 to 480, 1240 to 1080, 720 to 720, 1440 to 960)) assertFalse("$w x $h", App.fitsWide(w, h))
+        val c = RuntimeEnvironment.getApplication()
+        assertEquals("nothing chosen", null, App.wide(c))
+        App.prefs(c).edit().putBoolean("wide", false).commit()
+        assertEquals(false, App.wide(c))
+    }
+
     /** Devices with one screen, from a large 16:9 one to small ones that need the pages drawn smaller. */
     private val single = listOf(Size("one-16x9", 1920, 1080, 2.25f), Size("one-16x9-dense", 1920, 1080, 3f), Size("one-4x3", 1280, 960, 2f), Size("one-4x3-small", 640, 480, 1.5f), Size("one-square", 720, 720, 2f))
 

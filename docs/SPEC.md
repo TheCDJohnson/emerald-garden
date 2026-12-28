@@ -236,7 +236,7 @@ Use original artwork for items and icons, or read it from the user’s own disc 
 
 ### Wide picture
 
-Every game fills a 16:9 screen with more of its world, not with a stretched picture. This holds for every game added later too. One setting for all games goes back to 4:3.
+Every game fills a 16:9 screen with more of its world, not with a stretched picture. This holds for every game added later too. One setting for all games: Automatic, 16:9 or 4:3. It starts at Automatic, which looks at the screen the game is on when it starts: 16:9 on one longer than 1.54 to 1, 4:3 on any other.
 
 - **Sonic 1, 2 and 3:** 400 x 224 pixels instead of 320 x 224. The original picture stays as it is in the middle. The app draws the real level, its background and its sprites at both sides, and never shows anything left of the start of a level.
 - Small changes in a private copy of the game make it put enemies and rings at the sides too. The user’s file never changes. If the app does not find the right places in a game file, that game stays at 4:3.

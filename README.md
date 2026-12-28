@@ -87,7 +87,7 @@
 
 **The Sonic games**
 - 51 levels across Sonic 1, 2 and 3
-- Native 16:9 that shows more of the level, without stretching
+- Native 16:9 that shows more of the level, without stretching, and 4:3 on 4:3 screens
 - Up to 120 FPS, at the normal game speed
 - A 2.5D look with soft backgrounds, shadows and lighting (experimental, can be turned off)
 - Random levels that do not repeat until you have cleared them all, and a level select for the rest
@@ -115,7 +115,7 @@
   | AYN Thor | ✅ Works |
   | Retroid Pocket Duo | ✅ Works |
   | Anbernic RG DDS | ✅ Works |
-  | One screen, 16:9 or 4:3 | New in 0.47, not tested yet |
+  | One screen, 16:9 or 4:3 | New, not tested yet |
   | Others with two screens | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)

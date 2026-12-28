@@ -91,7 +91,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     /** Sets [wide], and gives the game file to play: a changed copy in the cache, unless the game needs no change. */
     private fun widen(g: Game): File {
         val change = g.profile.wide
-        val asked = intent.getBooleanExtra(EXTRA_WIDE, true)
+        val asked = wideFor(EXTRA_WIDE)
         if (!asked && change?.alwaysChanges != true) return g.file
         if (change == null) { picture = "4:3, the only one this game has so far"; return g.file }
         val copy = File(cacheDir, "wide.md")
@@ -383,7 +383,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     }
 
     companion object {
-        /** Show the picture 16:9. */
+        /** Show the picture 16:9. Without it, what fits the screen. */
         const val EXTRA_WIDE = "wide"
         /** The frame rate, as in [App.rate]. */
         const val EXTRA_RATE = "rate"

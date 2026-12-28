@@ -119,7 +119,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
         jukebox.want = choices.getInt("song", -1).takeIf { it >= 0 }
-        wide = intent.getBooleanExtra(EXTRA_WIDE, true)
+        wide = wideFor(EXTRA_WIDE)
         arrange()
         thread(name = "dolphin", block = ::play)
     }
@@ -504,7 +504,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         /** How many video fields lie between two looks at the chao. */
         private const val CHAO_FIELDS = 30L
         const val PROFILE = "sa2b-gamecube-usa.json"
-        /** Show the picture 16:9. */
+        /** Show the picture 16:9. Without it, what fits the screen. */
         const val EXTRA_WIDE = "wide"
     }
 }

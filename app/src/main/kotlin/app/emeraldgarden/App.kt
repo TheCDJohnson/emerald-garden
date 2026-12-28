@@ -22,8 +22,10 @@ object App {
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
     fun config(assets: AssetManager) = HaulConfig(asset(assets, "haul.json"))
     fun journal(c: Context) = config(c.assets).let { Journal(File(c.filesDir, "journal.json"), it.maxRings, it.maxEmblems) }
-    /** Whether the player wants the games in 16:9. */
-    fun wide(c: Context) = prefs(c).getBoolean("wide", true)
+    /** Whether the player wants the games in 16:9, or null for what fits the screen. */
+    fun wide(c: Context): Boolean? = prefs(c).run { if (contains("wide")) getBoolean("wide", true) else null }
+    /** Whether 16:9 fills more of a screen of this size than 4:3 does. */
+    fun fitsWide(width: Int, height: Int) = maxOf(width, height) > minOf(width, height) * 1.54f
     /** The frame rate the player wants from every game: "original", "60" or "120". */
     fun rate(c: Context) = prefs(c).getString("rate", "120")!!
     /** Whether the console gets a faster processor, so that the games do not slow down. */
@@ -82,7 +84,7 @@ object App {
     /** Starts [act], or a random one. */
     fun play(from: Activity, act: String? = null) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act))
     /** Starts what [extras] say. */
-    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).putExtra(GameActivity.EXTRA_WIDE, wide(from)).putExtra(GameActivity.EXTRA_RATE, rate(from)))
+    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).shape(from, GameActivity.EXTRA_WIDE).putExtra(GameActivity.EXTRA_RATE, rate(from)))
 
     /** From an act of one game to [act] of another. The process with the core has to end in between. */
     fun change(from: Activity, act: Act, skipped: List<String>) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key)
@@ -91,8 +93,11 @@ object App {
     /** Opens the garden with everything that waits. The main menu comes after it. */
     fun garden(from: Activity) {
         open(from, Intent(from, GardenActivity::class.java).setData(disc(from) ?: return)
-            .putExtra(GardenActivity.EXTRA_WIDE, wide(from)))
+            .shape(from, GardenActivity.EXTRA_WIDE))
     }
+
+    /** Only a game itself knows which screen it will be on, so it gets no word when the player leaves the shape to the app. */
+    private fun Intent.shape(c: Context, extra: String) = apply { wide(c)?.let { putExtra(extra, it) } }
 
     /** From the garden, once it is saved, back into it as [hero]. */
     fun gardenAgain(from: Activity, hero: Hero) = open(from, Intent(from, ChangeActivity::class.java)

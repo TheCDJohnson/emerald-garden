@@ -91,7 +91,7 @@ class HomeActivity : Activity() {
     private var backupSays: String? = null
     private var warned = 0L
     private lateinit var tally: Tally
-    private lateinit var pictures: List<Pair<Boolean, TextView>>
+    private lateinit var pictures: List<Pair<Boolean?, TextView>>
     private lateinit var shareGarden: TextView
     private lateinit var shareSonic: TextView
     private var games: List<Game> = emptyList()
@@ -133,8 +133,8 @@ class HomeActivity : Activity() {
         discText = Ui.text(this, "", 16f, Ui.dim)
         saveText = Ui.text(this, "", 16f, Ui.dim)
         backupText = Ui.text(this, "", 16f, Ui.dim)
-        pictures = listOf(true to "16:9", false to "4:3").map { (wide, name) ->
-            wide to Ui.button(this, name) { prefs.edit().putBoolean("wide", wide).apply(); refresh() }
+        pictures = listOf(null to "Automatic", true to "16:9", false to "4:3").map { (wide, name) ->
+            wide to Ui.button(this, name) { prefs.edit().apply { if (wide == null) remove("wide") else putBoolean("wide", wide) }.apply(); refresh() }
         }
         rates = listOf("original" to "Original", "60" to "60", "120" to "120").map { (rate, name) ->
             rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
@@ -197,7 +197,7 @@ class HomeActivity : Activity() {
             slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Screens", Ui.text(context, "This device has ${if (SecondScreen.find(this@HomeActivity) == null) "one screen" else "two screens"}. With one, the game gets all of it, and the Options button in its corner opens what a second screen would show.", 15f, Ui.dim), Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
-            part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
+            part("Aspect ratio", Ui.text(context, "For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
             part("Cheats", Ui.text(context, "Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it.", 15f, Ui.dim), Ui.row(context, *unlocks.map { it.second }.toTypedArray()), Ui.green)

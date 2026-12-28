@@ -62,7 +62,7 @@ class BackupTest {
         assertEquals(mark, GardenFiles(app).mark())
         assertArrayEquals(save, GardenFiles(app).cardFiles().single().readBytes())
         assertEquals("120", App.rate(app))
-        assertFalse(App.wide(app))
+        assertEquals(false, App.wide(app))
         assertNull("only the old app may read the disc", App.disc(app))
         assertEquals(mapOf("a" to 3, "b" to 4L, "c" to 0.1f, "d" to "x:y"), app.getSharedPreferences("garden", 0).all)
     }
@@ -105,7 +105,7 @@ class BackupTest {
     @Test fun aFreshInstallStartsWithTheBestPicture() {
         App.prefs(app).edit().clear().commit()
         assertEquals("120", App.rate(app))
-        assertTrue(App.wide(app))
+        assertEquals(null, App.wide(app))
         assertEquals("on (blur soft, depth off, shadows on, light on)", App.stage(app).toString())
     }
 }

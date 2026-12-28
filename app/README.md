@@ -28,7 +28,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS. Us
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
-- The picture is 16:9. **Aspect ratio** under Files and settings goes back to 4:3. **Frame rate** is next to it: 120 from the start, or 60. The **2.5D graphics** are on too, and can be turned off there. **Menu music** is there too.
+- The picture takes the shape that fits the screen it is on, 16:9 or 4:3. **Aspect ratio** under Files and settings can hold it to one of them. **Frame rate** is next to it: 120 from the start, or 60. The **2.5D graphics** are on too, and can be turned off there. **Menu music** is there too.
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
 - In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
