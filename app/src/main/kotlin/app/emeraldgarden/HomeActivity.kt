@@ -109,8 +109,15 @@ class HomeActivity : Activity() {
     private val slabs = HashMap<Part, View>()
     private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
+    private lateinit var update: UpdatePage
+    private lateinit var updateText: TextView
+    private lateinit var updateButton: TextView
+    /** The newer version that was found, and whether the player still has to hear of it. */
+    private var newer: Release? = null
+    private var offer = false
+    private var updating = false
 
-    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue) }
+    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), FILES(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue), UPDATE(Ui.green) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -192,6 +199,13 @@ class HomeActivity : Activity() {
             part("Bug report", Ui.text(context, "Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord.", 15f, Ui.dim), Ui.row(context, *listOf(Ui.button(context, "Report a bug", onClick = ::reportBug), Ui.button(context, "Copy report", onClick = ::copyReport)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             below(Ui.row(context, shareSonic, shareGarden), 10)
             below(Ui.button(context, "Credits and licenses") { go(Page.CREDITS) }, 10)
+            updateText = Ui.text(context, "You have version ${Updates.installed(context)}. The app looks for a new one on GitHub each time it starts.", 15f, Ui.dim)
+            updateButton = Ui.button(context, "Check for updates") { lookForUpdate(asked = true) }.apply { Ui.paint(this, Ui.card) }
+            part("Updates", updateText, updateButton, Ui.green)
+        }
+        update = UpdatePage(this, title("Update"), ::takeUpdate, { newer?.let { visit(it.page) } }, { go(Page.HOME) }) {
+            newer?.let { prefs.edit().putString("skipped", it.version).apply() }
+            go(Page.HOME)
         }
         setup = SetupPage(this, ::pick, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
         val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES), { visit(SOURCE) }) { credit ->
@@ -218,7 +232,7 @@ class HomeActivity : Activity() {
         backdrop = Backdrop(this, Page.HOME.color)
         wipe = Wipe(this)
         pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.FILES to sheet(files, 560),
-            Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760))
+            Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760), Page.UPDATE to sheet(update, 680))
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Ui.background)
             addView(backdrop)
@@ -229,9 +243,61 @@ class HomeActivity : Activity() {
                 insets
             }
         })
-        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
+        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") && it != Page.UPDATE } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
         refresh()
         if (App.hasGame(this)) work(Part.GAMES, "Could not read the saved games.") { games = App.games(this) }
+        if (!Updates.looked) lookForUpdate(asked = false)
+    }
+
+    /** Without being [asked], it only speaks up when there is something new that the player has not skipped. */
+    private fun lookForUpdate(asked: Boolean) {
+        Updates.looked = true
+        val installed = Updates.installed(this)
+        if (asked) { updateText.text = "Looking on GitHub"; updateButton.isEnabled = false }
+        thread {
+            val found = runCatching { Updates.latest() }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                updateButton.isEnabled = true
+                val release = found.getOrNull()
+                newer = release?.takeIf { it.newerThan(installed) } ?: newer
+                if (asked) updateText.text = when {
+                    newer != null -> "Version ${newer!!.version} is out. You have $installed."
+                    found.isFailure -> "Could not find out. Check your internet connection and try again."
+                    release == null -> "There is no version to download on GitHub right now."
+                    else -> "You have the newest version, $installed."
+                }
+                newer?.let { if (!updating) update.show(it, installed) }
+                if (asked) { if (newer != null) go(Page.UPDATE) }
+                else { offer = newer != null && newer?.version != prefs.getString("skipped", null); offerUpdate() }
+                refresh()
+            }
+        }
+    }
+
+    /** Once, and only on the main menu, so that it never gets in the way of something else. */
+    private fun offerUpdate() {
+        if (!offer || !here || page != Page.HOME || wipe.busy) return
+        offer = false
+        go(Page.UPDATE)
+    }
+
+    private fun takeUpdate() {
+        val release = newer ?: return
+        if (updating) return
+        updating = true
+        update.say("Downloading", busy = true)
+        val done = { what: String -> runOnUiThread { updating = false; if (!isDestroyed) update.say(what, busy = false) } }
+        thread {
+            try {
+                val apk = release.download(cacheDir) { runOnUiThread { update.say("Downloading: $it%", busy = true) } }
+                // An update ends every part of the app, and a level or the garden would lose what is not saved yet.
+                atRest()
+                runOnUiThread { update.say("Waiting for Android", busy = true) }
+                Updates.install(this, apk) { done(it) }
+            } catch (e: IllegalArgumentException) { done(e.message ?: "Could not install it.") }
+            catch (e: Exception) { done("That did not work. ${e.message?.takeIf { it.endsWith(".") } ?: "Check your internet connection and try again."}") }
+        }
     }
 
     override fun onStart() {
@@ -257,6 +323,8 @@ class HomeActivity : Activity() {
         wipe.open()
         if (prefs.getBoolean("music", true)) music.play()
         if (page == Page.HOME) enter()
+        // After the menu has flown in.
+        if (offer) heading.postDelayed(::offerUpdate, 1200)
     }
 
     override fun onPause() {
@@ -581,6 +649,7 @@ class HomeActivity : Activity() {
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
+        settings.show("Files and settings", newer?.let { "Version ${it.version} is out. Get it at the bottom." } ?: "Your games, the picture and the sound.", true)
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE

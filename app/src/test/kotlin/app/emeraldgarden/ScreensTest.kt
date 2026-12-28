@@ -279,7 +279,8 @@ class ScreensTest {
     private fun press(root: View, text: String) {
         val found = ArrayList<View>()
         root.findViewsWithText(found, text, View.FIND_VIEWS_WITH_TEXT)
-        found.first { it.hasOnClickListeners() }.performClick()
+        // The text itself, or the tile it stands on.
+        (found.firstOrNull { it.hasOnClickListeners() } ?: generateSequence(found.first()) { it.parent as? View }.first { it.hasOnClickListeners() }).performClick()
     }
 
     /** One moment of each animation, only to look at. */
@@ -302,6 +303,7 @@ class ScreensTest {
         val app = RuntimeEnvironment.getApplication()
         // Where the app kept its one game up to version 0.20.
         val old = File(app.noBackupFilesDir, "game.md")
+        Updates.looked = true // No network here.
         val page = { name: String, open: String?, setUp: () -> Unit ->
             setUp()
             val home = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
@@ -346,6 +348,47 @@ class ScreensTest {
             sheet.scrollTo(0, 100_000)
             check(home, size, "home-files-2", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
+        // The next version comes up by itself, stays away once skipped, and is there again for who asks.
+        fun shown(home: Activity, text: String): Boolean {
+            val until = System.currentTimeMillis() + 5000
+            while (System.currentTimeMillis() < until) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300))
+                if (find(home, text)?.isShown == true) return true
+                Thread.sleep(10)
+            }
+            return false
+        }
+        val next = Release("99.1", "$SOURCE/releases/tag/v99.1", "$SOURCE/releases/download/v99.1/a.apk", 12_710_329, null)
+        val usual = Updates.latest
+        try {
+            Updates.latest = { next }
+            Updates.looked = false
+            page("home-update", null) {}.let { home ->
+                assertTrue(shown(home, "Emerald Garden 99.1 is out"))
+                check(home, size, "home-update", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+                press(home.window.decorView, "Skip")
+                assertTrue(shown(home, "Version 99.1 is out. Get it at the bottom."))
+            }
+            Updates.looked = false
+            page("home-update-skipped", null) {}.let { home ->
+                assertTrue(shown(home, "Version 99.1 is out. Get it at the bottom."))
+                assertFalse(find(home, "Emerald Garden 99.1 is out")?.isShown == true)
+                press(home.window.decorView, "Version 99.1 is out. Get it at the bottom.")
+                assertTrue(shown(home, "Check for updates"))
+                press(home.window.decorView, "Check for updates")
+                assertTrue(shown(home, "Emerald Garden 99.1 is out"))
+            }
+            Updates.latest = { throw java.io.IOException() }
+            page("home-update-offline", "Files and settings") {}.let { home ->
+                press(home.window.decorView, "Check for updates")
+                assertTrue(shown(home, "Could not find out. Check your internet connection and try again."))
+            }
+            Updates.latest = { next.copy(version = "0.1") }
+            page("home-update-none", "Files and settings") {}.let { home ->
+                press(home.window.decorView, "Check for updates")
+                assertTrue(shown(home, "You have the newest version, ${Updates.installed(app)}."))
+            }
+        } finally { Updates.latest = usual; Updates.looked = true }
         assertThrows(IllegalArgumentException::class.java) { App.add(app, Rom(rom.copyOf().also { "GM 12345678".toByteArray().copyInto(it, 0x180) })) }
         assertThrows("a Sonic 3 without what the app looks for", IllegalArgumentException::class.java) { App.add(app, Rom(Sonic3Test.fakeRom().copyOf(0x400))) }
         App.add(app, Rom(Sonic3Test.fakeRom()))

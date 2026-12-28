@@ -259,6 +259,10 @@ An experiment for the Sonic games, on from the start with a soft blur, shadows a
 
 The second screen has an Options page during a level: swap screens, the 2.5D graphics, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 
+## Updates
+
+Each time the app starts, it asks GitHub for the latest release. When that is newer, the main menu asks once whether to download and install it. **Skip** keeps that version quiet, and **Check for updates** at the bottom of the settings always finds it. The app checks the download against GitHub's checksum, and Android's own installer asks the player before anything changes. Nothing about the player is sent, and without a connection the app starts as always.
+
 ## Home screen
 
 The app opens on a home screen with three ways to play: play a random level, choose one in the level select, or go straight to the Chao Garden.

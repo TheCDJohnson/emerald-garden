@@ -33,6 +33,9 @@ the next act. Made for the AYN Thor. Uses the handheld's own controls.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
 - In Chao World, **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
+The app looks for a new version on GitHub each time it starts, and asks before it downloads or installs anything. **Check for updates** is at the
+bottom of Files and settings. This is the only thing the app uses the internet for.
+
 **Share level results** and **Share garden results** under Files and settings give a text with your device model, timings, events and the game's
 name and SHA-1 hash. It holds no game data.
 
