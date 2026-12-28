@@ -27,6 +27,33 @@
 
 > **This is a beta.** It is made for and tested on the AYN Thor. Other devices with two screens may work, but are not tested yet.
 
+## See it in action
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/menu.gif" alt="Main menu and level select"></td>
+    <td width="33%"><img src="docs/images/sonic1.gif" alt="Sonic 1: Labyrinth"></td>
+    <td width="33%"><img src="docs/images/sonic2.gif" alt="Sonic 2: Chemical Plant"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Main menu and level select</b></td>
+    <td align="center"><b>Sonic 1: Labyrinth</b></td>
+    <td align="center"><b>Sonic 2: Chemical Plant</b></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/images/sonic3.gif" alt="Sonic 3: Carnival Night"></td>
+    <td width="33%"><img src="docs/images/garden.gif" alt="Raise your chao"></td>
+    <td width="33%"><img src="docs/images/chao.gif" alt="Explore the Chao Garden"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Sonic 3: Carnival Night</b></td>
+    <td align="center"><b>Raise your chao</b></td>
+    <td align="center"><b>Explore the Chao Garden</b></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Recorded on an AYN Thor with the player's own game files.</sub></p>
+
 ## How it works
 
 1. **Run.** Play a random level, or pick one you have unlocked.
