@@ -35,7 +35,7 @@ Target time from the end of the act’s score tally to a controllable garden: 10
 
 ## Devices and user files
 
-The app is tested on three devices. The AYN Thor comes first.
+The app is tested on five devices, three with two screens and two with one. The AYN Thor comes first.
 
 | Device | Priority | Notes |
 | --- | --- | --- |
