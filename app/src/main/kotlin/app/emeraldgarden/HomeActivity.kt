@@ -212,7 +212,7 @@ class HomeActivity : Activity() {
             newer?.let { prefs.edit().putString("skipped", it.version).apply() }
             go(Page.HOME)
         }
-        setup = SetupPage(this, ::pick, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
+        setup = SetupPage(this, ::pick, ::shape, { SecondScreen.wanted(this) == null }, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
         val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES), { visit(SOURCE) }) { credit ->
             licenseTitle.text = credit.name
             licenseText.text = credit.text(assets)
@@ -459,6 +459,12 @@ class HomeActivity : Activity() {
     }
 
     /** From now on the app opens on the main menu. */
+    /** From the guide. What fits the screen anyway stays with the app, so it also fits after the screens were swapped. */
+    private fun shape(wide: Boolean) {
+        prefs.edit().apply { if (wide == SecondScreen.wide(this@HomeActivity)) remove("wide") else putBoolean("wide", wide) }.apply()
+        refresh()
+    }
+
     private fun setupDone() = prefs.edit().putBoolean("setupDone", true).apply()
 
     /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */
@@ -656,7 +662,7 @@ class HomeActivity : Activity() {
             // Yellow asks for files, green has them.
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
         }
-        setup.show(states)
+        setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) })
         stage.show()
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         screens.forEach { (only, view) -> Ui.choose(view, only == App.oneScreen(this)) }

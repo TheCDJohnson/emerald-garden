@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.ActivityInfo
-import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Process
@@ -62,9 +61,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     /** Whether to show the game 16:9: what the player chose in [extra], or else what fits the screen that the game is on. */
     protected fun wideFor(extra: String): Boolean {
         if (intent.hasExtra(extra)) return intent.getBooleanExtra(extra, true)
-        @Suppress("DEPRECATION") val screen = (if (swapped) SecondScreen.wanted(this) else null) ?: windowManager.defaultDisplay
-        val size = Point().also { @Suppress("DEPRECATION") screen.getRealSize(it) }
-        return App.fitsWide(size.x, size.y)
+        return SecondScreen.wide(this, if (swapped) SecondScreen.wanted(this) else null)
     }
 
     private fun game(context: Context) = GameView(context, wide, ::onSurface, cover(context), smooth).also { view = it }

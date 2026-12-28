@@ -354,8 +354,20 @@ class ScreensTest {
             home
         }
         page("setup", null) {}
-        page("setup-games", "Start") {}
-        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        page("setup-shape", "Start") {}.let { home ->
+            val fits = SecondScreen.wide(home)
+            assertEquals("${size.name} was measured", size.name == "16x9", fits)
+            assertEquals("nothing chosen yet", null, App.wide(app))
+            val card = { wide: Boolean -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, if (wide) "16:9" else "4:3", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { it is ShapeCard } }
+            assertTrue(card(fits).isSelected && !card(!fits).isSelected)
+            card(!fits).performClick()
+            assertEquals(!fits, App.wide(app))
+            check(home, size, "setup-shape-other", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            card(fits).performClick()
+            assertEquals("back to what fits", null, App.wide(app))
+            press(home.window.decorView, "Next"); check(home, size, "setup-games", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        }
+        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Next"); press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-save", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Main menu") }

@@ -3,6 +3,7 @@ package app.emeraldgarden
 import android.app.Activity
 import android.app.Presentation
 import android.content.Context
+import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.Display
@@ -42,6 +43,13 @@ class SecondScreen(private val host: Activity, display: Display, private val con
             val manager = host.getSystemService(DisplayManager::class.java)
             val usable = { d: Display -> d.isValid && d.displayId != current && d.flags and Display.FLAG_PRIVATE == 0 }
             return manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull(usable) ?: manager.displays.firstOrNull(usable)
+        }
+
+        /** Whether 16:9 fits [display] best, or without one the display that [host] is on. */
+        @Suppress("DEPRECATION")
+        fun wide(host: Activity, display: Display? = null): Boolean {
+            val size = Point().also((display ?: host.windowManager.defaultDisplay)::getRealSize)
+            return App.fitsWide(size.x, size.y)
         }
 
         fun fullScreen(w: Window) {
