@@ -88,7 +88,7 @@ class SmallPartsTest {
         assertEquals("1 ring", App.haul(0, 1))
     }
 
-    private val wides = listOf("00", "01").map { Profile(File("../profiles/sonic2-genesis-rev$it.json").readText()).wide!! }
+    private val wides = listOf("00", "01", "02").map { Profile(File("../profiles/sonic2-genesis-rev$it.json").readText()).wide!! }
     private fun bytes(hex: String) = hex.filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     /** Made up, with the few instructions the changes look for, in the order of the real game. */
@@ -96,6 +96,7 @@ class SmallPartsTest {
         bytes("000FFFFF").copyInto(b, 0x1A4)
         val x = "0240 01FF 6602 5240 34C0"
         listOf(
+            0xC660 to "323C 000E 32C4 32C3 32C4 32C3 32C4 32C3 4843 D680 D680 D680 4843 51C9 FFE8 4E75",
             0x16600 to "43F8 EEF0 7000 1028 0019 3628 0008 9651", 0x16700 to "49F8 EE00 3668 0002 2A68 0004 7000 1028 000E 3628 0008 9654",
             0x16840 to x, 0x16880 to x, 0x168C0 to x, 0x16900 to x, 0x16A00 to x,
             0x16FA0 to "43F8 E800 3838 EE00 5144", 0x16FC0 to "0644 0150", 0x17000 to "3278 F712 3838 EE00 5144", 0x17040 to "0644 0150",
@@ -120,15 +121,25 @@ class SmallPartsTest {
                 if (target > 0x100000) at(target - 2, "4E75")
             }
             at(0x40846, "4E71 43F9")
+            at(0xC660, "323C 000F 32C4")
             for (place in listOf(0x16840, 0x16880, 0x168C0, 0x16900)) at(place, "4A00 6602 5240 4E71 34C0")
             at(0x16FC0, "0644 01C8"); at(0x17040, "0644 01C8")
-            val touched = listOf(0x18E..0x18F, 0x16604..0x16609, 0x1670C..0x16711, 0x16840..0x16847, 0x16880..0x16887, 0x168C0..0x168C7, 0x16900..0x16907,
+            val touched = listOf(0x18E..0x18F, 0xC660..0xC663, 0x16604..0x16609, 0x1670C..0x16711, 0x16840..0x16847, 0x16880..0x16887, 0x168C0..0x168C7, 0x16900..0x16907,
                 0x16FA4..0x16FA9, 0x16FC0..0x16FC3, 0x17004..0x17009, 0x17040..0x17043, 0x40840..0x40847)
             assertTrue("nothing else changed, such as the two player code", changed.all { c -> touched.any { c in it } })
             // The sum as the game takes it at the start.
             var sum = 0
             for (i in 0x200 until 0x100000 step 2) sum = sum + (out[i].toInt() and 0xFF shl 8) + (out[i + 1].toInt() and 0xFF) and 0xFFFF
             assertEquals(sum, (out[0x18E].toInt() and 0xFF shl 8) + (out[0x18F].toInt() and 0xFF))
+        }
+    }
+
+    @Test fun allLinesOfEmeraldHillInANarrowPictureToo() {
+        for (wide in wides) {
+            assertTrue(wide.alwaysChanges)
+            val rom = fakeGame()
+            val out = wide.apply(rom, false)
+            assertEquals(listOf(0xC663), (0x200 until 0x100000).filter { out[it] != rom[it] })
         }
     }
 

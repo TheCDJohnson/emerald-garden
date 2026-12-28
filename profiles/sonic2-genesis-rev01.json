@@ -40,6 +40,8 @@
     },
     "backgroundFollowsIn": ["0x04", "0x05", "0x06", "0x07", "0x0D", "0x0E", "0x0F", "0x10"],
     "patches": [
+      { "name": "last lines of Emerald Hill", "always": true, "find": "323C 000E 32C4 32C3 32C4 32C3 32C4 32C3 4843 D680 D680 D680 4843 51C9", "put": "323C 000F",
+        "why": "the game places only 222 of the 224 lines there, so the bottom two showed the start of the level. One more turn of its last loop places them too" },
       { "name": "objects", "find": "7000 1028 0019 3628 0008 9651", "length": 6,
         "code": "7000 1028 0019 7650 9678 EE00 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
         "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side" },
