@@ -28,6 +28,8 @@ interface LevelActions {
     var touch: Boolean
         get() = false
         set(_) = Unit
+    /** The game's pixels keep their edges. Counts at once. */
+    var sharp: Boolean
     /** How the picture is drawn. Counts at once. */
     var stage: Stage
     /** Null when there is only one screen. */
@@ -58,6 +60,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val slots = SlotsView(context, slotCount, onSlot = actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
+    private val sharp = Ui.button(context, "") { actions.sharp = !actions.sharp; refresh() }
     private val showRate = Ui.button(context, "") { actions.showRate = !actions.showRate; refresh() }
     private val touch = Ui.button(context, "") { actions.touch = !actions.touch; refresh() }
     private val fast = Ui.button(context, "") { actions.fast = !actions.fast; refresh() }
@@ -129,7 +132,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         options.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 7)
-            below(showRate, 7)
+            below(Ui.row(context, sharp, showRate), 7)
             below(Ui.row(context, touch, fast), 7)
             below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
@@ -198,6 +201,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         val on = actions.invincible
         invincible.text = if (on) "Invincible Sonic: on" else "Invincible Sonic: off"
         Ui.choose(invincible, on)
+        sharp.text = if (actions.sharp) "Picture: sharp" else "Picture: smooth"
+        Ui.choose(sharp, actions.sharp)
         showRate.text = if (actions.showRate) "FPS counter: on" else "FPS counter: off"
         Ui.choose(showRate, actions.showRate)
         touch.text = if (actions.touch) "Touch controls: on" else "Touch controls: off"

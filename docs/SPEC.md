@@ -255,6 +255,10 @@ One setting for all games, next to the aspect ratio: Original, 60 or 120. It sta
 - The Chao Garden stays at 60.
 - **No slowdown** (on from the start): the Genesis gets a processor 1.75 times as fast, so a busy level does not slow down as on the real console. The game speed stays the same.
 
+### Sharp or smooth picture
+
+For the Sonic games, with or without the 2.5D look. **Sharp**, from the start, keeps the edges of the game’s pixels: neighbors mix only on the line between them, over less than one pixel of the screen, so all pixels look the same size and scrolling does not shimmer. **Smooth** is a plain, softer stretch. The player changes it under Settings > Graphics or under Options during a level. The picture fills the screen either way.
+
 ### 2.5D graphics
 
 An experiment for the Sonic games, on from the start with a soft blur, shadows and lighting, and with depth off. The player changes it in the settings or under Options during a level. Background blur (off, soft, strong), depth (off, low, high), shadows and lighting each have their own switch. It changes only the picture, works the same in every Sonic game, and keeps everything the player can touch in its exact place.
@@ -265,7 +269,7 @@ An experiment for the Sonic games, on from the start with a soft blur, shadows a
 
 **Touch controls.** Off at first. One setting for both games, in the setup guide, under Settings, and in the options during a level and in the garden. They lie over the game picture, on whichever screen it is: a D-pad, Jump and Start in a level; a stick, A, B, X, Y and Start in the garden, where a drag on a free place turns the camera. They hide while the game loads or the options are open, and a gamepad keeps working beside them. With one screen, the Options button moves away from the thumb while they are on: beside Start in a level, to the middle of the bottom edge in the garden.
 
-The second screen has an Options page during a level: swap screens, the 2.5D graphics, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
+The second screen has an Options page during a level: swap screens, the 2.5D graphics, a sharp or smooth picture, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 
 ## Updates
 
@@ -300,7 +304,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
   - **Character**: Sonic, Tails, Knuckles, Amy, Tikal, Shadow, Rouge, Eggman, Metal Sonic or Chaos. The app remembers the choice and gives the garden menus that character's color. The four walkers are left out, because the game cannot bring them into Chao World.
   - **Jukebox**: any of SA2B's 156 songs in the lobby and the gardens, or the garden's own music. The app remembers the choice.
   - **Chao settings**: make all chao hungry, or wake all chao and take away their need for sleep. For testing, children can grow up 5 or 20 times as fast.
-  - **Graphics**: a Low, Medium or High preset. Each has its own resolution (1x to 4x), anti-aliasing (off, FXAA, MSAA 2x or 4x, SSAA 4x), shadow resolution (1x to 8x) and depth of field (off, soft, strong). The player can change any of them, and each preset remembers it. Low is the console's own picture. It starts at Medium, with a soft depth of field. Changes show at once.
+  - **Graphics**: a Low, Medium or High preset. Each has its own resolution (1x to 4x), anti-aliasing (off, FXAA, MSAA 2x or 4x, SSAA 4x), shadow resolution (1x to 8x) and depth of field (off, soft, strong). The player can change any of them, and each preset remembers it. Low is the console's own picture. It starts at Medium. Depth of field is off in every preset until the player turns it on. Changes show at once.
   - **Swap screens** and the details of the visit.
 - The Chao Garden choice needs only the SA2B disc, so it works before any Sonic game is added.
 

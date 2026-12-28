@@ -32,8 +32,8 @@ object Core {
     external fun frame(buttons: Int, quiet: Boolean): Int
     private external fun poke(address: Int, value: Int, size: Int)
     external fun surface(surface: Surface?)
-    /** How the picture is drawn, see [Stage]. When it returns true, the picture needs a new surface first. */
-    external fun effects(on: Boolean, blur: Int, depth: Int, shadows: Boolean, light: Boolean): Boolean
+    /** How the picture is drawn: with [sharp] pixels or smooth ones, and see [Stage]. When it returns true, the picture needs a new surface first. */
+    external fun effects(sharp: Boolean, on: Boolean, blur: Int, depth: Int, shadows: Boolean, light: Boolean): Boolean
     /** Why the device cannot do [effects], or null. */
     external fun effectsProblem(): String?
     external fun audio(on: Boolean)

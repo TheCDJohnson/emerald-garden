@@ -46,7 +46,7 @@ writes the name of another song there and sets mode 0. Names come from the game'
 | --- | --- | --- | --- | --- |
 | Low, the console's own picture | 1x | Off | 1x | Off |
 | Medium | 2x | FXAA | 2x | Off |
-| High | 3x | MSAA 4x | 4x | Soft |
+| High | 3x | MSAA 4x | 4x | Off |
 
 - A change counts at once, and each preset remembers its own. Dolphin builds its shaders again after a change of MSAA or SSAA, so the picture can halt.
 - Resolution and anti-aliasing are Dolphin's own settings. Shadows and depth of field are in `garden/patches/dolphin.patch`.

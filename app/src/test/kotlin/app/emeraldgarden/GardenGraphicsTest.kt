@@ -18,8 +18,8 @@ class GardenGraphicsTest {
         assertFalse(back.with(Preset.MEDIUM.own).custom)
     }
 
-    @Test fun `it starts at medium with a soft depth of field, also after nonsense`() {
-        for (saved in listOf(null, "", "ULTRA", "MEDIUM=9,OFF,1,OFF", "MEDIUM;MEDIUM=1,OFF")) assertEquals(saved, Look(2, Smoothing.FXAA, 2, Blur.SOFT), GardenGraphics.of(saved).look)
+    @Test fun `it starts at medium without depth of field, also after nonsense`() {
+        for (saved in listOf(null, "", "ULTRA", "MEDIUM=9,OFF,1,OFF", "MEDIUM;MEDIUM=1,OFF")) assertEquals(saved, Look(2, Smoothing.FXAA, 2, Blur.OFF), GardenGraphics.of(saved).look)
     }
 
     private fun focus(eye: List<Float>, player: Int = 0x81000000.toInt()): Float {

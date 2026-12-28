@@ -147,6 +147,7 @@ class HomeActivity : Activity() {
     private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var screens: List<Pair<String, TextView>>
     private lateinit var screensText: TextView
+    private lateinit var pixels: List<Pair<Boolean, TextView>>
     private lateinit var touches: List<Pair<Boolean, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
     private lateinit var update: UpdatePage
@@ -182,6 +183,9 @@ class HomeActivity : Activity() {
         }
         screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
             how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }.apply { textSize = 12f; setPadding(Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 9)) }
+        }
+        pixels = listOf(true to "Sharp", false to "Smooth").map { (on, name) ->
+            on to Ui.button(this, name) { App.sharp(this, on); refresh() }
         }
         touches = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { App.touch(this, on); refresh() }
@@ -253,7 +257,8 @@ class HomeActivity : Activity() {
             listOf(part("Screens", screensText, options(screens), Ui.accent),
                 part("Aspect ratio", says("For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides."), options(pictures), Ui.accent),
                 part("Frame rate", says("For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60."), options(rates), Ui.accent)),
-            listOf(part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.accent),
+            listOf(part("Picture", says("For the Sonic games. Sharp keeps the edges of every pixel. Smooth blends them, like an old TV."), options(pixels), Ui.accent),
+                part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.accent),
                 part("Chao Garden", says("Its graphics have their own page: visit the garden and open Settings, then Graphics."), null, Ui.accent)))
         val inputPage = group("Input",
             listOf(part("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches), Ui.accent)),
@@ -737,6 +742,7 @@ class HomeActivity : Activity() {
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
         }
         setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this))
+        pixels.forEach { (on, view) -> Ui.choose(view, on == App.sharp(this)) }
         touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
         stage.show()
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }

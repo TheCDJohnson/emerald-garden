@@ -13,6 +13,7 @@ struct stage_look {
     int depth;    // of the level: 0 flat, 1 a little, 2 deep
     int shadows;
     int light;
+    bool sharp;   // the edges of the game's pixels, whatever the rest is
     float much;   // from 0, flat, to 1, all of the above
 };
 

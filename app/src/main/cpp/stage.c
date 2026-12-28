@@ -101,8 +101,19 @@ static const char *STAGE = HEAD
     "}\n";
 
 static const char *COPY = HEAD
-    "uniform sampler2D from; uniform vec2 turn;\n" // turn.y is 1 to put the first line at the top of the window
-    "void main() { color = vec4(texture(from, vec2(uv.x, turn.y > 0.5 ? 1.0 - uv.y : uv.y)).rgb, 1.0); }\n";
+    "uniform sampler2D from; uniform vec2 turn, game, window; uniform float sharp;\n" // turn.y is 1 to put the first line at the top of the window
+    "void main() {\n"
+    "  vec2 at = vec2(uv.x, turn.y > 0.5 ? 1.0 - uv.y : uv.y);\n"
+    // The window is seldom a whole number of times as large as the game's picture. Pixels of different sizes would shimmer as the
+    // level moves, and a plain stretch is soft. So everything keeps its place, and two neighbors mix only on the line between
+    // them, over two thirds of a pixel of the screen.
+    "  if (sharp > 0.5) {\n"
+    "    vec2 fine = vec2(textureSize(from, 0)) / game, p = at * game, seam = floor(p + 0.5), d = p - seam;\n"
+    "    vec2 mixed = clamp(d * window / game * 1.5, -0.5, 0.5) / fine;\n"
+    "    at = mix(p, seam + mixed, vec2(lessThan(abs(d), 0.5 / fine + 0.0001))) / game;\n"
+    "  }\n"
+    "  color = vec4(texture(from, at).rgb, 1.0);\n"
+    "}\n";
 
 struct target { GLuint texture, frame; int w, h; };
 static GLuint blur, mask, glow, stage, copy, nothing;
@@ -256,5 +267,8 @@ void stage_draw(const struct stage_picture *p, const struct stage_look *look, in
     glUseProgram(copy);
     textures(&last, 1);
     glUniform2f(glGetUniformLocation(copy, "turn"), 0, 1);
+    glUniform2f(glGetUniformLocation(copy, "game"), (float)p->w, (float)p->h);
+    glUniform2f(glGetUniformLocation(copy, "window"), (float)out_w, (float)out_h);
+    glUniform1f(glGetUniformLocation(copy, "sharp"), look->sharp);
     draw();
 }

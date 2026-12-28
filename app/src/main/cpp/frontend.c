@@ -236,7 +236,7 @@ static bool audio_flush(void) {
     return paced;
 }
 
-// ---- the graphics chip, only for the 2.5D look ----
+// ---- the graphics chip, for the 2.5D look and for sharp pixels ----
 
 static enum { FRESH, BY_HAND, BY_CHIP } window_use; // a window belongs to whoever draws in it first, until there is a new one
 static EGLDisplay chip = EGL_NO_DISPLAY;
@@ -309,7 +309,7 @@ static void show(const struct picture *p) {
     const unsigned frame_w = p->w, frame_h = p->h;
     pthread_mutex_lock(&window_lock);
     if (window && window_use == FRESH) {
-        window_use = staged && !chip_failed && chip_start() ? BY_CHIP : BY_HAND;
+        window_use = (staged || looks.sharp) && !chip_failed && chip_start() ? BY_CHIP : BY_HAND;
     }
     if (window && window_use == BY_CHIP) {
         if (chip_show(p)) shown++;
@@ -564,17 +564,17 @@ JNI(void, surface)(JNIEnv *e, jobject o, jobject surface) {
     pthread_mutex_unlock(&window_lock);
 }
 
-// The 2.5D look: on, blur, depth, shadows, light. Counts at once, but when the answer is true, only in a new window.
-JNI(jboolean, effects)(JNIEnv *e, jobject o, jboolean on, jint blur, jint depth, jboolean shadows, jboolean light) {
+// How the picture is drawn: sharp pixels, then the 2.5D look: on, blur, depth, shadows, light. Counts at once, but when the answer is true, only in a new window.
+JNI(jboolean, effects)(JNIEnv *e, jobject o, jboolean sharp, jboolean on, jint blur, jint depth, jboolean shadows, jboolean light) {
     pthread_mutex_lock(&window_lock);
-    looks = (struct stage_look){blur, depth, shadows, light};
+    looks = (struct stage_look){blur, depth, shadows, light, sharp};
     staged = on && !chip_failed;
-    bool wrong = window && window_use != FRESH && staged && window_use == BY_HAND;
+    bool wrong = window && (staged || sharp) && !chip_failed && window_use == BY_HAND;
     pthread_mutex_unlock(&window_lock);
     return wrong;
 }
 
-// For the report: why the 2.5D look does not work here, or NULL.
+// For the report: why neither the 2.5D look nor sharp pixels work here, or NULL.
 JNI(jstring, effectsProblem)(JNIEnv *e, jobject o) { return chip_failed ? (*e)->NewStringUTF(e, chip_said) : NULL; }
 
 JNI(void, audio)(JNIEnv *e, jobject o, jboolean on) {

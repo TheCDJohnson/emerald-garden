@@ -35,6 +35,9 @@ object App {
     /** Whether there are buttons on the glass, over the games. */
     fun touch(c: Context) = prefs(c).getBoolean("touch", false)
     fun touch(c: Context, on: Boolean) = prefs(c).edit().putBoolean("touch", on).apply()
+    /** Whether the Sonic games keep the edges of their pixels, in place of a smooth picture. */
+    fun sharp(c: Context) = prefs(c).getBoolean("sharp", true)
+    fun sharp(c: Context, on: Boolean) = prefs(c).edit().putBoolean("sharp", on).apply()
     /** The 2.5D look of the Sonic games. */
     fun stage(c: Context) = Stage.of(prefs(c).getString("stage", null))
     fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()

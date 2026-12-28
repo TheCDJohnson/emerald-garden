@@ -317,8 +317,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override var touch: Boolean by ::touching
     override var stage: Stage
         get() = App.stage(this)
-        set(new) { App.stage(this, new); if (draw(new)) { if (waits) renew = true else view?.renew() } }
-    private fun draw(s: Stage) = Core.effects(s.on, s.blur, s.depth, s.shadows, s.light)
+        set(new) { App.stage(this, new); redraw() }
+    override var sharp: Boolean
+        get() = App.sharp(this)
+        set(on) { App.sharp(this, on); redraw() }
+    private fun redraw() { if (draw(stage)) { if (waits) renew = true else view?.renew() } }
+    private fun draw(s: Stage) = Core.effects(sharp, s.on, s.blur, s.depth, s.shadows, s.light)
     override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
     override var resume: (() -> Unit)? = null
@@ -328,7 +332,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val s = status ?: return
         val g = game ?: return
         reported = SystemClock.uptimeMillis()
-        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
+        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nPixels: ${if (sharp) "sharp" else "smooth"}\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {

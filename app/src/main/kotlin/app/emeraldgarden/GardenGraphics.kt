@@ -34,8 +34,8 @@ data class Look(val resolution: Int, val smoothing: Smoothing, val shadows: Int,
 enum class Preset(val title: String, val own: Look) {
     /** The console's own picture. */
     LOW("Low", Look(1, Smoothing.OFF, 1, Blur.OFF)),
-    MEDIUM("Medium", Look(2, Smoothing.FXAA, 2, Blur.SOFT)),
-    HIGH("High", Look(3, Smoothing.MSAA4, 4, Blur.SOFT)),
+    MEDIUM("Medium", Look(2, Smoothing.FXAA, 2, Blur.OFF)),
+    HIGH("High", Look(3, Smoothing.MSAA4, 4, Blur.OFF)),
 }
 
 /** The chosen preset, and what the player made of each of them. */

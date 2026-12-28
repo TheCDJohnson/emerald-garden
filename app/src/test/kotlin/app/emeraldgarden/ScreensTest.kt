@@ -89,6 +89,7 @@ class ScreensTest {
         override val playing = true
         override var showRate = true
         override var fast = true
+        override var sharp = true
         override var stage = Stage(on = true)
         override val swapScreens = {}
         override fun home() = Unit
@@ -448,7 +449,7 @@ class ScreensTest {
         page("garden-graphics", Doors(Hero.TAILS)) { press(it, "Graphics") }
         val doors = Doors(Hero.KNUCKLES)
         page("garden-graphics-high", doors) { press(it, "Graphics"); press(it, "High"); press(it, "SSAA 4x") }
-        assertEquals("High, changed (3x, SSAA 4x, shadows 4x, depth of field soft)", doors.graphics.toString())
+        assertEquals("High, changed (3x, SSAA 4x, shadows 4x, depth of field off)", doors.graphics.toString())
         page("garden-heroes", Doors()) { press(it, "Character") }
         for (hero in listOf(Hero.METAL, Hero.AMY)) page("garden-hero-${hero.id.replace(' ', '-')}", Doors(Hero.TIKAL)) { panel ->
             press(panel, "Character")
