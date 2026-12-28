@@ -38,6 +38,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var engine: Engine? = null
     private var panel: LevelPanel? = null
     private var cover: LoadingCover? = null
+    private var bar: SlotsView? = null
+    /** The act whose items are in it. */
+    private var barAct: String? = null
     private var status: LevelStatus? = null
     private var end: EndPage? = null
     private var endSince = 0L
@@ -132,6 +135,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         showRate()
     }
 
+    /** On one screen the items lie along the bottom of the game. */
+    override fun bar(context: Context) = SlotsView(context, config.slots, bar = true, onSlot = null).also { it.alpha = 0.9f; bar = it; barAct = null; status?.let(::fillBar) }
+    private fun fillBar(s: LevelStatus) {
+        bar?.show(s.slots, animate = s.act.key == barAct && s.phase == LevelPhase.PLAYING)
+        barAct = s.act.key
+    }
+
     private fun showRate() {
         rateText?.visibility = if (showRate) View.VISIBLE else View.GONE
         rateSince = 0
@@ -189,7 +199,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         status = s
         panel?.show(s)
         playable = s.phase == LevelPhase.PLAYING
-        one?.run { ready = s.phase == LevelPhase.PLAYING; say("${s.slots.size}/${config.slots}") }
+        one?.ready = s.phase == LevelPhase.PLAYING
+        fillBar(s)
         if (changed && s.phase != LevelPhase.PLAYING && end == null) closeMenu()
         if (!changed) {
             // The report has to be there when the process ends without a word.
@@ -354,14 +365,16 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         press()
     }
 
+    override fun flipOptions() { panel?.flipOptions() }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (end == null && select(event)) return true
         val bit = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> PAD_SOUTH
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_X -> PAD_EAST
             KeyEvent.KEYCODE_BUTTON_X -> PAD_WEST
             KeyEvent.KEYCODE_BUTTON_Y -> PAD_NORTH
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_ENTER -> PAD_START
-            KeyEvent.KEYCODE_BUTTON_SELECT -> PAD_SELECT
             KeyEvent.KEYCODE_DPAD_UP -> PAD_UP
             KeyEvent.KEYCODE_DPAD_DOWN -> PAD_DOWN
             KeyEvent.KEYCODE_DPAD_LEFT -> PAD_LEFT
@@ -410,7 +423,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         // Bits are libretro's joypad button numbers.
         private const val PAD_SOUTH = 1 shl 0
         private const val PAD_WEST = 1 shl 1
-        private const val PAD_SELECT = 1 shl 2
         private const val PAD_START = 1 shl 3
         private const val PAD_UP = 1 shl 4
         private const val PAD_DOWN = 1 shl 5

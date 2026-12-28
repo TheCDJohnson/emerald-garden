@@ -61,8 +61,8 @@ class TouchPad(context: Context, private val garden: Boolean, private val onTouc
     fun release() { fingers.clear(); tell() }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
-        val r = minOf(72 * d, h * 0.2f, w * 0.15f)
-        val gap = 14 * d
+        val r = size(d, w, h)
+        val gap = GAP * d
         stickR = r
         stickX = gap + r
         stickY = h - gap - r
@@ -169,5 +169,16 @@ class TouchPad(context: Context, private val garden: Boolean, private val onTouc
     private fun outline(color: Int) { paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = shade(color, 170) }
     private fun shade(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
-    private companion object { val REST = 0f to 0f }
+    companion object {
+        private val REST = 0f to 0f
+        private const val GAP = 14
+        private fun size(d: Float, w: Int, h: Int) = minOf(72 * d, h * 0.2f, w * 0.15f)
+
+        /** How much of the bottom edge the controls of a level take, at the left and at the right. */
+        fun room(c: Context, w: Int, h: Int): Pair<Int, Int> {
+            val d = c.resources.displayMetrics.density
+            val r = size(d, w, h)
+            return ((GAP + 6) * d + r * 2).toInt() to ((GAP + 6) * d + r * 1.43f).toInt()
+        }
+    }
 }

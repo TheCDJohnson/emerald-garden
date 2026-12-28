@@ -476,7 +476,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (new.tilt != old.tilt) camera.tilt = -new.tilt
     }
 
+    override fun flipOptions() { panel?.flipOptions() }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (select(event)) return true
         val control = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> 0
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_X -> 1

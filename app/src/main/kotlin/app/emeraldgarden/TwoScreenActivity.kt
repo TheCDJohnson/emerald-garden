@@ -48,8 +48,10 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         set(value) { field = value; App.touch(this, value); showPad() }
 
     protected abstract fun panel(context: Context, canSwap: Boolean): View
-    /** Something small for the top right corner of the game on a device with one screen, or null. */
+    /** Something small for the top left corner of the game on a device with one screen, or null. */
     protected open fun corner(context: Context): View? = null
+    /** Something for the bottom edge of the game on a device with one screen, or null. */
+    protected open fun bar(context: Context): View? = null
     /** The touch controls are those of the garden, not of a level. */
     protected abstract val inGarden: Boolean
     /** What the fingers hold on the touch controls. */
@@ -96,7 +98,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         val other = SecondScreen.wanted(this)
         if (other == null) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            one = OneScreen(this, game(this), corner(this), panel(OneScreen.panelContext(this), false), ::openMenu, ::closeMenu)
+            one = OneScreen(this, game(this), corner(this), bar(this), panel(OneScreen.panelContext(this), false), ::openMenu, ::closeMenu)
             setContentView(one)
         } else {
             val onOther: (Context) -> View = { if (swapped) game(it) else panel(it, true) }
@@ -127,6 +129,20 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         one?.close()
         showPad()
         onMenu(false)
+    }
+
+    /** Turns the panel on its own screen to the options, or back. */
+    protected abstract fun flipOptions()
+
+    /** Select brings the options and puts them away again. True when [event] was about it. */
+    protected fun select(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BUTTON_SELECT) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) when {
+            one == null -> flipOptions()
+            menuOpen -> closeMenu()
+            one?.ready == true -> openMenu()
+        }
+        return true
     }
 
     /** What the buttons do while the panel lies over the game: B closes it. */

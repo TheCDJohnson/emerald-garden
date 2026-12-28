@@ -107,6 +107,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+            if (actions.resume != null) below(SelectHint(context), 3)
         }
         settings.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Settings", 26f, Ui.accent, true), 0) }, 0)
@@ -116,7 +117,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, touch), 10)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 12)
+            below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 10)
+            below(SelectHint(context), 3)
         }
         details.apply {
             below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
@@ -149,6 +151,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         page.setPadding(pad, pad, pad, pad)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
+
+    /** From the visit to the settings, and from any page back to it. Not while the garden loads. */
+    fun flipOptions() { if (!locked) turn(if (visit.visibility == VISIBLE) settings else visit) }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }

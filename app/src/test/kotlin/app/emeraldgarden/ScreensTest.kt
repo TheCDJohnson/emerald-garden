@@ -38,6 +38,8 @@ class ScreensTest {
     private val config = HaulConfig(File("../config/haul.json").readText())
     private val profile = Profile(File("../profiles/sonic2-genesis-rev00.json").readText())
 
+    @org.junit.Before fun aController() { SelectHint.controller = { true } }
+
     private fun screen(size: Size, name: String, settle: Boolean = true, make: (Activity) -> View) {
         RuntimeEnvironment.setQualifiers("w${(size.width / size.density).toInt()}dp-h${(size.height / size.density).toInt()}dp-${(size.density * 160).toInt()}dpi")
         val host = Robolectric.buildActivity(Activity::class.java).setup().get()
@@ -188,6 +190,29 @@ class ScreensTest {
         }
     }
 
+    @Test fun selectTurnsToTheOptions() = screen(bottom, "select") { c ->
+        fun shown(panel: ViewGroup, text: String) = ArrayList<View>().also { panel.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.any { v -> generateSequence(v) { it.parent as? View }.takeWhile { it !== panel }.all { it.visibility == View.VISIBLE } }
+        val garden = GardenPanel(c, 0, Doors())
+        garden.flipOptions()
+        assertFalse("not while it loads", shown(garden, "Jukebox"))
+        garden.show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, ""))
+        garden.flipOptions()
+        assertTrue(shown(garden, "Jukebox") && shown(garden, "Press Select"))
+        garden.flipOptions()
+        assertFalse(shown(garden, "Jukebox"))
+        SelectHint.controller = { false }
+        assertEquals("nothing without a controller", "", SelectHint(c).text.toString())
+        val level = LevelPanel(c, config.slots, actions).apply { show(level(slots())) }
+        level.flipOptions()
+        assertTrue(shown(level, "No slowdown:"))
+        level.flipOptions()
+        assertFalse(shown(level, "No slowdown:"))
+        level.end(EndPage("Game over", "", listOf("Try again" to {})))
+        level.flipOptions()
+        assertTrue("not after the level", shown(level, "Try again"))
+        level
+    }
+
     /** While the garden loads, a touch must not reach anything on the second screen. */
     @Test fun gardenLocksWhileItLoads() = screen(bottom, "garden-locked", settle = false) { c ->
         GardenPanel(c, 0, Doors()).apply {
@@ -226,8 +251,8 @@ class ScreensTest {
         class AloneInside(val done: () -> Unit) : GardenActions by Doors() { override val swapScreens = null; override val resume = done }
         fun one(name: String, corner: (Activity) -> View?, panel: (android.content.Context, () -> Unit) -> View, then: (OneScreen) -> Unit) = screen(size, name) { c ->
             lateinit var all: OneScreen
-            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), panel(OneScreen.panelContext(c)) { all.close() }, { all.open() }, { all.close() })
-            all.also { it.ready = true; it.showCorner = true; it.say("6/10"); then(it) }
+            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), if (name.startsWith("one-level")) SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots().take(8)) } else null, panel(OneScreen.panelContext(c)) { all.close() }, { all.open() }, { all.close() })
+            all.also { it.ready = true; it.showCorner = true; then(it) }
         }
         val tally = { c: Activity -> Ui.slab(c) { addView(Tally(c).apply { show(250, 99_999) }) } }
         val sonic = { c: android.content.Context, done: () -> Unit -> LevelPanel(c, config.slots, Alone(done)).apply { tally(250, 99_999); show(level(slots())) } }
@@ -248,7 +273,7 @@ class ScreensTest {
     @Test fun touchControls() = (sizes + single).forEach { size ->
         for (inside in listOf(false, true)) screen(size, if (inside) "touch-garden" else "touch-level") { c ->
             val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside) {}) }
-            OneScreen(c, game, null, View(c), {}, {}).apply { between = true; ready = true; if (!inside) say("10/10") }
+            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), {}, {}).apply { between = true; ready = true }
         }
     }
 

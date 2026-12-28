@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.BounceInterpolator
+import android.view.animation.OvershootInterpolator
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.Slot
 import app.emeraldgarden.haul.nextOut
@@ -80,10 +81,10 @@ class SlotChange(before: List<Slot>, now: List<Slot>) {
     val secured: Set<Int> = now.indices.filter { i -> now[i].banked && before.getOrNull(i)?.let { it.serial == now[i].serial && !it.banked } == true }.toSet()
 }
 
-/** The item slots. A lock marks a locked one, and orange the one that the next drop replaces. They sit in one row or in two, whichever makes them larger. New drops fall in from the top, and a death scatters what was not safe. */
+/** The item slots. A lock marks a locked one, and orange the one that the next drop replaces. They sit in one row or in two, whichever makes them larger. New drops fall in from the top, and a death scatters what was not safe. As a small [bar] over the game they have finer lines, and new drops pop up from below. */
 @SuppressLint("ViewConstructor")
-class SlotsView(context: Context, private val count: Int, private val onSlot: ((Int) -> Unit)?) : View(context) {
-    private val density = resources.displayMetrics.density
+class SlotsView(context: Context, private val count: Int, private val bar: Boolean = false, private val onSlot: ((Int) -> Unit)?) : View(context) {
+    private val density = resources.displayMetrics.density * if (bar) 0.55f else 1f
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * density }
     private val shackle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ink }
@@ -95,7 +96,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
     private val flying = ArrayList<Flying>()
     private val landing = HashMap<Int, Long>()
     private val secured = HashMap<Int, Long>()
-    private val bounce = BounceInterpolator()
+    private val bounce = if (bar) OvershootInterpolator(2.5f) else BounceInterpolator()
 
     init { minimumHeight = (112 * density).toInt() }
 
@@ -140,7 +141,7 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
 
     override fun onDraw(c: Canvas) {
         val now = SystemClock.uptimeMillis()
-        val out = if (onSlot != null) slots.nextOut(count) else null
+        val out = if (onSlot != null || bar) slots.nextOut(count) else null
         for (i in 0 until count) {
             place(i)
             box.inset(2 * density, 2 * density)
@@ -177,7 +178,8 @@ class SlotsView(context: Context, private val count: Int, private val onSlot: ((
             val slot = slots.getOrNull(i) ?: continue
             place(i)
             val goal = box.centerY()
-            ItemArt.draw(c, slot.item, box.centerX(), goal - (top + goal + box.height()) * (1 - bounce.getInterpolation(t.coerceIn(0f, 1f))), box.width() * 0.64f)
+            val from = if (bar) box.height() * 1.6f else -(top + goal + box.height())
+            ItemArt.draw(c, slot.item, box.centerX(), goal + from * (1 - bounce.getInterpolation(t.coerceIn(0f, 1f))), box.width() * 0.64f)
         }
         if (landing.isNotEmpty() || flying.isNotEmpty() || secured.isNotEmpty()) postInvalidateOnAnimation()
         else if (Ui.moving && isShown && slots.any { ItemArt.sparkles(it.item) }) postInvalidateDelayed(ItemArt.TWINKLE_EVERY)

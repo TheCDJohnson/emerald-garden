@@ -13,7 +13,7 @@ import android.widget.FrameLayout
  * panel that a second screen would show, which comes over the game. On a wide screen it leaves some of the game free.
  */
 @SuppressLint("ViewConstructor")
-class OneScreen(context: Context, game: View, corner: View?, private val panel: View, private val onOpen: () -> Unit, private val onOutside: () -> Unit) : FrameLayout(context) {
+class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val onOpen: () -> Unit, private val onOutside: () -> Unit) : FrameLayout(context) {
     private val button = Ui.button(context, "Options") { onOpen() }.apply {
         textSize = 13f
         minHeight = Ui.dp(context, 48)
@@ -29,7 +29,13 @@ class OneScreen(context: Context, game: View, corner: View?, private val panel: 
         set(value) {
             if (field == value) return
             field = value
-            button.layoutParams = (button.layoutParams as LayoutParams).apply { gravity = Gravity.BOTTOM or if (value) Gravity.CENTER_HORIZONTAL else Gravity.END }
+            button.layoutParams = (button.layoutParams as LayoutParams).apply {
+                val gap = Ui.dp(context, 10)
+                // The bar has the bottom edge, so with both the button goes beside Start at the top.
+                val high = value && bar != null
+                gravity = (if (high) Gravity.TOP else Gravity.BOTTOM) or if (value) Gravity.CENTER_HORIZONTAL else Gravity.END
+                setMargins(if (high) Ui.dp(context, 84) else gap, if (high) Ui.dp(context, 2) else gap, if (high) 0 else gap, gap)
+            }
         }
     val isOpen get() = panel.visibility == VISIBLE
     /** The button can be pressed: there is a game to come back to. */
@@ -42,17 +48,12 @@ class OneScreen(context: Context, game: View, corner: View?, private val panel: 
     init {
         val gap = Ui.dp(context, 10)
         addView(game, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
+        if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(gap, gap, gap, gap) })
+        if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = Ui.dp(context, 8) })
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
         addView(outside, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.END))
         close()
-    }
-
-    /** A few words on the button before its name. */
-    fun say(words: String?) {
-        val text = if (words == null) "Options" else "$words  Options"
-        if (button.text.toString() != text) button.text = text
     }
 
     /** Brings the panel, over the [whole] screen or beside some of the game. */
@@ -77,6 +78,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val panel: 
 
     private fun refresh() {
         button.visibility = if (ready && !isOpen) VISIBLE else GONE
+        bar?.visibility = if (ready && !isOpen) VISIBLE else GONE
         corner?.visibility = if (showCorner) VISIBLE else GONE
         outside.visibility = if (isOpen) VISIBLE else GONE
     }
@@ -86,13 +88,22 @@ class OneScreen(context: Context, game: View, corner: View?, private val panel: 
         val h = MeasureSpec.getSize(heightSpec)
         // As wide as the Thor's second screen is for its height, which the pages are made for.
         panel.layoutParams.width = if (whole || w <= h * 1.45f) w else h * 1240 / 1080
+        bar?.layoutParams?.let { it as LayoutParams }?.run {
+            // Clear of the touch controls, or else of the button and of the lives that the games show at the left.
+            val side = if (between) TouchPad.room(context, w, h) else maxOf(Ui.dp(context, 98), w / 5).let { it to it }
+            width = (w - side.first - side.second).coerceAtLeast(0)
+            leftMargin = side.first
+            // One row of ten, or two of five where they would get too small to see.
+            val one = width / (10 + Slab.SLANT)
+            height = if (one >= Ui.dp(context, 26)) minOf(one, Ui.dp(context, 46).toFloat()).toInt() else minOf(width / (5 + 2 * Slab.SLANT), Ui.dp(context, 36).toFloat()).toInt() * 2
+        }
         super.onMeasure(widthSpec, heightSpec)
     }
 
     companion object {
-        // The size of the Thor's second screen, the smallest that the pages fit on.
+        // The size of the Thor's second screen, the smallest that the pages fit on, and a line more for the word about Select.
         private const val WIDTH = 472
-        private const val HEIGHT = 411
+        private const val HEIGHT = 431
 
         /** [host], or on a screen too small for the panel's pages one that draws them smaller. */
         fun panelContext(host: Context): Context {

@@ -53,7 +53,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val track = ProgressTrack(context)
     private val count = Ui.text(context, "", 15f, Ui.dim)
     private val cheating = Ui.text(context, "\u2605", 20f, Ui.warn, true).apply { contentDescription = "Invincible" }
-    private val slots = SlotsView(context, slotCount, actions::lockItem)
+    private val slots = SlotsView(context, slotCount, onSlot = actions::lockItem)
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
     private val showRate = Ui.button(context, "") { actions.showRate = !actions.showRate; refresh() }
@@ -73,7 +73,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
     private val endText = Ui.text(context, "", 14f, Ui.dim)
-    private val endSlots = SlotsView(context, slotCount, null)
+    private val endSlots = SlotsView(context, slotCount, onSlot = null)
     private val machine = MachineWindow(context, ::prize)
     private val prizeText = Ui.text(context, "", 12f, Ui.ink).apply { gravity = Gravity.CENTER; setLines(3) }
     private lateinit var prizeSlab: View
@@ -115,7 +115,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             }.also { hud = it }, 5)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(levelButtons, 6)
-            actions.resume?.let { below(Ui.button(context, "Resume", true, it), 4) }
+            actions.resume?.let { below(Ui.button(context, "Resume", true, it), 4); below(SelectHint(context), 3) }
         }
         cheats.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0) }, 0)
@@ -126,12 +126,13 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         }
         options.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 10)
-            below(showRate, 10)
-            below(Ui.row(context, touch, fast), 10)
-            below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 16f, Ui.dim), 0) }, 10)
+            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 7)
+            below(showRate, 7)
+            below(Ui.row(context, touch, fast), 7)
+            below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
+            below(Ui.button(context, "Back to the level", true) { turn(level) }, 7)
+            below(SelectHint(context), 3)
         }
         look.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "2.5D graphics", 26f, Ui.accent, true), 0); below(Ui.text(context, "An experiment. It changes only the picture.", 14f, Ui.dim), 0) }, 0)
@@ -156,6 +157,9 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     }
 
     private fun show(page: View) { for (p in listOf(level, cheats, options, look, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+
+    /** From the level to its options, and from any of its pages back to it. Not after the level. */
+    fun flipOptions() { if (end.visibility != VISIBLE) turn(if (level.visibility == VISIBLE) options else level) }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View) = wipe.over { show(page); if (page === level) enter() }
