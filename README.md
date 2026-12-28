@@ -4,11 +4,14 @@
 
 <h3>Classic Sonic, with a garden to come home to.</h3>
 
+<p>Emerald Garden is a mashup for dual-screen Android handhelds. Play Sonic 1, 2 and 3 on the top screen while items fill up the bottom one, then bring them home to your Chao Garden in Sonic Adventure 2: Battle.</p>
+
+<p><b>100% free and open source. No ads. No accounts. No tracking. No game files included.</b></p>
+
 <p>
-  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&label=Download&color=1e9e5c" alt="Download the latest version"></a>
-  <a href="https://discord.gg/64fM2rACRE"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
-  <a href="https://www.youtube.com/@CDsRetroCorner"><img src="https://img.shields.io/badge/YouTube-CD's_Retro_Corner-d61822?style=for-the-badge&logo=youtube&logoColor=white" alt="CD's Retro Corner on YouTube"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-11111c?style=for-the-badge" alt="GPLv3"></a>
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&logo=android&logoColor=white&label=Download%20APK&labelColor=555555&color=1e9e5c" alt="Download the latest APK"></a>
+  <a href="https://discord.gg/64fM2rACRE"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=555555" alt="Join us on Discord"></a>
+  <a href="https://www.youtube.com/@CDsRetroCorner"><img src="https://img.shields.io/badge/YouTube-Watch-d61822?style=for-the-badge&logo=youtube&logoColor=white&labelColor=555555" alt="CD's Retro Corner on YouTube"></a>
 </p>
 
 <p>
@@ -21,9 +24,6 @@
 </p>
 
 </div>
-
-Emerald Garden is a free, open-source mashup for dual-screen Android handhelds. Play Sonic 1, 2 and 3 on the top screen while items fill up the
-bottom one. Clear the level, and everything you kept goes home to your Chao Garden in Sonic Adventure 2: Battle.
 
 > **This is a beta.** It is made for and tested on the AYN Thor. Other devices with two screens may work, but are not tested yet.
 
