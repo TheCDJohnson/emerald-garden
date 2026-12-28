@@ -21,6 +21,7 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
     private val name = Ui.text(context, "", 20f, Ui.ink, true).apply { maxLines = 1 }
     private val where = Ui.text(context, "", 14f, Ui.dim).apply { maxLines = 1 }
     private val face = ImageView(context).apply { setImageResource(R.drawable.chao) }
+    private val words = LinearLayout(context).apply { orientation = VERTICAL; below(name, 0); below(where, 0) }
     private val life = LifeBar(context)
     private val stats = StatsView(context)
     private val more = LifeView(context)
@@ -35,7 +36,6 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
         val pad = Ui.dp(context, 10)
         setPadding(pad + pad / 2, pad, pad + pad / 2, pad)
         Ui.paint(this, Ui.background, Ui.accent)
-        val words = LinearLayout(context).apply { orientation = VERTICAL; below(name, 0); below(where, 0) }
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(face, LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)))
@@ -77,6 +77,8 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
         life.visibility = flip.visibility
         val showsLife = lives && known != null
         stats.visibility = if (showsLife) View.GONE else if (chao != null) View.VISIBLE else View.INVISIBLE
+        // Without the face the name stands on the line of everything below it.
+        (words.layoutParams as LayoutParams).marginStart = if (face.visibility == View.GONE) 0 else Ui.dp(context, 10)
         more.visibility = if (showsLife) View.VISIBLE else View.GONE
         val n = news
         name.text = if (chao != null) chao.name.ifEmpty { "No name yet" } else if (n?.known == false) "Could not read your chao" else if (n == null) "Your chao" else "No chao yet"

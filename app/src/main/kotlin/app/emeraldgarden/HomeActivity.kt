@@ -76,8 +76,7 @@ private class Bucket(context: Context, icon: Int, private val label: String, col
         orientation = VERTICAL
         gravity = Gravity.CENTER
         Ui.paint(this, Ui.background)
-        // The words stay clear of the slanted sides.
-        setPadding(Ui.dp(context, 22), Ui.dp(context, if (short) 3 else 6), Ui.dp(context, 25), Ui.dp(context, if (short) 6 else 9))
+        setPadding(Ui.dp(context, 9), Ui.dp(context, if (short) 3 else 6), Ui.dp(context, 12), Ui.dp(context, if (short) 6 else 9))
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick(this) }
@@ -88,8 +87,7 @@ private class Bucket(context: Context, icon: Int, private val label: String, col
             setPadding(pad, pad, pad, pad)
         }, LayoutParams(Ui.dp(context, if (short) 76 else 136), Ui.dp(context, if (short) 42 else 86)))
         addView(Ui.text(context, label, if (short) 17f else 22f, Ui.ink, true), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, if (short) 0 else 4) })
-        // Further down the tile lies further to the left.
-        addView(text, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = Ui.dp(context, if (short) 4 else 6) })
+        addView(text, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         setOnFocusChangeListener { _, on ->
             Ui.paint(this, if (on) color else Ui.background)
             text.setTextColor(if (on) Ui.ink else Ui.dim)
@@ -207,7 +205,6 @@ class HomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             below(heading, 0)
             val across = Ui.wide(context)
-            // The choices stand along the slant.
             val column = SlantLayout(context).apply {
                 clipChildren = false
                 listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 3) }
@@ -250,26 +247,26 @@ class HomeActivity : Activity() {
         val gamesPage = group("Games", listOf(slabs.getValue(Part.GAMES), slabs.getValue(Part.DISC)), listOf(slabs.getValue(Part.SAVE), slabs.getValue(Part.BACKUP)))
         screensText = says("")
         val generalPage = group("General",
-            listOf(part("Menu music", null, options(tunes), Ui.red)),
-            listOf(part("Cheats", says("Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it."), options(unlocks), Ui.red)))
+            listOf(part("Menu music", null, options(tunes), Ui.accent)),
+            listOf(part("Cheats", says("Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it."), options(unlocks), Ui.accent)))
         val graphicsPage = group("Graphics",
-            listOf(part("Screens", screensText, options(screens), Ui.blue),
-                part("Aspect ratio", says("For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides."), options(pictures), Ui.blue),
-                part("Frame rate", says("For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60."), options(rates), Ui.blue)),
-            listOf(part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.blue),
-                part("Chao Garden", says("Its graphics have their own page: visit the garden and open Settings, then Graphics."), null, Ui.blue)))
+            listOf(part("Screens", screensText, options(screens), Ui.accent),
+                part("Aspect ratio", says("For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides."), options(pictures), Ui.accent),
+                part("Frame rate", says("For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60."), options(rates), Ui.accent)),
+            listOf(part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.accent),
+                part("Chao Garden", says("Its graphics have their own page: visit the garden and open Settings, then Graphics."), null, Ui.accent)))
         val inputPage = group("Input",
-            listOf(part("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches), Ui.purple)),
-            listOf(part("Controller", says("Works by itself, built in or connected. Select opens the options in a level and in the garden. With one screen, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null, Ui.purple)))
+            listOf(part("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches), Ui.accent)),
+            listOf(part("Controller", says("Works by itself, built in or connected. Select opens the options in a level and in the garden. With one screen, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null, Ui.accent)))
         val helpPage = group("Help",
-            listOf(part("Setup guide", says("Goes through your screen, the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) }), Ui.sun)),
-            listOf(part("Bug report", says("Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord."), gray(Ui.button(this, "Report a bug", onClick = ::reportBug), Ui.button(this, "Copy report", onClick = ::copyReport)), Ui.sun),
+            listOf(part("Setup guide", says("Goes through your screen, the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) }), Ui.red)),
+            listOf(part("Bug report", says("Opens a new issue on GitHub with the report of your last level or garden visit. You see all of it before you send it. Without an account there, copy the report and paste it into the Discord."), gray(Ui.button(this, "Report a bug", onClick = ::reportBug), Ui.button(this, "Copy report", onClick = ::copyReport)), Ui.red),
                 Ui.row(this, shareSonic, shareGarden)))
         updateText = says("You have version ${Updates.installed(this)}. The app looks for a new one on GitHub each time it starts.")
         updateButton = Ui.button(this, "Check for updates") { lookForUpdate(asked = true) }.apply { Ui.paint(this, Ui.card) }
         val aboutPage = group("About",
-            listOf(part("Updates", updateText, updateButton, TEAL)),
-            listOf(part("Emerald Garden", says("Free and open source, by CD's Retro Corner. Based on PokeDaisy by Lidor Itzhari."), gray(Ui.button(this, "Credits and licenses") { go(Page.CREDITS) }), TEAL), links()))
+            listOf(part("Updates", updateText, updateButton, Ui.accent)),
+            listOf(part("Emerald Garden", says("Free and open source, by CD's Retro Corner. Based on PokeDaisy by Lidor Itzhari."), gray(Ui.button(this, "Credits and licenses") { go(Page.CREDITS) }), Ui.accent), links()))
         buckets = listOf(Triple(Page.GAMES, R.drawable.set_games, "Games"), Triple(Page.GENERAL, R.drawable.set_general, "General"), Triple(Page.GRAPHICS, R.drawable.set_graphics, "Graphics"),
             Triple(Page.INPUT, R.drawable.set_input, "Input"), Triple(Page.HELP, R.drawable.set_help, "Help"), Triple(Page.ABOUT, R.drawable.set_about, "About"))
             .associate { (to, icon, name) -> to to Bucket(this, icon, name, to.color) { bucket = to; go(to, it) } }
@@ -278,7 +275,7 @@ class HomeActivity : Activity() {
             below(title("Settings"), 0)
             buckets.values.chunked(Bucket.across(context)).forEach { line ->
                 addView(LinearLayout(context).apply {
-                    line.forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = Ui.dp(context, 2) }) }
+                    line.forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = Ui.dp(context, 8) }) }
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
             }
         }
@@ -298,7 +295,7 @@ class HomeActivity : Activity() {
         val license = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             below(title("License", to = Page.CREDITS), 0)
-            // Upright, because a long text on a slanted slab would lean out of the screen.
+            // Without the edge and the shadow of a slab, for a long text.
             below(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(Ui.background)
@@ -507,7 +504,7 @@ class HomeActivity : Activity() {
         visit(bug.address)
     }
 
-    private fun title(text: String, vararg last: View, to: Page = Page.HOME) = Ui.slab(this, Ui.red) {
+    private fun title(text: String, vararg last: View, to: Page = Page.HOME) = Ui.slab(this, if (text == "General") Ui.accent else Ui.red) {
         setPadding(Ui.dp(context, 12), Ui.dp(context, 4), Ui.dp(context, 12), Ui.dp(context, 4))
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL

@@ -19,9 +19,9 @@ The app keeps one Sonic game for now. The list has a heading per game, ready for
 ## Look and music
 
 Everything leans by the same angle, `Slab.SLANT`, whatever its height: panels, buttons, item slots, the prize window, the stripes and the outline
-of what a gamepad selects. `SlantLayout` moves what is inside a panel along its slanted side.
+of what a gamepad selects. `SlantLayout` follows `Slab.SLANT`, which is 0 since 0.56, so it lays out a plain column.
 
-Slanted slabs, drifting stripes, bands that sweep over the screen, and pieces that fly in and bounce, in the spirit of Sonic Mania. Everything is
+Straight slabs (they leaned until 0.55), drifting stripes, bands that sweep over the screen, and pieces that fly in and bounce, in the spirit of Sonic Mania. Everything is
 drawn by the app (`Ui.kt`, `Motion.kt`), and nothing comes from a game. The backdrop stands still during a garden visit, to leave the device to
 Dolphin. The menu tune is original too. `tools/music/menu.py` computes it from notes in the script.
 

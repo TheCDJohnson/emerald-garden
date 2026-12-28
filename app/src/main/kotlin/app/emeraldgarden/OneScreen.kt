@@ -51,7 +51,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
             addView(held.life, LayoutParams(0, 0, Gravity.TOP or Gravity.END))
         }
         if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(gap, gap, gap, gap) })
-        if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = Ui.dp(context, 8) })
+        if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START))
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         close()
@@ -82,12 +82,16 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         val h = MeasureSpec.getSize(heightSpec)
         bar?.layoutParams?.let { it as LayoutParams }?.run {
             // Clear of the touch controls, or else of the button and of the lives that the games show at the left.
-            val side = if (between) TouchPad.room(context, w, h) else maxOf(Ui.dp(context, 98), w / 5).let { it to it }
+            val side = if (between) TouchPad.room(context, w, h) else maxOf(Ui.dp(context, 98), w / 5, (h * 0.305f).toInt()).let { it to it }
             width = (w - side.first - side.second).coerceAtLeast(0)
             leftMargin = side.first
             // One row of ten, or two of five where they would get too small to see.
             val one = width / (10 + Slab.SLANT)
             height = if (one >= Ui.dp(context, 26)) minOf(one, Ui.dp(context, 46).toFloat()).toInt() else minOf(width / (5 + 2 * Slab.SLANT), Ui.dp(context, 36).toFloat()).toInt() * 2
+            // On one line with the button and with the lives that the games show at the left. Two rows stand on the line's foot.
+            val foot = ((h * LIVES).toInt() - Ui.dp(context, 24)).coerceAtLeast(Ui.dp(context, 2))
+            bottomMargin = if (one >= Ui.dp(context, 26)) (foot + Ui.dp(context, 25) - height / 2).coerceAtLeast(0) else maxOf(foot, Ui.dp(context, 10))
+            if (!between) (button.layoutParams as LayoutParams).bottomMargin = foot
         }
         if (held != null) {
             // Between the rings and the button, where the game has its own box, and clear of Sonic in the middle and of the touch controls.
@@ -104,6 +108,8 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
     }
 
     companion object {
+        /** How far up the middle of the lives is in the picture of all three Sonic games. */
+        private const val LIVES = 0.071f
         // The size of the Thor's second screen, the smallest that the pages fit on, and a line more for the word about Select.
         private const val WIDTH = 472
         private const val HEIGHT = 431

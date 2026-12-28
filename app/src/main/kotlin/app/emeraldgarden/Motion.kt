@@ -28,7 +28,7 @@ internal fun Path.lean(left: Float, top: Float, right: Float, bottom: Float, by:
 }
 
 /**
- * The shape everything in the app is made of: a flat, leaning slab with a hard shadow. [edge] is a strip of color at its
+ * The shape everything in the app is made of: a flat, straight slab with a hard shadow. [edge] is a strip of color at its
  * left. It lights up under a finger, and gets a line around it when a gamepad selects it.
  */
 class Slab(context: Context, private val color: Int, private val edge: Int = 0, private val shadow: Boolean = true) : Drawable() {
@@ -89,8 +89,8 @@ class Slab(context: Context, private val color: Int, private val edge: Int = 0, 
 
     companion object {
         private val SHADOW = Color.argb(120, 0, 0, 0)
-        /** How far everything in the app leans to the right for each step up. */
-        const val SLANT = 0.24f
+        /** How far everything in the app leans to the right for each step up. Nothing does since 0.56: all of it stands straight. It was 0.24. */
+        const val SLANT = 0f
     }
 }
 

@@ -30,7 +30,7 @@ class HeldCards(context: Context) {
     }
 }
 
-/** A slanted card that draws in its own units, [WIDE] by [HIGH], at whatever size it gets. */
+/** A card that draws in its own units, [WIDE] by [HIGH], at whatever size it gets. */
 @SuppressLint("ViewConstructor")
 abstract class HeldCard(context: Context, private val edge: Int) : View(context), Leaning {
     protected val text = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -75,7 +75,7 @@ abstract class HeldCard(context: Context, private val edge: Int) : View(context)
     }
 
     companion object {
-        const val WIDE = 240f
+        const val WIDE = 196f
         const val HIGH = 244f
         private const val PAD = 11f
         const val ROOM = WIDE - HIGH * Slab.SLANT - 2 * PAD - 2

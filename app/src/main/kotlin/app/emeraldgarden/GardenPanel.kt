@@ -92,7 +92,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         // The game has the buttons while the panel has its own screen.
         if (resume == null) descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         val gap = Ui.dp(context, 8)
-        val news = Ui.slab(context, Ui.blue) {
+        val news = Ui.slab(context, Ui.accent) {
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(rowSays)

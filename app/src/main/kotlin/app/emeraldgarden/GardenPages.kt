@@ -24,7 +24,7 @@ class ChaoPage(context: Context, care: (Care) -> Unit, private val grow: (Int) -
 
     init {
         orientation = VERTICAL
-        below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Chao settings", 26f, Ui.accent, true), 0) }, 0)
+        below(Ui.slab(context, Ui.accent) { below(Ui.text(context, "Chao settings", 26f, Ui.accent, true), 0) }, 0)
         below(Ui.row(context, Ui.button(context, "Make all hungry") { care(Care.HUNGRY) }, Ui.button(context, "Wake all") { care(Care.AWAKE) }), 10)
         below(Ui.slab(context, Ui.green) {
             below(Ui.text(context, "Growing up (for testing)", 16f, Ui.accent, true), 0)
@@ -103,7 +103,7 @@ class HeroPage(context: Context, private val choose: (Hero) -> Unit, private val
         orientation = VERTICAL
         below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Character", 26f, Ui.accent, true), 0) }, 0)
         portraits.chunked(COLUMNS).forEach { line -> below(LinearLayout(context).apply { line.forEach { addView(it, LayoutParams(0, 0, 1f)) } }, 8) }
-        below(Ui.slab(context, Ui.blue) { below(name, 0); below(about, 2) }, 10)
+        below(Ui.slab(context, Ui.accent) { below(name, 0); below(about, 2) }, 10)
         addView(View(context), LayoutParams(0, 0, 1f))
         below(Ui.row(context, change, Ui.button(context, "Back", onClick = close)), 8)
     }
@@ -175,7 +175,7 @@ class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Uni
         }
         lights += { buttons.forEach { (v, view) -> Ui.choose(view, v == now(graphics.look)) } }
         val line = Ui.row(context, *buttons.map { it.second }.toTypedArray())
-        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 98), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
+        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 104), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
         below(line, 4)
     }
 

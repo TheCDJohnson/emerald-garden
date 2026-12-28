@@ -33,7 +33,7 @@ object Ui {
     /** Behind the home screen. */
     val sun = Color.rgb(244, 170, 16)
 
-    internal val heavy = Typeface.create("sans-serif-black", Typeface.ITALIC)
+    internal val heavy = Typeface.create("sans-serif-black", Typeface.NORMAL)
 
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -42,7 +42,7 @@ object Ui {
         return Color.argb(255, part(Color.red(a), Color.red(b)), part(Color.green(a), Color.green(b)), part(Color.blue(a), Color.blue(b)))
     }
 
-    /** [bold] text is heavy, leaning and in capitals. The view keeps the words as they are, for screen readers. */
+    /** [bold] text is heavy and in capitals. The view keeps the words as they are, for screen readers. */
     fun text(c: Context, s: String, sp: Float, color: Int = ink, bold: Boolean = false) = TextView(c).apply {
         if (bold) { typeface = heavy; isAllCaps = true }
         text = s
