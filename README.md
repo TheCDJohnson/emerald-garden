@@ -52,7 +52,7 @@
   </tr>
 </table>
 
-<p align="center"><sub>Recorded on an AYN Thor with the player's own game files.</sub></p>
+<p align="center"><sub>Gameplay recorded on an AYN Thor with the player's own game files. The menu pictures on this page show the app's screens with sample data.</sub></p>
 
 ## How it works
 
@@ -63,7 +63,7 @@
 <table>
   <tr>
     <td width="33%"><img src="docs/images/drops.jpg" alt="Ten slots with animals and Chaos Drives during a level"></td>
-    <td width="33%"><img src="docs/images/prize.jpg" alt="The page after a level, with the prize machine showing an apple"></td>
+    <td width="33%"><img src="docs/images/prize.jpg" alt="The page after a level, with the prize machine showing a chao egg"></td>
     <td width="33%"><img src="docs/images/chao.jpg" alt="The stats of a chao"></td>
   </tr>
   <tr>
@@ -82,6 +82,21 @@
     <td align="center"><b>Optional 2.5D look</b></td>
   </tr>
 </table>
+
+### Only one screen? That works too
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/one_level.jpg" alt="A Sonic 2 level on one screen, with the collected items along the bottom and an Options button"></td>
+    <td width="50%"><img src="docs/images/one_garden.jpg" alt="Sonic holding a chao on one screen, with its stats at the left and its life at the right"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Your items along the bottom</b></td>
+    <td align="center"><b>Stats and mood when you pick up a chao</b></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Illustrations: the app's own screen elements over recorded gameplay.</sub></p>
 
 ## Features
 
