@@ -27,6 +27,21 @@ class UpdateTest {
         assertNull("no version", Release.of(json(tag = "latest")))
     }
 
+    @Test fun takesTheNameWithOtherCapitals() {
+        assertEquals("0.46", Release.of(json().replace("/emerald-garden/", "/Emerald-garden/"))!!.version)
+    }
+
+    /** The real thing: EG_LATEST is GitHub's answer in a file, and EG_APK the file it speaks of. */
+    @Test fun theRealRelease() {
+        val answer = System.getenv("EG_LATEST"); org.junit.Assume.assumeTrue(answer != null)
+        val r = Release.of(File(answer).readText())!!
+        assertTrue(r.newerThan("0.44"))
+        val folder = Files.createTempDirectory("update").toFile()
+        assertEquals(r.size, r.download(folder, { File(System.getenv("EG_APK")).inputStream() }).length())
+        folder.deleteRecursively()
+        println("found ${r.version}")
+    }
+
     @Test fun knowsWhichVersionIsNewer() {
         fun newer(a: String, b: String) = Release.of(json(tag = a))!!.newerThan(b)
         assertTrue(newer("v0.46", "0.45")); assertTrue(newer("v1.0", "0.99")); assertTrue(newer("v0.100", "0.99")); assertTrue(newer("v0.45.1", "0.45"))

@@ -68,8 +68,8 @@ data class Release(val version: String, val page: String, val file: String, val 
             val apk = (0 until files.length()).map(files::getJSONObject).firstOrNull { it.getString("name").endsWith(".apk") } ?: return null
             val address = apk.getString("browser_download_url")
             val page = o.getString("html_url")
-            // Nothing from anywhere else.
-            if (listOf(address, page).any { !it.startsWith("$SOURCE/releases/") } || numbers(o.getString("tag_name")).isEmpty()) return null
+            // Nothing from anywhere else. GitHub answers with its own capitals in the name, whatever the question had.
+            if (listOf(address, page).any { !it.startsWith("$SOURCE/releases/", ignoreCase = true) } || numbers(o.getString("tag_name")).isEmpty()) return null
             return Release(o.getString("tag_name").removePrefix("v"), page, address, apk.getLong("size").also { if (it !in 1..MOST) return null },
                 apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase())
         }
