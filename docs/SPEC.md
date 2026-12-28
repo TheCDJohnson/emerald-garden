@@ -35,13 +35,13 @@ Target time from the end of the act’s score tally to a controllable garden: 10
 
 ## Devices and user files
 
-The AYN Thor is the only test device.
+The app is tested on three devices. The AYN Thor comes first.
 
 | Device | Priority | Notes |
 | --- | --- | --- |
 | AYN Thor | Primary | All milestones are tested here first |
-| Retroid Pocket Duo | Not tested | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
-| Anbernic RG DDS | Not tested | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
+| Retroid Pocket Duo | Works, tested 2026-12-28 | 5.5″ 1920×1080 top, 4.5″ 1280×960 bottom, Android 16 ([specs](https://androidpctv.com/retroid-pocket-duo/)) |
+| Anbernic RG DDS | Works, tested 2026-12-28 | Snapdragon G2 Gen 2, 8 or 12 GB memory ([comparison](https://techtactician.com/best-dual-screen-android-handhelds/)) |
 | Retroid Pocket Duo Lite | Not supported | One [preview](https://heldgames.com/guides/retroid-pocket-duo-preview) rules out GameCube emulation on it |
 
 Read screen sizes and display IDs at runtime. Never hardcode them per device, and let the user swap which screen shows the game.

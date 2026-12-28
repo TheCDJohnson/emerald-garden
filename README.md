@@ -25,7 +25,7 @@
 
 </div>
 
-> **This is a beta.** It is made for and tested on the AYN Thor. Other devices with two screens may work, but are not tested yet.
+> **This is a beta.** It is tested and works well on the **AYN Thor**, **Retroid Pocket Duo** and **Anbernic RG DDS**. Other Android handhelds with two screens may work too, but are not tested yet.
 
 ## See it in action
 
@@ -107,7 +107,15 @@
 
 ## What you need
 
-- An Android handheld with two screens and Android 10 or later
+- An Android handheld with two screens and Android 10 or later:
+
+  | Device | Status |
+  |---|---|
+  | AYN Thor | ✅ Works |
+  | Retroid Pocket Duo | ✅ Works |
+  | Anbernic RG DDS | ✅ Works |
+  | Others with two screens | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
+
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
 
@@ -131,7 +139,7 @@ More in [how to play](app/README.md).
 
 **I found a bug.** Use **Report a bug** under Files and settings, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
 
-**How was it made?** With a lot of help from AI (Claude), which wrote the code and made the artwork and the menu music. The idea, the design decisions and the testing on the Thor are by CD's Retro Corner.
+**How was it made?** With a lot of help from AI (Claude), which wrote the code and made the artwork and the menu music. The idea, the design decisions and the testing on real devices are by CD's Retro Corner.
 
 ## For developers
 
