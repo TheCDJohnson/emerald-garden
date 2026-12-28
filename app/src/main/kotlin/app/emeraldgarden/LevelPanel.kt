@@ -24,6 +24,10 @@ interface LevelActions {
     var showRate: Boolean
     /** The console has a faster processor. Counts from the next start of a game. */
     var fast: Boolean
+    /** There are buttons on the glass, over the game. */
+    var touch: Boolean
+        get() = false
+        set(_) = Unit
     /** How the picture is drawn. Counts at once. */
     var stage: Stage
     /** Null when there is only one screen. */
@@ -53,6 +57,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val hint = Ui.text(context, "", 14f, Ui.dim)
     private val invincible = Ui.button(context, "") { actions.invincible = !actions.invincible; refresh() }
     private val showRate = Ui.button(context, "") { actions.showRate = !actions.showRate; refresh() }
+    private val touch = Ui.button(context, "") { actions.touch = !actions.touch; refresh() }
     private val fast = Ui.button(context, "") { actions.fast = !actions.fast; refresh() }
     private val reroll = Ui.button(context, REROLL, onClick = ::askReroll)
     private val calmDown = Runnable { sure(false) }
@@ -123,7 +128,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 10)
             below(showRate, 10)
-            below(fast, 10)
+            below(Ui.row(context, touch, fast), 10)
             below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 16f, Ui.dim), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
@@ -167,6 +172,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         Ui.choose(invincible, on)
         showRate.text = if (actions.showRate) "FPS counter: on" else "FPS counter: off"
         Ui.choose(showRate, actions.showRate)
+        touch.text = if (actions.touch) "Touch controls: on" else "Touch controls: off"
+        Ui.choose(touch, actions.touch)
         fast.text = if (actions.fast) "No slowdown: on" else "No slowdown: off"
         Ui.choose(fast, actions.fast)
         cheating.visibility = if (on) View.VISIBLE else View.GONE

@@ -104,6 +104,7 @@
 - Your chao save is made for you, or bring your own. The app only ever works on copies.
 - Backup and restore in one file
 - Works with one screen too: the second one becomes a menu over the game
+- Touch controls for the Sonic games and the garden, off until you turn them on
 - Looks for updates when it starts, and asks before it installs anything
 
 ## What you need

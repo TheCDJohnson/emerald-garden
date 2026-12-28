@@ -245,6 +245,49 @@ class ScreensTest {
         one("one-garden-heroes", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Character") } }
     }
 
+    @Test fun touchControls() = (sizes + single).forEach { size ->
+        for (inside in listOf(false, true)) screen(size, if (inside) "touch-garden" else "touch-level") { c ->
+            val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside) {}) }
+            OneScreen(c, game, null, View(c), {}, {}).apply { between = true; ready = true; if (!inside) say("10/10") }
+        }
+    }
+
+    /** Two thumbs at once, one that slides, and nothing held once the controls hide. */
+    @Test fun touching() = screen(Size("touching", 1920, 1080, 2.25f), "touching") { c ->
+        var held = Touched()
+        fun pad(inside: Boolean) = TouchPad(c, inside) { held = it }.apply { layout(0, 0, 1920, 1080) }
+        fun send(v: View, action: Int, vararg at: Pair<Float, Float>) {
+            val ids = Array(at.size) { android.view.MotionEvent.PointerProperties().apply { id = it } }
+            val places = Array(at.size) { android.view.MotionEvent.PointerCoords().apply { x = at[it].first; y = at[it].second; pressure = 1f; this.size = 1f } }
+            android.view.MotionEvent.obtain(0, 0, action, at.size, ids, places, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0).also(v::onTouchEvent).recycle()
+        }
+        val second = 1 shl android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        val r = 162f
+        val x = 31.5f + r
+        val y = 1080 - 31.5f - r
+        val level = pad(false)
+        send(level, android.view.MotionEvent.ACTION_DOWN, x + r * 0.7f to y + 10)
+        assertTrue("runs without rolling", held.right && !held.down && !held.up && !held.left)
+        send(level, android.view.MotionEvent.ACTION_POINTER_DOWN or second, x + r * 0.7f to y, 1760f to 900f)
+        assertTrue("jumps while running", held.right && held.keys == setOf(TouchKey.JUMP))
+        send(level, android.view.MotionEvent.ACTION_MOVE, x to y + r * 2, 1760f to 900f)
+        assertTrue("slid down, past the edge", held.down && !held.right && held.y == 1f)
+        send(level, android.view.MotionEvent.ACTION_POINTER_UP or second, x to y + r, 1760f to 900f)
+        assertTrue(held.down && held.keys.isEmpty())
+        level.show(false)
+        assertEquals("nothing stays held", Touched(), held)
+        val garden = pad(true)
+        send(garden, android.view.MotionEvent.ACTION_DOWN, 1000f to 500f)
+        send(garden, android.view.MotionEvent.ACTION_MOVE, 1200f to 500f)
+        assertTrue("turns the camera", held.turn == 1f && held.x == 0f && held.keys.isEmpty())
+        send(garden, android.view.MotionEvent.ACTION_UP, 1200f to 500f)
+        send(garden, android.view.MotionEvent.ACTION_DOWN, 1920 - 31.5f - r * 1.22f to y)
+        assertEquals(setOf(TouchKey.A), held.keys)
+        send(garden, android.view.MotionEvent.ACTION_CANCEL, 0f to 0f)
+        assertEquals(Touched(), held)
+        garden
+    }
+
     @Test fun chaoScreen() = sizes.forEach { size -> screen(size, "chao-screen") { c -> ChaoScreen(c).apply { enter() } } }
 
     /** What a launcher makes of the app's icon, only to look at. */
@@ -358,16 +401,23 @@ class ScreensTest {
             val fits = SecondScreen.wide(home)
             assertEquals("${size.name} was measured", size.name == "16x9", fits)
             assertEquals("nothing chosen yet", null, App.wide(app))
-            val card = { wide: Boolean -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, if (wide) "16:9" else "4:3", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { it is ShapeCard } }
+            val card = { wide: Boolean -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, if (wide) "16:9" else "4:3", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { it is PickCard } }
             assertTrue(card(fits).isSelected && !card(!fits).isSelected)
             card(!fits).performClick()
             assertEquals(!fits, App.wide(app))
             check(home, size, "setup-shape-other", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             card(fits).performClick()
             assertEquals("back to what fits", null, App.wide(app))
+            press(home.window.decorView, "Next")
+            assertFalse("touch controls are off at first", App.touch(app))
+            ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "On the screen", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { it is PickCard }.performClick()
+            assertTrue(App.touch(app))
+            check(home, size, "setup-touch", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "On the device", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { it is PickCard }.performClick()
+            assertFalse(App.touch(app))
             press(home.window.decorView, "Next"); check(home, size, "setup-games", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
-        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Next"); press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Next"); press(home.window.decorView, "Next"); press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-save", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Main menu") }

@@ -32,6 +32,9 @@ object App {
     fun fast(c: Context) = prefs(c).getBoolean("fast", true)
     /** Whether the player wants everything on one screen, on a device that has two. */
     fun oneScreen(c: Context) = prefs(c).getBoolean("oneScreen", false)
+    /** Whether there are buttons on the glass, over the games. */
+    fun touch(c: Context) = prefs(c).getBoolean("touch", false)
+    fun touch(c: Context, on: Boolean) = prefs(c).edit().putBoolean("touch", on).apply()
     /** The 2.5D look of the Sonic games. */
     fun stage(c: Context) = Stage.of(prefs(c).getString("stage", null))
     fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()

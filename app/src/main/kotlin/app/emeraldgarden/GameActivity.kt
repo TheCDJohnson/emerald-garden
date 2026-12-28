@@ -61,6 +61,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private val skipped = ArrayList<String>()
     private var keys = 0
     private var stick = 0
+    private var glass = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,6 +188,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val changed = s.phase != status?.phase
         status = s
         panel?.show(s)
+        playable = s.phase == LevelPhase.PLAYING
         one?.run { ready = s.phase == LevelPhase.PLAYING; say("${s.slots.size}/${config.slots}") }
         if (changed && s.phase != LevelPhase.PLAYING && end == null) closeMenu()
         if (!changed) {
@@ -301,6 +303,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override var fast: Boolean
         get() = App.fast(this)
         set(on) { App.prefs(this).edit().putBoolean("fast", on).apply() }
+    override var touch: Boolean by ::touching
     override var stage: Stage
         get() = App.stage(this)
         set(new) { App.stage(this, new); if (draw(new)) { if (waits) renew = true else view?.renew() } }
@@ -342,6 +345,15 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     // ---- controls ----
 
+    private fun press() { engine?.buttons = keys or stick or glass }
+
+    override val inGarden = false
+    override fun onTouched(touched: Touched) {
+        glass = (if (TouchKey.JUMP in touched.keys) PAD_SOUTH else 0) or (if (TouchKey.START in touched.keys) PAD_START else 0) or
+            (if (touched.left) PAD_LEFT else 0) or (if (touched.right) PAD_RIGHT else 0) or (if (touched.up) PAD_UP else 0) or (if (touched.down) PAD_DOWN else 0)
+        press()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val bit = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> PAD_SOUTH
@@ -368,7 +380,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         }
         if (menuOpen) { menuKey(event); return true }
         keys = if (event.action == KeyEvent.ACTION_DOWN) keys or bit else keys and bit.inv()
-        engine?.buttons = keys or stick
+        press()
         return true
     }
 
@@ -378,7 +390,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         stick = (if (x < -0.5f) PAD_LEFT else 0) or (if (x > 0.5f) PAD_RIGHT else 0) or (if (y < -0.5f) PAD_UP else 0) or (if (y > 0.5f) PAD_DOWN else 0)
-        engine?.buttons = keys or stick
+        press()
         return true
     }
 

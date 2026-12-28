@@ -24,6 +24,13 @@ class OneScreen(context: Context, game: View, corner: View?, private val panel: 
     private val outside = View(context).apply { setOnClickListener { if (!whole) onOutside() }; background = Slab(context, 0, shadow = false); alpha = 0f; isFocusable = false; defaultFocusHighlightEnabled = false }
     private val corner = corner
     private var whole = false
+    /** Buttons lie on the glass in the corners, so this one goes between them. */
+    var between = false
+        set(value) {
+            if (field == value) return
+            field = value
+            button.layoutParams = (button.layoutParams as LayoutParams).apply { gravity = Gravity.BOTTOM or if (value) Gravity.CENTER_HORIZONTAL else Gravity.END }
+        }
     val isOpen get() = panel.visibility == VISIBLE
     /** The button can be pressed: there is a game to come back to. */
     var ready = false

@@ -259,6 +259,8 @@ An experiment for the Sonic games, on from the start with a soft blur, shadows a
 
 **One screen.** The app looks for a second display each time it starts something. Without one, the game gets the whole screen, held in landscape. An Options button at its bottom right opens the second screen’s pages over the game: beside some of it on a 16:9 screen, over all of it on 4:3. In a level the button also counts the items. A level pauses while the pages are open; the garden goes on, because saving and the chao need the game, but it gets no input. After a level they open by themselves. In Chao World the rings and emblems stand at the top right of the game. “Screens” under Files and settings can hold a device with two screens to one.
 
+**Touch controls.** Off at first. One setting for both games, in the setup guide, under Files and settings, and in the options during a level and in the garden. They lie over the game picture, on whichever screen it is: a D-pad, Jump and Start in a level; a stick, A, B, X, Y and Start in the garden, where a drag on a free place turns the camera. They hide while the game loads or the options are open, and a gamepad keeps working beside them. With one screen, the Options button moves to the middle of the bottom edge while they are on.
+
 The second screen has an Options page during a level: swap screens, the 2.5D graphics, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 
 ## Updates

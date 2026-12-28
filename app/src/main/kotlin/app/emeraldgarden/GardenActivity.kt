@@ -337,6 +337,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList(), !quitting && problem == null && guide.loading).also { panel?.show(it) }
         cover?.show(coverText())
         corner?.show(emblems, status!!.rings)
+        playable = !status!!.loading && !guide.saving && phase != GardenPhase.LEFT
         one?.run { ready = !status!!.loading && phase != GardenPhase.LEFT; showCorner = phase == GardenPhase.CHAO_WORLD }
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
@@ -457,6 +458,23 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     }
 
     // ---- controls ----
+
+    override var touch: Boolean by ::touching
+    override val inGarden = true
+    private var glass = Touched()
+
+    /** Only passes on what changed, so a gamepad keeps working beside it. */
+    override fun onTouched(touched: Touched) {
+        val old = glass
+        val new = if (guide.locked) Touched() else touched
+        glass = new
+        for ((key, control) in listOf(TouchKey.A to 0, TouchKey.B to 1, TouchKey.X to 2, TouchKey.Y to 3, TouchKey.START to 5))
+            if ((key in new.keys) != (key in old.keys)) Dolphin.setControl(control, if (key in new.keys) 1f else 0f)
+        if (new.x != old.x) Dolphin.setControl(14, new.x)
+        if (new.y != old.y) Dolphin.setControl(15, -new.y)
+        if (new.turn != old.turn) camera.turn = new.turn
+        if (new.tilt != old.tilt) camera.tilt = -new.tilt
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val control = when (event.keyCode) {

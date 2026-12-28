@@ -28,6 +28,10 @@ interface GardenActions {
     /** Puts the panel away. Null when it has its own screen. */
     val resume: (() -> Unit)? get() = null
     fun shareResults()
+    /** There are buttons on the glass, over the game. */
+    var touch: Boolean
+        get() = false
+        set(_) = Unit
     /** Gives chao [id] the name [name]. */
     fun rename(id: String, name: String)
     /** The answer comes to [GardenPanel.cared]. */
@@ -61,6 +65,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val items = Ui.text(context, "", 14f, Ui.ink)
     private val quit = Ui.button(context, "Quit", actions.resume == null) { actions.quit() }
     private val more = Ui.button(context, "Settings") { turn(settings) }
+    private val touch = Ui.button(context, "") { actions.touch = !actions.touch; showTouch() }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
@@ -108,7 +113,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             below(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, 14)
             below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
                 Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
-            below(Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, 10)
+            below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, touch), 10)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 12)
@@ -121,6 +126,12 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         show(visit)
         lock(true)
+        showTouch()
+    }
+
+    private fun showTouch() {
+        touch.text = if (actions.touch) "Touch controls: on" else "Touch controls: off"
+        Ui.choose(touch, actions.touch)
     }
 
     private fun lock(on: Boolean) {

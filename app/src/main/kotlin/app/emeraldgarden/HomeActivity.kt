@@ -109,6 +109,7 @@ class HomeActivity : Activity() {
     private val slabs = HashMap<Part, View>()
     private lateinit var rates: List<Pair<String, TextView>>
     private lateinit var screens: List<Pair<Boolean, TextView>>
+    private lateinit var touches: List<Pair<Boolean, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
     private lateinit var update: UpdatePage
     private lateinit var updateText: TextView
@@ -141,6 +142,9 @@ class HomeActivity : Activity() {
         }
         screens = listOf(false to "Automatic", true to "One screen").map { (only, name) ->
             only to Ui.button(this, name) { prefs.edit().putBoolean("oneScreen", only).apply(); beside(); refresh() }
+        }
+        touches = listOf(true to "On", false to "Off").map { (on, name) ->
+            on to Ui.button(this, name) { App.touch(this, on); refresh() }
         }
         unlocks = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { prefs.edit().putBoolean("allLevels", on).apply(); refresh() }
@@ -197,6 +201,7 @@ class HomeActivity : Activity() {
             slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
             part("Screens", Ui.text(context, "This device has ${if (SecondScreen.find(this@HomeActivity) == null) "one screen" else "two screens"}. With one, the game gets all of it, and the Options button in its corner opens what a second screen would show.", 15f, Ui.dim), Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
+            part("Touch controls", Ui.text(context, "Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera.", 15f, Ui.dim), Ui.row(context, *touches.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
@@ -212,7 +217,7 @@ class HomeActivity : Activity() {
             newer?.let { prefs.edit().putString("skipped", it.version).apply() }
             go(Page.HOME)
         }
-        setup = SetupPage(this, ::pick, ::shape, { SecondScreen.wanted(this) == null }, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
+        setup = SetupPage(this, ::pick, ::shape, { App.touch(this, it); refresh() }, { SecondScreen.wanted(this) == null }, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
         val credits = CreditsPage(this, title("Credits and licenses", to = Page.FILES), { visit(SOURCE) }) { credit ->
             licenseTitle.text = credit.name
             licenseText.text = credit.text(assets)
@@ -662,7 +667,8 @@ class HomeActivity : Activity() {
             // Yellow asks for files, green has them.
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
         }
-        setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) })
+        setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this))
+        touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
         stage.show()
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
         screens.forEach { (only, view) -> Ui.choose(view, only == App.oneScreen(this)) }

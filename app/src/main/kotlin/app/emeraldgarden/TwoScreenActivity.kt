@@ -39,10 +39,21 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected val menuOpen get() = one?.isOpen == true
     /** B went down while the panel was open, so letting go of it closes the panel. */
     private var closing = false
+    private var pad: TouchPad? = null
+    /** The game takes buttons now. */
+    protected var playable = false
+        set(value) { if (field != value) { field = value; showPad() } }
+    /** Whether there are buttons on the glass. Both games and the home screen share it. */
+    protected var touching = false
+        set(value) { field = value; App.touch(this, value); showPad() }
 
     protected abstract fun panel(context: Context, canSwap: Boolean): View
     /** Something small for the top right corner of the game on a device with one screen, or null. */
     protected open fun corner(context: Context): View? = null
+    /** The touch controls are those of the garden, not of a level. */
+    protected abstract val inGarden: Boolean
+    /** What the fingers hold on the touch controls. */
+    protected abstract fun onTouched(touched: Touched)
     /** The panel came over the game, or went away again. */
     protected open fun onMenu(open: Boolean) = Unit
     /** Something to lie over the game picture, or null. */
@@ -54,6 +65,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (App.touch(this)) touching = true
         swapped = getSharedPreferences(prefsName, MODE_PRIVATE).getBoolean("swapped", false)
         getSystemService(DisplayManager::class.java).registerDisplayListener(this, null)
     }
@@ -64,13 +76,23 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         return SecondScreen.wide(this, if (swapped) SecondScreen.wanted(this) else null)
     }
 
-    private fun game(context: Context) = GameView(context, wide, ::onSurface, cover(context), smooth).also { view = it }
+    private fun game(context: Context) = GameView(context, wide, ::onSurface, cover(context), smooth).also {
+        view = it
+        // Over everything else on the picture.
+        it.addView(TouchPad(context, inGarden, ::onTouched).also { p -> pad = p })
+    }
+
+    private fun showPad() {
+        pad?.show(touching && playable && !menuOpen)
+        one?.between = touching
+    }
 
     /** Puts the game and the panel on their screens. With one screen they share it. */
     protected fun arrange() {
         second?.dismiss()
         second = null
         one = null
+        pad?.release()
         val other = SecondScreen.wanted(this)
         if (other == null) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -84,24 +106,26 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
             }
         }
         SecondScreen.fullScreen(window)
+        showPad()
         onMenu(false)
     }
 
     protected fun openMenu() {
         closing = false
         one?.open()
-        if (one != null) onMenu(true)
+        if (one != null) { showPad(); onMenu(true) }
     }
 
     /** The panel is all there is to see and does not close by itself. */
     protected fun openWhole() {
         one?.open(whole = true)
-        if (one != null) onMenu(true)
+        if (one != null) { showPad(); onMenu(true) }
     }
 
     protected fun closeMenu() {
         if (!menuOpen) return
         one?.close()
+        showPad()
         onMenu(false)
     }
 
