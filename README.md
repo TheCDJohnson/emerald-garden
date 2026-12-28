@@ -1,25 +1,110 @@
-# Emerald Garden
+<div align="center">
 
-An Android app for dual-screen handhelds. Play your own 2D Sonic games on the top screen, collect animals and crystals
-on the bottom screen, then take them to Sonic Adventure 2: Battle's Chao Garden.
+<img src="docs/images/banner.png" alt="Emerald Garden on a dual-screen handheld: the main menu on the top screen, collected animals and Chaos Drives on the bottom one" width="100%">
 
-**Beta.** Made for and tested on the AYN Thor. Other devices with two screens may work, but are not tested yet.
+<h3>Classic Sonic, with a garden to come home to.</h3>
+
+<p>
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&label=Download&color=1e9e5c" alt="Download the latest version"></a>
+  <a href="https://discord.gg/64fM2rACRE"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"></a>
+  <a href="https://www.youtube.com/@CDsRetroCorner"><img src="https://img.shields.io/badge/YouTube-CD's_Retro_Corner-d61822?style=for-the-badge&logo=youtube&logoColor=white" alt="CD's Retro Corner on YouTube"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-11111c?style=for-the-badge" alt="GPLv3"></a>
+</p>
+
+<p>
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#what-you-need"><b>What you need</b></a> ·
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#questions"><b>Questions</b></a> ·
+  <a href="#for-developers"><b>For developers</b></a>
+</p>
+
+</div>
+
+Emerald Garden is a free, open-source mashup for dual-screen Android handhelds. Play Sonic 1, 2 and 3 on the top screen while items fill up the
+bottom one. Clear the level, and everything you kept goes home to your Chao Garden in Sonic Adventure 2: Battle.
+
+> **This is a beta.** It is made for and tested on the AYN Thor. Other devices with two screens may work, but are not tested yet.
+
+## How it works
+
+1. **Run.** Play a random level, or pick one you have unlocked.
+2. **Collect.** Every enemy drops an animal or a Chaos Drive into your 10 slots. Tap the ones you like to lock them in.
+3. **Raise.** Take it all to the Chao Garden, together with your rings and a bonus prize, and give it to your chao.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/drops.jpg" alt="Ten slots with animals and Chaos Drives during a level"></td>
+    <td width="33%"><img src="docs/images/prize.jpg" alt="The page after a level, with the prize machine showing an apple"></td>
+    <td width="33%"><img src="docs/images/chao.jpg" alt="The stats of a chao"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Every enemy drops something</b></td>
+    <td align="center"><b>A bonus prize for every level</b></td>
+    <td align="center"><b>Live chao stats</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/life.jpg" alt="A chao's happiness, energy, alignment and how it would evolve"></td>
+    <td><img src="docs/images/graphics.jpg" alt="Graphics settings for the garden"></td>
+    <td><img src="docs/images/look.jpg" alt="Switches for the 2.5D look"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Mood, age and evolution</b></td>
+    <td align="center"><b>Garden graphics settings</b></td>
+    <td align="center"><b>Optional 2.5D look</b></td>
+  </tr>
+</table>
+
+## Features
+
+**The Sonic games**
+- 51 levels across Sonic 1, 2 and 3
+- Native 16:9 that shows more of the level, without stretching
+- Up to 120 FPS, at the normal game speed
+- A 2.5D look with soft backgrounds, shadows and lighting (experimental, can be turned off)
+- Random levels that do not repeat until you have cleared them all, and a level select for the rest
+- Cheats: Invincible Sonic, and unlock all levels
+
+**The Chao Garden**
+- Animals and Chaos Drives arrive with you, and your rings are there to spend at the Black Market
+- Fruit, seeds, hats and chao eggs from the prize machine
+- Stats, mood, age and evolution of every chao on the second screen, and you can rename them
+- 10 playable characters
+- Free camera on the right stick, graphics presets, and a jukebox with the game's songs
+
+**The app**
+- Your chao save is made for you, or bring your own. The app only ever works on copies.
+- Backup and restore in one file
+- Looks for updates when it starts, and asks before it installs anything
 
 ## What you need
 
 - An Android handheld with two screens and Android 10 or later
-- Your own copy of at least one of these Mega Drive / Genesis games: Sonic 1, Sonic 2, or the original Sonic 3 (not Sonic 3 & Knuckles)
-- Your own USA GameCube copy of Sonic Adventure 2: Battle, for the Chao Garden
+- Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)
+- Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
+
+**No game files are included. Please do not ask for or share them, here or on Discord.**
 
 ## Get started
 
-1. Install the APK. Get it only from the places CD's Retro Corner links to.
-2. Open the app and add your game files. The app tells you if a file is not the right version.
-3. Press **Random level**. Every enemy drops something, and everything you keep goes to your Chao Garden after the level.
+1. Download the APK from [Releases](https://github.com/TheCDJohnson/emerald-garden/releases/latest) and open it. Android warns about installing unknown apps, as it does for any app from outside an app store.
+2. Open the app and add your game files. It tells you if a file is not the right version.
+3. Press **Play**, and take what you find to your garden.
 
-The app makes the garden's save by itself, and never writes to your own save files. More in [how to play](app/README.md).
+More in [how to play](app/README.md).
 
-Something wrong? Use **Report a bug** under Files and settings, or ask on [Discord](https://discord.gg/64fM2rACRE).
+## Questions
+
+**Is this a recomp or a ROM hack?** Neither. It runs your own games in built-in versions of two emulators, BlastEm and Dolphin, with a new layer on top that connects them.
+
+**Does it work on one screen?** It is made for two.
+
+**Will there be more games?** Sonic Advance 1 to 3 and Sonic 3 & Knuckles are planned.
+
+**I found a bug.** Use **Report a bug** under Files and settings, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
+
+**How was it made?** With a lot of help from AI (Claude), which wrote the code and made the artwork and the menu music. The idea, the design decisions and the testing on the Thor are by CD's Retro Corner.
 
 ## For developers
 
@@ -28,8 +113,11 @@ Something wrong? Use **Report a bug** under Files and settings, or ask on [Disco
 You supply every game file. This repository contains no ROMs, disc images, extracted art, saves or download links, and
 none may be committed. Copy `local.properties.example` to `local.properties` and point it at your own files.
 
-Unofficial fan project, not affiliated with SEGA. Licensed under GPLv3, see [LICENSE](LICENSE).
+## Credits and license
+
+Unofficial fan project, not affiliated with or endorsed by SEGA. Sonic the Hedgehog and Chao belong to SEGA. Licensed under GPLv3, see [LICENSE](LICENSE).
 
 **Making your own version?** You are welcome to, under its own name and logo and with credit. [NOTICE.md](NOTICE.md) has the terms.
 
 Based on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari: the Dolphin module and the second-screen handling.
+Built with [BlastEm](https://github.com/libretro/blastem) by Michael Pavone and [Dolphin](https://github.com/dolphin-emu/dolphin) by the Dolphin Emulator Project.
