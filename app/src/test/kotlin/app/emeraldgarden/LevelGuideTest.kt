@@ -235,9 +235,13 @@ class LevelGuideTest {
         assertEquals(listOf(0x300, 0x200, 0x100, 0x100), put)
     }
 
-    @Test fun bothRevisionsListTheSameActs() {
-        val other = Profile(File("../profiles/sonic2-genesis-rev01.json").readText())
-        assertEquals(p.acts.map { it.key to it.enemyCount }, other.acts.map { it.key to it.enemyCount })
+    @Test fun allRevisionsListTheSameActs() {
+        for (n in 1..2) {
+            val other = Profile(File("../profiles/sonic2-genesis-rev0$n.json").readText())
+            assertEquals("GM 00001051-0$n", other.headerVersion)
+            assertEquals(p.game, other.game)
+            assertEquals(p.acts.map { it.key to it.enemyCount }, other.acts.map { it.key to it.enemyCount })
+        }
         assertEquals("all of the game", 20, p.acts.size)
         assertEquals(p.acts.size, p.acts.map { it.key }.toSet().size)
         // Oil Ocean Act 2 numbers its first two the other way round.

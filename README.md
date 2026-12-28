@@ -135,7 +135,7 @@
   | AYN Odin 3 Portal (one screen, 16:9) | ✅ Works |
   | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
-- Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)
+- Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles). Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
 
 **No game files are included. Please do not ask for or share them, here or on Discord.**

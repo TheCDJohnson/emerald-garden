@@ -5,7 +5,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 
 ## Set up
 
-1. **Game file**: your own Sonic 1 (revision 00), Sonic 2 (revision 00 or 01), original Sonic 3, or several of them, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy of each.
+1. **Game file**: your own Sonic 1 (revision 00), Sonic 2 (revision 00, 01 or 02, also the ones from Virtual Console, Sonic Classics and Sonic Classic Collection), original Sonic 3, or several of them, as `.md`, `.gen`, `.bin` or a ZIP. The app keeps a private copy of each.
 2. **Disc file**: your own USA GameCube copy of SA2B. It is read where it is, not copied.
 3. **Save files** (optional, without them the app makes a new save): in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
    The app copies them and only ever writes to its copies.

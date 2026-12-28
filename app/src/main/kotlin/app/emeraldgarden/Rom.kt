@@ -12,6 +12,15 @@ class Rom(val bytes: ByteArray) {
     val version: String = text(0x180, 14)
     val sha1: String by lazy { MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } }
 
+    /**
+     * This game with branches in place of codes for another emulator at [places], or itself when it has none there. Sega sold
+     * copies that only its own emulator could run: each of these branches starts with A or F there in place of 6.
+     */
+    fun withoutCodes(places: List<Int>): Rom {
+        if (places.isEmpty() || !places.all { it < bytes.size && bytes[it].toInt() and 0xFF in CODES }) return this
+        return Rom(bytes.copyOf().also { out -> for (at in places) out[at] = (0x60 or (out[at].toInt() and 0x0F)).toByte() })
+    }
+
     /** The game plugged into this one, as in a file of Sonic & Knuckles with another cartridge on top. The console sees it from two megabytes on. */
     fun lockedOn(): Rom? = if (bytes.size > LOCK_ON) bytes.copyOfRange(LOCK_ON, bytes.size).takeIf(::isGenesis)?.let(::Rom) else null
 
@@ -19,6 +28,7 @@ class Rom(val bytes: ByteArray) {
 
     companion object {
         private const val MAX = 8 * 1024 * 1024
+        private val CODES = listOf(0xA4, 0xA6, 0xA7, 0xF4, 0xF6, 0xF7)
         private const val LOCK_ON = 2 * 1024 * 1024
 
         /** Reads a plain Genesis ROM, or the first one inside a ZIP. Throws [IllegalArgumentException] with a reason. */

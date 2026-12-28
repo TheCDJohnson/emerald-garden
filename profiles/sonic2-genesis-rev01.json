@@ -4,8 +4,13 @@
   "title": "Sonic 2",
   "system": "genesis",
   "headerVersion": "GM 00001051-01",
-  "sha1": "TODO: from the user's verified ROM",
-  "status": "UNVERIFIED: read from the s2disasm source and its object layouts, not yet confirmed in a running game",
+  "sha1": "4050c7ba90a53138407c66dcae9891e5a5c73e8f",
+  "otherSha1": ["fdc2caf8e450481b090fdcae025a90d817c13144"],
+  "emulatorCodes": {
+    "why": "The Rev A in Sonic Classic Collection has 23 branches that Sega changed into codes for its own emulator. A console and BlastEm stop at the first one. The app turns them back in its own copy: each starts with A or F in place of 6",
+    "places": ["0x33C", "0x41E", "0x4B4", "0x644", "0xEA8", "0x10FC", "0x11D8", "0x1218", "0x1242", "0x1270", "0x129E", "0x1596", "0x15A6", "0x15B2", "0x15DE", "0x175A", "0x338C", "0x3850", "0x3926", "0x395C", "0x3A494", "0x3A6FC", "0xEC022"]
+  },
+  "status": "UNVERIFIED: read from the s2disasm source and its object layouts, not yet confirmed on a device. On 2026-12-28 the user's own files started in BlastEm on a computer, and the places of the player, the acts, the timer, the rings and the defeated enemies were right in Emerald Hill",
   "memory": {
     "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x10", "endingMode": "0x20",
     "zone": "0xFE10", "act": "0xFE11", "restart": "0xFE02", "frameCounter": "0xFE04", "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "rings": "0xFE20",

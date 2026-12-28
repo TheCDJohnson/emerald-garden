@@ -1,0 +1,78 @@
+{
+  "id": "sonic2-genesis-rev02",
+  "game": "sonic2",
+  "title": "Sonic 2",
+  "system": "genesis",
+  "headerVersion": "GM 00001051-02",
+  "sha1": "2af1003247aec262089c8df22d05e80d04a1b5e4",
+  "status": "UNVERIFIED: read from the s2disasm source and its object layouts, not yet confirmed on a device. On 2026-12-28 the user's own file started in BlastEm on a computer, and the places of the player, the acts, the timer, the rings and the defeated enemies were right in Emerald Hill",
+  "memory": {
+    "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x10", "endingMode": "0x20",
+    "zone": "0xFE10", "act": "0xFE11", "restart": "0xFE02", "frameCounter": "0xFE04", "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE30", "rings": "0xFE20",
+    "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xEEBE"
+  },
+  "player": {
+    "base": "0xB000", "x": "0x08", "y": "0x0C", "xSpeed": "0x10", "ySpeed": "0x12", "groundSpeed": "0x14", "animation": "0x1C",
+    "status": "0x22", "routine": "0x24", "air": "0x28", "heldBy": "0x2A", "safeTime": "0x30", "artTile": "0x02", "solidBits": "0x3E",
+    "playing": 2, "dead": 6, "inAir": "0x02", "rolling": "0x04", "onObject": "0x08", "walking": 0
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": { "start": "0xB400", "end": "0xD000", "stride": "0x40", "id": "0x00", "status": "0x22", "spawnId": "0x23", "routine": "0x24" },
+    "becomes": "0x27",
+    "byPlayer": "0x80",
+    "enemyIds": ["0x4B", "0x5C", "0x9D", "0xA5", "0xA6", "0xA7", "0x8C", "0x8D", "0x8E", "0x91", "0xC8", "0x92", "0x95", "0x97", "0x9E", "0xA3", "0x4A", "0x50", "0x9F", "0xA1", "0xA4", "0x99", "0x9B", "0xAC", "0xAE"],
+    "spawnIdFromParent": { "id": "0x97", "parent": "0x2C" }
+  },
+  "removeObjects": [{ "id": "0x79", "routine": "0x08", "why": "the stars that lead to the special stage" }],
+  "invincible": { "safeTime": "0x3C", "air": 30, "lastMinute": 9, "lastSecond": 55, "backToSecond": 50 },
+  "wide": {
+    "status": "UNVERIFIED: addresses and code patterns read from the s2disasm source. If a pattern is not in the game file, the app stays at 4:3 and says so in the level results",
+    "gameSize": "0x100000",
+    "memory": {
+      "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE00", "cameraY": "0xEE04",
+      "backgroundX": "0xEE08", "backgroundY": "0xEE0C", "background2X": "0xEE10", "layout": "0x8000", "blocks": "0x9000"
+    },
+    "backgroundFollowsIn": ["0x04", "0x05", "0x06", "0x07", "0x0D", "0x0E", "0x0F", "0x10"],
+    "patches": [
+      { "name": "objects", "find": "7000 1028 0019 3628 0008 9651", "length": 6,
+        "code": "7000 1028 0019 7650 9678 EE00 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side" },
+      { "name": "objects of many parts", "find": "49F8 EE00 3668 0002 2A68 0004 7000 1028 000E 3628 0008 9654", "offset": 12, "length": 6,
+        "code": "7000 1028 000E 7650 9678 EE00 0C43 0028 6C02 7628 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "the same" },
+      { "name": "sprite places", "find": "0240 01FF 6602 5240 34C0", "times": 4, "put": "4A00 6602 5240 4E71",
+        "why": "keeps all bits of a sprite's place, so the app can tell the left side from the right. The console ignores them" },
+      { "name": "first rings", "find": "43F8 E800 3838 EE00 5144", "offset": 4, "length": 6, "code": "3838 EE00 0444 0030 4E75", "why": "rings from 48 pixels left of the screen instead of 8" },
+      { "name": "first rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "to 88 pixels right of it instead of 8" },
+      { "name": "rings", "find": "3278 ???? 3838 EE00 5144", "offset": 4, "length": 6, "code": "3838 EE00 0444 0030 4E75", "why": "the same in every frame" },
+      { "name": "rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "the same in every frame" },
+      { "name": "score", "find": "363C 0090 343C 0108 43F9", "length": 8, "code": "3638 EE00 0C43 0028 6302 7628 4443 0643 0090 343C 0108 4E75",
+        "why": "puts score, time and rings in the corner of the wide picture" }
+    ]
+  },
+  "firstAct": { "zone": "0x00", "act": 0 },
+  "startLives": 3,
+  "acts": [
+    { "name": "Emerald Hill Act 1", "zone": "0x00", "act": 0, "next": "0x0001", "enemyCount": 32, "startX": "0x0060", "endX": "0x2A40", "color": "#2E9E4F", "checkpoints": ["0x0DF0", "0x18C0", "0x2280"] },
+    { "name": "Emerald Hill Act 2", "zone": "0x00", "act": 1, "next": "0x0D00", "enemyCount": 29, "startX": "0x0060", "endX": "0x2B50", "color": "#2E9E4F", "checkpoints": ["0x1080", "0x1280", "0x19AC", "0x25C0", "0x2770"] },
+    { "name": "Chemical Plant Act 1", "zone": "0x0D", "act": 0, "next": "0x0D01", "enemyCount": 13, "startX": "0x0060", "endX": "0x2840", "color": "#7A3FC8", "checkpoints": ["0x10B0", "0x17D8", "0x1F00"] },
+    { "name": "Chemical Plant Act 2", "zone": "0x0D", "act": 1, "next": "0x0F00", "enemyCount": 5, "startX": "0x0060", "endX": "0x2CD0", "color": "#7A3FC8", "checkpoints": ["0x0C40", "0x0DC0", "0x1180", "0x1240", "0x1B00"] },
+    { "name": "Aquatic Ruin Act 1", "zone": "0x0F", "act": 0, "next": "0x0F01", "enemyCount": 38, "startX": "0x0060", "endX": "0x298C", "color": "#2F8F8A", "checkpoints": ["0x0BB8", "0x15D0", "0x1750"] },
+    { "name": "Aquatic Ruin Act 2", "zone": "0x0F", "act": 1, "next": "0x0C00", "enemyCount": 53, "startX": "0x0060", "endX": "0x2C9C", "color": "#2F8F8A", "checkpoints": ["0x0B9C", "0x1238", "0x19C0", "0x2800"] },
+    { "name": "Casino Night Act 1", "zone": "0x0C", "act": 0, "next": "0x0C01", "enemyCount": 2, "startX": "0x0060", "endX": "0x2840", "color": "#D83A9A", "checkpoints": ["0x1738", "0x1740"] },
+    { "name": "Casino Night Act 2", "zone": "0x0C", "act": 1, "next": "0x0700", "enemyCount": 6, "startX": "0x0060", "endX": "0x2BB8", "color": "#D83A9A", "checkpoints": ["0x1840", "0x2480"] },
+    { "name": "Hill Top Act 1", "zone": "0x07", "act": 0, "next": "0x0701", "enemyCount": 9, "startX": "0x0060", "endX": "0x2900", "color": "#C8622A", "checkpoints": ["0x1040", "0x2500"] },
+    { "name": "Hill Top Act 2", "zone": "0x07", "act": 1, "next": "0x0B00", "enemyCount": 23, "startX": "0x0060", "endX": "0x3202", "color": "#C8622A", "checkpoints": ["0x0700", "0x1140", "0x1324", "0x2C40"] },
+    { "name": "Mystic Cave Act 1", "zone": "0x0B", "act": 0, "next": "0x0B01", "enemyCount": 18, "startX": "0x0060", "endX": "0x2450", "color": "#5A5F9E", "checkpoints": ["0x0578", "0x0950", "0x1800"] },
+    { "name": "Mystic Cave Act 2", "zone": "0x0B", "act": 1, "next": "0x0A00", "enemyCount": 20, "startX": "0x0060", "endX": "0x22E0", "color": "#5A5F9E", "checkpoints": ["0x03C0", "0x0A30", "0x1094", "0x1B40"] },
+    { "name": "Oil Ocean Act 1", "zone": "0x0A", "act": 0, "next": "0x0A01", "enemyCount": 22, "startX": "0x0060", "endX": "0x3040", "color": "#B8902A", "checkpoints": ["0x1C20", "0x2BD8"] },
+    { "name": "Oil Ocean Act 2", "zone": "0x0A", "act": 1, "next": "0x0400", "enemyCount": 28, "startX": "0x0060", "endX": "0x2AC0", "color": "#B8902A", "checkpoints": ["0x19C0", "0x1898", "0x2140"] },
+    { "name": "Metropolis Act 1", "zone": "0x04", "act": 0, "next": "0x0401", "enemyCount": 34, "startX": "0x0060", "endX": "0x2300", "color": "#4A7F3A", "checkpoints": ["0x0E50", "0x1340", "0x17C0", "0x1AC0", "0x1E40"] },
+    { "name": "Metropolis Act 2", "zone": "0x04", "act": 1, "next": "0x0500", "enemyCount": 31, "startX": "0x0060", "endX": "0x1F40", "color": "#4A7F3A", "checkpoints": ["0x0B40", "0x10C0", "0x1748"] },
+    { "name": "Metropolis Act 3", "zone": "0x05", "act": 0, "next": "0x1000", "enemyCount": 58, "startX": "0x0060", "endX": "0x2C90", "color": "#4A7F3A", "checkpoints": ["0x0A20", "0x1460", "0x16C0", "0x1B40", "0x1F48", "0x25C0"] },
+    { "name": "Sky Chase", "zone": "0x10", "act": 0, "next": "0x0600", "enemyCount": 52, "startX": "0x0120", "endX": "0x1568", "color": "#3F8FE0", "checkpoints": [], "enemiesHaveIds": false, "carrier": "0xB2" },
+    { "name": "Wing Fortress", "zone": "0x06", "act": 0, "next": "0x0E00", "enemyCount": 10, "startX": "0x0060", "endX": "0x2E30", "color": "#C8403C", "checkpoints": ["0x0A79", "0x17F1", "0x282E"] },
+    { "name": "Death Egg", "zone": "0x0E", "act": 0, "next": "ending", "enemyCount": 0, "startX": "0x0060", "endX": "0x0740", "color": "#4A4A5E", "checkpoints": [], "random": false }
+  ]
+}

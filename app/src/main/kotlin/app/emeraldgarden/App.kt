@@ -16,7 +16,7 @@ import java.io.File
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
-    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic3-genesis.json")
+    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "sonic3-genesis.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
@@ -48,7 +48,14 @@ object App {
     fun hasGame(c: Context) = files(c).isNotEmpty()
 
     /** The games the player added. Leaves out what cannot be read. Takes a moment. */
-    fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching { recognize(c.assets, file.inputStream().use(Rom::read))?.let { (p, rom) -> Game(p, rom, file) } }.getOrNull() }
+    fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching {
+        val kept = file.inputStream().use(Rom::read)
+        recognize(c.assets, kept)?.let { (p, rom) ->
+            // A copy from before version 0.57 can still have the codes that [Rom.withoutCodes] takes out.
+            if (rom !== kept && rom.bytes.size == kept.bytes.size) replace(file, rom.bytes)
+            Game(p, rom, file)
+        }
+    }.getOrNull() }
         .distinctBy { it.profile.game }.sortedBy { titles(c.assets).indexOf(it.profile.title) }
 
     /** Every game the app can play, by its short name. */
@@ -56,7 +63,11 @@ object App {
 
     /** The profile for this file and the game in it, which may be only a part of the file. Null when the app does not know the game. */
     private fun recognize(assets: AssetManager, rom: Rom): Pair<Profile, Rom>? = listOfNotNull(rom, rom.lockedOn()).firstNotNullOfOrNull { r ->
-        PROFILES.map { asset(assets, it) }.firstOrNull { r.version.startsWith(JSONObject(it).getString("headerVersion")) }?.let { Profile(it, r.bytes) to r }
+        PROFILES.map { asset(assets, it) }.firstOrNull { r.version.startsWith(JSONObject(it).getString("headerVersion")) }?.let { json ->
+            val places = JSONObject(json).optJSONObject("emulatorCodes")?.getJSONArray("places")
+            val game = r.withoutCodes(places?.let { a -> (0 until a.length()).map { a.getString(it).removePrefix("0x").toInt(16) } }.orEmpty())
+            Profile(json, game.bytes) to game
+        }
     }
 
     /** Keeps a copy of [rom] as one of the player's games, in place of another version of the same game. Throws [IllegalArgumentException] with a reason. */
@@ -64,11 +75,15 @@ object App {
         val (profile, game) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${list(titles(c.assets), "and")} so far." }
         val old = games(c).filter { it.profile.game == profile.game }
         val file = File(c.noBackupFilesDir, "game-${profile.game}.md")
-        val fresh = File(file.path + ".new")
-        fresh.writeBytes(game.bytes)
-        check(fresh.renameTo(file)) { "Could not save the game." }
+        replace(file, game.bytes)
         old.forEach { if (it.file != file) it.file.delete() }
         return profile
+    }
+
+    private fun replace(file: File, bytes: ByteArray) {
+        val fresh = File(file.path + ".new")
+        fresh.writeBytes(bytes)
+        check(fresh.renameTo(file)) { "Could not save the game." }
     }
 
     /** For example "3 items and 1 ring". Leaves out what there is none of. */

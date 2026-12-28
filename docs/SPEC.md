@@ -96,6 +96,8 @@ Keep `garden-api` free of Dolphin types. A native port may replace it later:
 
 Each supported ROM revision gets one data file. Adding a game should mean adding a profile, not changing app code.
 
+Sonic 2 has profiles for revisions 00, 01 and 02. The revision 01 in Sonic Classic Collection has 23 branches changed into codes for Sega's own emulator. The app turns them back in its private copy, from the list in the profile.
+
 The profile engine emits these events: `ActStarted`, `EnemyDefeated`, `CheckpointReached`, `PlayerDied`, `GameOver`, `ActCleared` and `ReadyForGarden`. It also reports live progress, rings and time.
 
 ```json
