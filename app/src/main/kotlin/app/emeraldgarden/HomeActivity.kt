@@ -108,6 +108,7 @@ class HomeActivity : Activity() {
     private var reading: Part? = null
     private val slabs = HashMap<Part, View>()
     private lateinit var rates: List<Pair<String, TextView>>
+    private lateinit var screens: List<Pair<Boolean, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
     private lateinit var update: UpdatePage
     private lateinit var updateText: TextView
@@ -137,6 +138,9 @@ class HomeActivity : Activity() {
         }
         rates = listOf("original" to "Original", "60" to "60", "120" to "120").map { (rate, name) ->
             rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
+        }
+        screens = listOf(false to "Automatic", true to "One screen").map { (only, name) ->
+            only to Ui.button(this, name) { prefs.edit().putBoolean("oneScreen", only).apply(); beside(); refresh() }
         }
         unlocks = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { prefs.edit().putBoolean("allLevels", on).apply(); refresh() }
@@ -192,6 +196,7 @@ class HomeActivity : Activity() {
             slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
             slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
+            part("Screens", Ui.text(context, "This device has ${if (SecondScreen.find(this@HomeActivity) == null) "one screen" else "two screens"}. With one, the game gets all of it, and the Options button in its corner opens what a second screen would show.", 15f, Ui.dim), Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
             part("2.5D graphics (experimental)", Ui.text(context, "For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options.", 15f, Ui.dim), stage, Ui.red)
@@ -302,7 +307,14 @@ class HomeActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        val other = SecondScreen.find(this) ?: return
+        beside()
+    }
+
+    /** Puts the chao on the second screen, if there is one to use. */
+    private fun beside() {
+        second?.dismiss()
+        second = null
+        val other = SecondScreen.wanted(this) ?: return
         second = SecondScreen(this, other) { ChaoScreen(it).apply { enter() } }.also {
             try { it.show() } catch (_: android.view.WindowManager.InvalidDisplayException) { second = null }
         }
@@ -647,6 +659,7 @@ class HomeActivity : Activity() {
         setup.show(states)
         stage.show()
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
+        screens.forEach { (only, view) -> Ui.choose(view, only == App.oneScreen(this)) }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         settings.show("Files and settings", newer?.let { "Version ${it.version} is out. Get it at the bottom." } ?: "Your games, the picture and the sound.", true)

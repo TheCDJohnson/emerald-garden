@@ -28,6 +28,8 @@ interface LevelActions {
     var stage: Stage
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
+    /** Puts the panel away and goes on with the game. Null when it has its own screen. */
+    val resume: (() -> Unit)? get() = null
     fun home()
 }
 
@@ -108,6 +110,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             }.also { hud = it }, 5)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(levelButtons, 6)
+            actions.resume?.let { below(Ui.button(context, "Resume", true, it), 4) }
         }
         cheats.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0) }, 0)

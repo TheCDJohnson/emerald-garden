@@ -32,6 +32,9 @@ class SecondScreen(private val host: Activity, display: Display, private val con
     override fun dispatchGenericMotionEvent(event: MotionEvent) = host.dispatchGenericMotionEvent(event)
 
     companion object {
+        /** The screen to use beside the one [host] is on, or null when the device has only one or the player wants only one. */
+        fun wanted(host: Activity): Display? = if (App.oneScreen(host)) null else find(host)
+
         /** A display other than the one [host] is on, or null on a device with one screen. */
         fun find(host: Activity): Display? {
             // Android 11 has a newer way, which gives the same and fails in the tests.

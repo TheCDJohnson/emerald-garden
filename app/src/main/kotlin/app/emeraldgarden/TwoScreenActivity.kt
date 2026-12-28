@@ -3,20 +3,20 @@ package app.emeraldgarden
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import android.view.Surface
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
-import android.widget.LinearLayout
 import android.widget.Toast
 
 /**
- * An emulator's picture on one screen and a panel on the other, or both on one. Runs in its own process, which ends
+ * An emulator's picture on one screen and a panel on the other, or on a device with one screen the panel over the picture when the player asks for it. Runs in its own process, which ends
  * with it, because the emulators cannot start twice in one process.
  */
 abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
@@ -32,8 +32,19 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected var view: GameView? = null
         private set
     private var lastBack = 0L
+    /** Null while there are two screens. */
+    protected var one: OneScreen? = null
+        private set
+    /** The panel lies over the game. Never with two screens. */
+    protected val menuOpen get() = one?.isOpen == true
+    /** B went down while the panel was open, so letting go of it closes the panel. */
+    private var closing = false
 
     protected abstract fun panel(context: Context, canSwap: Boolean): View
+    /** Something small for the top right corner of the game on a device with one screen, or null. */
+    protected open fun corner(context: Context): View? = null
+    /** The panel came over the game, or went away again. */
+    protected open fun onMenu(open: Boolean) = Unit
     /** Something to lie over the game picture, or null. */
     protected open fun cover(context: Context): View? = null
     protected abstract fun onSurface(surface: Surface?)
@@ -53,15 +64,12 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected fun arrange() {
         second?.dismiss()
         second = null
-        val other = SecondScreen.find(this)
+        one = null
+        val other = SecondScreen.wanted(this)
         if (other == null) {
-            val wide = resources.displayMetrics.run { widthPixels > heightPixels }
-            setContentView(LinearLayout(this).apply {
-                orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-                val part = { weight: Float -> if (wide) LinearLayout.LayoutParams(0, MATCH_PARENT, weight) else LinearLayout.LayoutParams(MATCH_PARENT, 0, weight) }
-                addView(game(context), part(3f))
-                addView(panel(context, false), part(2f))
-            })
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            one = OneScreen(this, game(this), corner(this), panel(OneScreen.panelContext(this), false), ::openMenu, ::closeMenu)
+            setContentView(one)
         } else {
             val onOther: (Context) -> View = { if (swapped) game(it) else panel(it, true) }
             setContentView(if (swapped) panel(this, true) else game(this))
@@ -70,6 +78,38 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
             }
         }
         SecondScreen.fullScreen(window)
+        onMenu(false)
+    }
+
+    protected fun openMenu() {
+        closing = false
+        one?.open()
+        if (one != null) onMenu(true)
+    }
+
+    /** The panel is all there is to see and does not close by itself. */
+    protected fun openWhole() {
+        one?.open(whole = true)
+        if (one != null) onMenu(true)
+    }
+
+    protected fun closeMenu() {
+        if (!menuOpen) return
+        one?.close()
+        onMenu(false)
+    }
+
+    /** What the buttons do while the panel lies over the game: B closes it. */
+    protected fun menuKey(event: KeyEvent) {
+        if (event.keyCode != KeyEvent.KEYCODE_BUTTON_B) return
+        if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) closing = true } else if (closing) { closing = false; closeMenu() }
+    }
+
+    /** Back on the device: on one screen it opens and closes the panel, which has the ways out. */
+    protected fun back(mayClose: Boolean = true) = when {
+        menuOpen && mayClose -> closeMenu()
+        one?.ready == true && !menuOpen -> openMenu()
+        else -> backTwiceToQuit()
     }
 
     protected fun swap() {
@@ -94,7 +134,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     /** The player asked to stop. */
     protected open fun quit() = finish()
 
-    protected fun backTwiceToQuit() {
+    private fun backTwiceToQuit() {
         val now = SystemClock.uptimeMillis()
         if (now - lastBack < 2500) quit() else Toast.makeText(this, quitHint, Toast.LENGTH_SHORT).show()
         lastBack = now
@@ -121,7 +161,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         if (hasFocus) SecondScreen.fullScreen(window)
     }
 
-    override fun onDisplayAdded(displayId: Int) { if (second == null) arrange() }
+    override fun onDisplayAdded(displayId: Int) { if (second == null && SecondScreen.wanted(this) != null) arrange() }
     override fun onDisplayRemoved(displayId: Int) { if (second?.display?.displayId == displayId) arrange() }
     override fun onDisplayChanged(displayId: Int) = Unit
 }

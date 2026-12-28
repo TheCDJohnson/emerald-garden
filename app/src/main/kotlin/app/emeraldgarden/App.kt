@@ -28,6 +28,8 @@ object App {
     fun rate(c: Context) = prefs(c).getString("rate", "120")!!
     /** Whether the console gets a faster processor, so that the games do not slow down. */
     fun fast(c: Context) = prefs(c).getBoolean("fast", true)
+    /** Whether the player wants everything on one screen, on a device that has two. */
+    fun oneScreen(c: Context) = prefs(c).getBoolean("oneScreen", false)
     /** The 2.5D look of the Sonic games. */
     fun stage(c: Context) = Stage.of(prefs(c).getString("stage", null))
     fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()

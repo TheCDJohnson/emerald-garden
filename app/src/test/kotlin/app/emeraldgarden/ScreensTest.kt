@@ -64,7 +64,7 @@ class ScreensTest {
         if (v.visibility != View.VISIBLE) return
         val what = (v as? TextView)?.text ?: v.contentDescription ?: v.javaClass.simpleName
         val at = IntArray(2).also(v::getLocationInWindow)
-        if (v.hasOnClickListeners() && (v.height < 47 * size.density || v.width < 47 * size.density)) problems += "too small to tap: $what ${v.width}x${v.height}"
+        if (v.hasOnClickListeners() && v.resources.displayMetrics.density.let { v.height < 47 * it || v.width < 47 * it || it < size.density * 0.7f }) problems += "too small to tap: $what ${v.width}x${v.height}"
         // Everything to press leans, and Android adds no upright box when a gamepad selects it.
         if (v.hasOnClickListeners() && (v.background !is Slab || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
         if (v.hasOnClickListeners() && generateSequence(v.parent) { it.parent }.none { it is android.widget.ScrollView } &&
@@ -208,6 +208,33 @@ class ScreensTest {
     }
 
     private fun button(root: View, text: String): View? = ArrayList<View>().also { root.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.firstOrNull { it.hasOnClickListeners() }
+
+    /** Devices with one screen, from a large 16:9 one to small ones that need the pages drawn smaller. */
+    private val single = listOf(Size("one-16x9", 1920, 1080, 2.25f), Size("one-16x9-dense", 1920, 1080, 3f), Size("one-4x3", 1280, 960, 2f), Size("one-4x3-small", 640, 480, 1.5f), Size("one-square", 720, 720, 2f))
+
+    @Test fun oneScreen() = single.forEach { size ->
+        class Alone(val done: () -> Unit) : LevelActions by actions { override val swapScreens = null; override val resume = done }
+        class AloneInside(val done: () -> Unit) : GardenActions by Doors() { override val swapScreens = null; override val resume = done }
+        fun one(name: String, corner: (Activity) -> View?, panel: (android.content.Context, () -> Unit) -> View, then: (OneScreen) -> Unit) = screen(size, name) { c ->
+            lateinit var all: OneScreen
+            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), panel(OneScreen.panelContext(c)) { all.close() }, { all.open() }, { all.close() })
+            all.also { it.ready = true; it.showCorner = true; it.say("6/10"); then(it) }
+        }
+        val tally = { c: Activity -> Ui.slab(c) { addView(Tally(c).apply { show(250, 99_999) }) } }
+        val sonic = { c: android.content.Context, done: () -> Unit -> LevelPanel(c, config.slots, Alone(done)).apply { tally(250, 99_999); show(level(slots())) } }
+        val chao = { c: android.content.Context, done: () -> Unit -> GardenPanel(c, 250, AloneInside(done)).apply {
+            show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Momo", 1000), chao("b", "Bo", 90)), "a", area = 1), "Sonic brought: rabbit.")) } }
+        one("one-level", { null }, sonic) { assertFalse(it.isOpen) }
+        one("one-level-menu", { null }, sonic) { press(it, "Options"); assertTrue(it.isOpen); press(it, "Resume"); assertFalse(it.isOpen); it.open() }
+        one("one-level-options", { null }, sonic) { it.open(); press(it.getChildAt(it.childCount - 1), "Options") }
+        one("one-level-look", { null }, sonic) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Options"); press(p, "2.5D graphics") } }
+        one("one-level-end", { null }, { c, done -> sonic(c, done).apply { end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it.",
+            listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(Item(ItemType.EGG, "gold egg"), config.special, 0))) } }) { it.open(whole = true) }
+        one("one-garden", tally, chao) {}
+        one("one-garden-menu", tally, chao) { it.open() }
+        one("one-garden-graphics", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Graphics") } }
+        one("one-garden-heroes", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Character") } }
+    }
 
     @Test fun chaoScreen() = sizes.forEach { size -> screen(size, "chao-screen") { c -> ChaoScreen(c).apply { enter() } } }
 

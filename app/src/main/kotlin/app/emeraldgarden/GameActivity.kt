@@ -55,6 +55,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var countdown: Countdown? = null
     private val tick = Runnable { count() }
     private var hidden = true
+    /** The picture needs a new surface once the level goes on. */
+    private var renew = false
     /** The acts the player turned down since the last one they played. */
     private val skipped = ArrayList<String>()
     private var keys = 0
@@ -161,7 +163,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {
         swapScreens = if (canSwap) ::swap else null
-        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, journal.ringTotal); status?.let(p::show); end?.let(p::end) }
+        resume = if (canSwap) null else ::closeMenu
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, journal.ringTotal); status?.let(p::show); end?.let { page -> p.end(page); main.post { if (end != null) openWhole() } } }
     }
 
     // ---- what the engine says ----
@@ -184,6 +187,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val changed = s.phase != status?.phase
         status = s
         panel?.show(s)
+        one?.run { ready = s.phase == LevelPhase.PLAYING; say("${s.slots.size}/${config.slots}") }
+        if (changed && s.phase != LevelPhase.PLAYING && end == null) closeMenu()
         if (!changed) {
             // The report has to be there when the process ends without a word.
             if (SystemClock.uptimeMillis() - reported > REPORT_EVERY_MS) report()
@@ -226,7 +231,18 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         end = page
         endSince = SystemClock.uptimeMillis()
         panel?.end(page)
+        if (page != null) openWhole() else closeMenu()
         startCountdown()
+    }
+
+    /** With one screen the panel lies over the game, so the level waits. */
+    private val waits get() = menuOpen && end == null
+    override fun onMenu(open: Boolean) {
+        keys = 0
+        stick = 0
+        engine?.buttons = 0
+        if (!open && renew) { renew = false; view?.renew() }
+        if (!hidden) engine?.running = !waits
     }
 
     /** Starts from the top whenever the page comes up or the player comes back to the app. */
@@ -260,6 +276,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         if (!others(s.act)) return Toast.makeText(this, "This is the last level on your list. Clear it, and all of them are back.", Toast.LENGTH_LONG).show()
         if (!playing) journal.levelSkipped(s.act.key)
         skipped += s.act.key
+        closeMenu()
         goTo(pick()) { engine?.reroll(it, journal.attempt(it.key)) }
     }
 
@@ -286,10 +303,11 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         set(on) { App.prefs(this).edit().putBoolean("fast", on).apply() }
     override var stage: Stage
         get() = App.stage(this)
-        set(new) { App.stage(this, new); if (draw(new)) view?.renew() }
+        set(new) { App.stage(this, new); if (draw(new)) { if (waits) renew = true else view?.renew() } }
     private fun draw(s: Stage) = Core.effects(s.on, s.blur, s.depth, s.shadows, s.light)
     override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
+    override var resume: (() -> Unit)? = null
     override fun home() { countdown = null; finish() }
 
     private fun report() {
@@ -301,7 +319,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun onStart() {
         super.onStart()
-        engine?.running = true
+        engine?.running = !waits
         hidden = false
         Crash.running(this, true)
         showRate()
@@ -336,7 +354,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             KeyEvent.KEYCODE_DPAD_DOWN -> PAD_DOWN
             KeyEvent.KEYCODE_DPAD_LEFT -> PAD_LEFT
             KeyEvent.KEYCODE_DPAD_RIGHT -> PAD_RIGHT
-            KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) backTwiceToQuit(); return true }
+            KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back(mayClose = end == null); return true }
             else -> return super.dispatchKeyEvent(event)
         }
         end?.let { page ->
@@ -348,6 +366,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             engine?.buttons = 0
             return true
         }
+        if (menuOpen) { menuKey(event); return true }
         keys = if (event.action == KeyEvent.ACTION_DOWN) keys or bit else keys and bit.inv()
         engine?.buttons = keys or stick
         return true
@@ -355,6 +374,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
+        if (menuOpen) return true
         val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         stick = (if (x < -0.5f) PAD_LEFT else 0) or (if (x > 0.5f) PAD_RIGHT else 0) or (if (y < -0.5f) PAD_UP else 0) or (if (y > 0.5f) PAD_DOWN else 0)

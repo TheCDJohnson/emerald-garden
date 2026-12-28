@@ -103,17 +103,19 @@
 **The app**
 - Your chao save is made for you, or bring your own. The app only ever works on copies.
 - Backup and restore in one file
+- Works with one screen too: the second one becomes a menu over the game
 - Looks for updates when it starts, and asks before it installs anything
 
 ## What you need
 
-- An Android handheld with two screens and Android 10 or later:
+- An Android handheld with Android 10 or later, best with two screens:
 
   | Device | Status |
   |---|---|
   | AYN Thor | ✅ Works |
   | Retroid Pocket Duo | ✅ Works |
   | Anbernic RG DDS | ✅ Works |
+  | One screen, 16:9 or 4:3 | New in 0.47, not tested yet |
   | Others with two screens | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles)
@@ -133,7 +135,7 @@ More in [how to play](app/README.md).
 
 **Is this a recomp or a ROM hack?** Neither. It runs your own games in built-in versions of two emulators, BlastEm and Dolphin, with a new layer on top that connects them.
 
-**Does it work on one screen?** It is made for two.
+**Does it work on one screen?** Yes, since version 0.47, but that is new and not tested on real devices yet. The game gets the whole screen, and an **Options** button in the corner opens what the second screen would show. The app finds out by itself how many screens there are.
 
 **Will there be more games?** Sonic Advance 1 to 3 and Sonic 3 & Knuckles are planned.
 

@@ -175,7 +175,7 @@ class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Uni
         }
         lights += { buttons.forEach { (v, view) -> Ui.choose(view, v == now(graphics.look)) } }
         val line = Ui.row(context, *buttons.map { it.second }.toTypedArray())
-        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 92), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
+        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 98), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
         below(line, 4)
     }
 

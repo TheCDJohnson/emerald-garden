@@ -25,6 +25,8 @@ interface GardenActions {
     fun quit()
     /** Null when there is only one screen. */
     val swapScreens: (() -> Unit)?
+    /** Puts the panel away. Null when it has its own screen. */
+    val resume: (() -> Unit)? get() = null
     fun shareResults()
     /** Gives chao [id] the name [name]. */
     fun rename(id: String, name: String)
@@ -57,7 +59,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val row = ItemRow(context)
     private val rowSays = Ui.text(context, "", 14f, Ui.dim, true)
     private val items = Ui.text(context, "", 14f, Ui.ink)
-    private val quit = Ui.button(context, "Quit", true) { actions.quit() }
+    private val quit = Ui.button(context, "Quit", actions.resume == null) { actions.quit() }
     private val more = Ui.button(context, "Settings") { turn(settings) }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
@@ -95,7 +97,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
-                val buttons = listOf(quit to 1.45f, more to 1.2f)
+                val buttons = listOfNotNull(quit to 1.45f, more to 1.2f, actions.resume?.let { Ui.button(context, "Resume", true, it) to 1.2f })
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }

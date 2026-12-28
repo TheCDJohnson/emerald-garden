@@ -15,7 +15,7 @@ An Android app for dual-screen handhelds that plays the user’s own 2D Sonic ga
 
 **In scope for version 1:** three games, Sonic 1, 2 and 3 on Genesis, with SA2B on GameCube as the garden. More Sonic games follow once version 1 is out and people are testing it, first Sonic Advance 1, 2 and 3 on Game Boy Advance and Sonic 3 & Knuckles.
 
-**Out of scope for version 1:** every other Sonic game (including the ones above that follow later, Spinball, Mean Bean Machine, 3D Blast, Sonic Battle and Pinball Party), Sega CD, 32X, Game Gear, playing SA2B’s own stages, online features and single-screen phones.
+**Out of scope for version 1:** every other Sonic game (including the ones above that follow later, Spinball, Mean Bean Machine, 3D Blast, Sonic Battle and Pinball Party), Sega CD, 32X, Game Gear, playing SA2B’s own stages, online features and phones without a gamepad.
 
 ## First milestone: prove one loop
 
@@ -256,6 +256,8 @@ One setting for all games, next to the aspect ratio: Original, 60 or 120. It sta
 An experiment for the Sonic games, on from the start with a soft blur, shadows and lighting, and with depth off. The player changes it in the settings or under Options during a level. Background blur (off, soft, strong), depth (off, low, high), shadows and lighting each have their own switch. It changes only the picture, works the same in every Sonic game, and keeps everything the player can touch in its exact place.
 
 ### Options during a level
+
+**One screen.** The app looks for a second display each time it starts something. Without one, the game gets the whole screen, held in landscape. An Options button at its bottom right opens the second screen’s pages over the game: beside some of it on a 16:9 screen, over all of it on 4:3. In a level the button also counts the items. A level pauses while the pages are open; the garden goes on, because saving and the chao need the game, but it gets no input. After a level they open by themselves. In Chao World the rings and emblems stand at the top right of the game. “Screens” under Files and settings can hold a device with two screens to one.
 
 The second screen has an Options page during a level: swap screens, the 2.5D graphics, an FPS counter at the top right of the game, and No slowdown. New options for a running level go there.
 

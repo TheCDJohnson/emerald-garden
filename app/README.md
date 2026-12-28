@@ -21,6 +21,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS. Us
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
 - Every enemy drops an item. 1 in 20 animals is a rare one, which sparkles. Tap one to lock it. When all 10 slots are full, a new drop replaces the last item that is not locked, marked in orange.
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
+- With one screen, **Options** in the bottom right corner of the game opens what the second screen would show, and so does Back on the device. A level waits meanwhile; the garden goes on. **Resume**, B, Back or a tap beside it closes it again.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
 - The **Special items** machine on that page gives one prize per cleared act: usually fruit, sometimes a seed, a hat or a chao egg.

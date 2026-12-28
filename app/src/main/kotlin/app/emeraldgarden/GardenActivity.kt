@@ -56,6 +56,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var panel: GardenPanel? = null
     private var status: GardenStatus? = null
     private var cover: LoadingCover? = null
+    private var corner: Tally? = null
+    private val emblems by lazy { journal.emblems }
     private var shownProblem: String? = null
     private var problem: String? = null
     private val clock = ChaoClock()
@@ -281,6 +283,18 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     }
 
     override var swapScreens: (() -> Unit)? = null
+    override var resume: (() -> Unit)? = null
+    override fun corner(context: Context) = Ui.slab(context) { addView(Tally(context).also { corner = it }) }
+
+    /** Lets go of everything the player held. The garden goes on, because saving and the chao need the game. */
+    override fun onMenu(open: Boolean) {
+        if (!open) return
+        for (control in 0..15) Dolphin.setControl(control, 0f)
+        camera.turn = 0f
+        camera.tilt = 0f
+        hatX = 0f
+        hatY = 0f
+    }
     override fun shareResults() = share(report())
     override fun quit() { comeBack = false; end() }
 
@@ -288,7 +302,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     /** From the garden the game saves first, and then the app closes by itself. Before that there is nothing to save. */
     private fun end() {
-        if (running && guide.phase == GardenPhase.CHAO_WORLD) { guide.saveAndLeave(); refresh() } else quitNow()
+        if (running && guide.phase == GardenPhase.CHAO_WORLD) { guide.saveAndLeave(); refresh(); openMenu() } else quitNow()
     }
 
     /** Stops Dolphin properly, so a save it is still holding reaches the disk. */
@@ -322,6 +336,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (onDisk && status?.onDisk != true) log("the save is on disk")
         status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList(), !quitting && problem == null && guide.loading).also { panel?.show(it) }
         cover?.show(coverText())
+        corner?.show(emblems, status!!.rings)
+        one?.run { ready = !status!!.loading && phase != GardenPhase.LEFT; showCorner = phase == GardenPhase.CHAO_WORLD }
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; askToQuit(it) } }
     }
 
@@ -413,6 +429,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun panel(context: Context, canSwap: Boolean): GardenPanel {
         swapScreens = if (canSwap) ::swap else null
+        resume = if (canSwap) null else ::closeMenu
         return GardenPanel(context, journal.emblems, this).also { p -> panel = p; status?.let(p::show) }
     }
 
@@ -455,9 +472,10 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             KeyEvent.KEYCODE_DPAD_RIGHT -> 9
             KeyEvent.KEYCODE_BUTTON_L2 -> 10
             KeyEvent.KEYCODE_BUTTON_R2 -> 11
-            KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) backTwiceToQuit(); return true }
+            KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back(); return true }
             else -> return super.dispatchKeyEvent(event)
         }
+        if (menuOpen) { menuKey(event); return true }
         // Letting go always gets through, so no button stays down.
         if (event.repeatCount == 0 && (!guide.locked || event.action != KeyEvent.ACTION_DOWN)) Dolphin.setControl(control, if (event.action == KeyEvent.ACTION_DOWN) 1f else 0f)
         return true
@@ -465,6 +483,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
+        if (menuOpen) return true
         val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))
         Dolphin.setControl(15, -axis(MotionEvent.AXIS_Y))
