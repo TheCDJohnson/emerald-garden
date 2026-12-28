@@ -17,6 +17,6 @@ Everything for the videos is made here, from the app's own screens and an own mo
 - `st/<shot>/` with one picture each of the Thor with dark screens, from `STILL=... trailer/thor.py`, and once more with `PASS=shadow`
 - `opening.mp4` from `edit.py`, with `COUNT=372`, and `sign.png`
 
-The moments, the words and the order stand in `SHOTS`.
+The moments, the words and the order stand in `SHOTS`. `trailer/short.py` makes the upright Short from the same folder, with both screens above each other. Give it a folder of its own, because it writes the same part files.
 
 No pictures, videos or game footage go into the repository.

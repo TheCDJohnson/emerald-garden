@@ -32,7 +32,7 @@ def backdrop(c, t):
     for r, wide, n, sweep, turn in ((640, 115, 8, 31, t * 12), (445, 38, 3, 84, -t * 20)):
         for i in range(n):
             a = np.radians(turn + i * 360 / n + np.linspace(0, sweep, 24)); p = np.stack((np.cos(a), np.sin(a)), 1)
-            fill(im, np.concatenate(((r) * p, (r - wide) * p[::-1])) + (960, 540), mix(c, (0, 0, 0), .13))
+            fill(im, np.concatenate(((r) * p, (r - wide) * p[::-1])) + (W / 2, H / 2), mix(c, (0, 0, 0), .13))
     fill(im, ((0, 0), (H * SLANT, 0), (0, H)), mix(c, (0, 0, 0), .22)); return im
 
 
