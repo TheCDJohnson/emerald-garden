@@ -34,7 +34,7 @@ class SecondScreen(private val host: Activity, display: Display, private val con
 
     companion object {
         /** The screen to use beside the one [host] is on, or null when the device has only one or the player wants only one. */
-        fun wanted(host: Activity): Display? = if (App.oneScreen(host)) null else find(host)
+        fun wanted(host: Activity): Display? = if (App.screens(host) == "single") null else find(host)
 
         /** A display other than the one [host] is on, or null on a device with one screen. */
         fun find(host: Activity): Display? {

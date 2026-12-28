@@ -47,7 +47,9 @@ class EndPage(
 
 /** The second screen during a level: how far the player has come and what they carry, plus menus for cheats and options. */
 @SuppressLint("ViewConstructor")
-class LevelPanel(context: Context, private val slotCount: Int, private val actions: LevelActions) : FrameLayout(context) {
+class LevelPanel(context: Context, private val slotCount: Int, private val actions: LevelActions) : FrameLayout(context), Menu {
+    private val steering = Steering(this)
+    private var resume: View? = null
     private val name = Ui.text(context, "", 17f, Ui.ink, true)
     private val numbers = Ui.text(context, "", 15f, Ui.dim)
     private val track = ProgressTrack(context)
@@ -102,8 +104,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val endChoices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
-        // The game has the buttons.
-        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        // The game has the buttons while the panel has its own screen.
+        if (actions.resume == null) descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         // Drops fall in from the top edge of the screen, past everything above the slots.
         level.clipChildren = false
         level.apply {
@@ -115,7 +117,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             }.also { hud = it }, 5)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(levelButtons, 6)
-            actions.resume?.let { below(Ui.button(context, "Resume", true, it), 4); below(SelectHint(context), 3) }
+            actions.resume?.let { below(Ui.button(context, "Resume", true, it).also { b -> resume = b }, 4); below(SelectHint(context), 3) }
         }
         cheats.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0) }, 0)
@@ -156,10 +158,32 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         this@LevelPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    private fun show(page: View) { for (p in listOf(level, cheats, options, look, end)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private fun show(page: View) {
+        val all = listOf(level, cheats, options, look, end)
+        all.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
+        for (p in all) p.visibility = if (p === page) View.VISIBLE else View.GONE
+        arrive(page)
+    }
+    private fun arrive(page: View) = steering.arrive(page, if (page === level) resume else if (page === end) endChoices.getChildAt(0) else null)
+
+    override fun opened() {
+        steering.on = SelectHint.controller()
+        steering.forget()
+        if (end.visibility == VISIBLE) arrive(end) else show(level)
+    }
+
+    override fun steer() {
+        steering.on = true
+        listOf(level, cheats, options, look, end).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
+    }
+
+    override fun back(): Boolean {
+        turn(if (look.visibility == VISIBLE) options else if (options.visibility == VISIBLE || cheats.visibility == VISIBLE) level else return false)
+        return true
+    }
 
     /** From the level to its options, and from any of its pages back to it. Not after the level. */
-    fun flipOptions() { if (end.visibility != VISIBLE) turn(if (level.visibility == VISIBLE) options else level) }
+    override fun flipOptions() { if (end.visibility != VISIBLE) turn(if (level.visibility == VISIBLE) options else level) }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View) = wipe.over { show(page); if (page === level) enter() }

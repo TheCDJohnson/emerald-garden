@@ -251,7 +251,7 @@ class ScreensTest {
         class AloneInside(val done: () -> Unit) : GardenActions by Doors() { override val swapScreens = null; override val resume = done }
         fun one(name: String, corner: (Activity) -> View?, panel: (android.content.Context, () -> Unit) -> View, then: (OneScreen) -> Unit) = screen(size, name) { c ->
             lateinit var all: OneScreen
-            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), if (name.startsWith("one-level")) SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots().take(8)) } else null, panel(OneScreen.panelContext(c)) { all.close() }, { all.open() }, { all.close() })
+            all = OneScreen(c, View(c).apply { setBackgroundColor(Ui.blue) }, corner(c), if (name.startsWith("one-level")) SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots().take(8)) } else null, panel(OneScreen.panelContext(c)) { all.close() }, { all.open() })
             all.also { it.ready = true; it.showCorner = true; then(it) }
         }
         val tally = { c: Activity -> Ui.slab(c) { addView(Tally(c).apply { show(250, 99_999) }) } }
@@ -263,17 +263,101 @@ class ScreensTest {
         one("one-level-options", { null }, sonic) { it.open(); press(it.getChildAt(it.childCount - 1), "Options") }
         one("one-level-look", { null }, sonic) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Options"); press(p, "2.5D graphics") } }
         one("one-level-end", { null }, { c, done -> sonic(c, done).apply { end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it.",
-            listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(Item(ItemType.EGG, "gold egg"), config.special, 0))) } }) { it.open(whole = true) }
+            listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(Item(ItemType.EGG, "gold egg"), config.special, 0))) } }) { it.open() }
         one("one-garden", tally, chao) {}
         one("one-garden-menu", tally, chao) { it.open() }
         one("one-garden-graphics", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Graphics") } }
         one("one-garden-heroes", tally, chao) { it.open(); it.getChildAt(it.childCount - 1).let { p -> press(p, "Settings"); press(p, "Character") } }
     }
 
+    /** Everything in the menu by controller: what A and the D-pad reach, and B's way back. */
+    @Test fun aControllerDrivesTheMenu() {
+        val locked = ArrayList<Int>()
+        var resumed = 0
+        class Alone : LevelActions by actions { override val swapScreens = null; override val resume = { resumed++; Unit }; override fun lockItem(slot: Int) { locked += slot } }
+        // After a touch and without one.
+        for (touched in listOf(true, false)) for (size in single) {
+            org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(touched)
+            screen(size, "steer-level") { c ->
+            val panel = LevelPanel(OneScreen.panelContext(c), config.slots, Alone()).apply { show(level(slots())) }
+            val all = OneScreen(c, View(c), null, null, panel) {}
+            c.setContentView(all)
+            val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+            fun lay() { all.measure(exact(size.width), exact(size.height)); all.layout(0, 0, size.width, size.height) }
+            fun key(code: Int) { for (action in 0..1) all.dispatchKeyEvent(android.view.KeyEvent(action, code)) }
+            fun says() = (all.findFocus() as? TextView)?.text?.toString()
+            fun page(text: String) { press(panel, text); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); lay() }
+            assertEquals("the game has the buttons", null, all.findFocus())
+            all.open(); panel.opened(); lay()
+            assertEquals("Resume", says())
+            resumed = 0
+            key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(1, resumed)
+            assertEquals(touched, all.isInTouchMode)
+            // Android moves nowhere before the first press on the D-pad ends the touch mode.
+            var v = all.findFocus()
+            repeat(6) { if (v !is SlotsView && !touched) v = v?.focusSearch(View.FOCUS_UP) }
+            assertTrue("the slots can be reached", touched || v is SlotsView)
+            if (touched) v = generateSequence(listOf<View>(panel)) { all -> all.flatMap { p -> (p as? ViewGroup)?.let { g -> (0 until g.childCount).map(g::getChildAt) }.orEmpty() }.ifEmpty { null } }.flatten().first { it is SlotsView }
+            v!!.isFocusableInTouchMode = true; v!!.requestFocus()
+            locked.clear()
+            key(android.view.KeyEvent.KEYCODE_DPAD_RIGHT); key(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+            assertEquals(listOf(1), locked)
+            page("Options")
+            val first = says()
+            assertTrue("something is selected: $first", first != null && first != "Resume")
+            page("2.5D graphics")
+            assertTrue(all.findFocus() != null && says() != first)
+            assertTrue(panel.back()); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); lay()
+            assertTrue("back in the options, where it was", all.findFocus() != null)
+            assertTrue(panel.back()); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); lay()
+            assertFalse("then B closes it", panel.back())
+            panel.end(EndPage("Cleared", "", listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}))); panel.opened(); lay()
+            assertEquals("Go to the Chao Garden  (A)", says())
+            if (!touched) assertEquals("Home screen", (all.findFocus().focusSearch(View.FOCUS_DOWN).let { it.focusSearch(View.FOCUS_RIGHT) ?: it } as TextView).text.toString())
+            panel.end(null); panel.opened(); lay()
+            all
+        } }
+        for (size in single) screen(size, "steer-garden") { c ->
+            class Inside : GardenActions by Doors() { override val swapScreens = null; override val resume = {} }
+            val panel = GardenPanel(OneScreen.panelContext(c), 3, Inside()).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), "")) }
+            val all = OneScreen(c, View(c), null, null, panel) {}
+            c.setContentView(all)
+            all.open(); panel.opened()
+            assertEquals("Resume", (all.findFocus() as TextView).text.toString())
+            for (name in listOf("Graphics", "Character", "Jukebox", "Chao settings", "Visit details")) {
+                for (text in listOf("Settings", name)) { press(panel, text); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)) }
+                assertTrue("$name has something selected", all.findFocus() != null)
+                repeat(2) { assertTrue(panel.back()); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)) }
+                assertFalse(panel.back())
+            }
+            press(panel, "Settings")
+            all
+        }
+    }
+
+    /** With two screens the panel never takes the controls from the game, also after Select. */
+    @Test fun theGameKeepsTheControlsOnTwoScreens() {
+        for (touched in listOf(true, false)) {
+            org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(touched)
+            screen(bottom, "two-level") { c -> LevelPanel(c, config.slots, actions).apply { c.setContentView(this); show(level(slots())); requestFocus(); flipOptions(); assertEquals(null, findFocus()); flipOptions(); assertEquals(null, findFocus()) } }
+            screen(bottom, "two-garden") { c -> GardenPanel(c, 0, Doors()).apply { c.setContentView(this); show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); flipOptions(); assertEquals(null, findFocus()); flipOptions(); assertEquals(null, findFocus()) } }
+        }
+    }
+
+    @Test fun screensSetting() {
+        val c = RuntimeEnvironment.getApplication()
+        assertEquals("auto", App.screens(c))
+        App.prefs(c).edit().putBoolean("oneScreen", true).commit()
+        assertEquals("from an older version", "single", App.screens(c))
+        App.prefs(c).edit().putString("screens", "dual").commit()
+        assertEquals("dual", App.screens(c))
+    }
+
     @Test fun touchControls() = (sizes + single).forEach { size ->
         for (inside in listOf(false, true)) screen(size, if (inside) "touch-garden" else "touch-level") { c ->
             val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside) {}) }
-            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), {}, {}).apply { between = true; ready = true }
+            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), {}).apply { between = true; ready = true }
         }
     }
 

@@ -10,10 +10,10 @@ import android.widget.FrameLayout
 
 /**
  * Everything on a device with one screen: the game on all of it, a small button in the bottom right corner, and the
- * panel that a second screen would show, which comes over the game. On a wide screen it leaves some of the game free.
+ * panel that a second screen would show, which covers the game.
  */
 @SuppressLint("ViewConstructor")
-class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val onOpen: () -> Unit, private val onOutside: () -> Unit) : FrameLayout(context) {
+class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val onOpen: () -> Unit) : FrameLayout(context) {
     private val button = Ui.button(context, "Options") { onOpen() }.apply {
         textSize = 13f
         minHeight = Ui.dp(context, 48)
@@ -21,9 +21,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         // The game has the buttons.
         isFocusable = false
     }
-    private val outside = View(context).apply { setOnClickListener { if (!whole) onOutside() }; background = Slab(context, 0, shadow = false); alpha = 0f; isFocusable = false; defaultFocusHighlightEnabled = false }
     private val corner = corner
-    private var whole = false
     /** Buttons lie on the glass in the corners, so this one goes between them. */
     var between = false
         set(value) {
@@ -51,17 +49,14 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(gap, gap, gap, gap) })
         if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = Ui.dp(context, 8) })
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
-        addView(outside, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.END))
+        addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         close()
     }
 
-    /** Brings the panel, over the [whole] screen or beside some of the game. */
-    fun open(whole: Boolean = false) {
-        this.whole = whole
+    /** Brings the panel, over the whole screen. */
+    fun open() {
         val was = isOpen
         panel.visibility = VISIBLE
-        requestLayout()
         refresh()
         if (!was && Ui.moving && isAttachedToWindow && width > 0) {
             panel.translationX = width * 0.65f
@@ -80,14 +75,11 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         button.visibility = if (ready && !isOpen) VISIBLE else GONE
         bar?.visibility = if (ready && !isOpen) VISIBLE else GONE
         corner?.visibility = if (showCorner) VISIBLE else GONE
-        outside.visibility = if (isOpen) VISIBLE else GONE
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val w = MeasureSpec.getSize(widthSpec)
         val h = MeasureSpec.getSize(heightSpec)
-        // As wide as the Thor's second screen is for its height, which the pages are made for.
-        panel.layoutParams.width = if (whole || w <= h * 1.45f) w else h * 1240 / 1080
         bar?.layoutParams?.let { it as LayoutParams }?.run {
             // Clear of the touch controls, or else of the button and of the lives that the games show at the left.
             val side = if (between) TouchPad.room(context, w, h) else maxOf(Ui.dp(context, 98), w / 5).let { it to it }

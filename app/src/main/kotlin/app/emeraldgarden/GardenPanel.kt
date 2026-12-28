@@ -55,7 +55,9 @@ interface GardenActions {
 
 /** The second screen during a garden visit: a chao's stats, what the player brings, and the ways out. */
 @SuppressLint("ViewConstructor")
-class GardenPanel(context: Context, private val emblems: Int, private val actions: GardenActions) : FrameLayout(context) {
+class GardenPanel(context: Context, private val emblems: Int, private val actions: GardenActions) : FrameLayout(context), Menu {
+    private val steering = Steering(this)
+    private val resume = actions.resume?.let { Ui.button(context, "Resume", true, it) }
     private val tally = Tally(context)
     private val phase = Ui.text(context, "Getting Dolphin ready", 18f, Ui.accent, true)
     private val problem = Ui.text(context, "", 14f, Ui.warn).apply { visibility = GONE }
@@ -87,8 +89,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private var locked = false
 
     init {
-        // The game has the buttons.
-        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        // The game has the buttons while the panel has its own screen.
+        if (resume == null) descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         val gap = Ui.dp(context, 8)
         val news = Ui.slab(context, Ui.blue) {
             addView(LinearLayout(context).apply {
@@ -102,7 +104,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
-                val buttons = listOfNotNull(quit to 1.45f, more to 1.2f, actions.resume?.let { Ui.button(context, "Resume", true, it) to 1.2f })
+                val buttons = listOfNotNull(quit to 1.45f, more to 1.2f, resume?.let { it to 1.2f })
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
@@ -153,12 +155,35 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     }
 
     /** From the visit to the settings, and from any page back to it. Not while the garden loads. */
-    fun flipOptions() { if (!locked) turn(if (visit.visibility == VISIBLE) settings else visit) }
+    override fun flipOptions() { if (!locked) turn(if (visit.visibility == VISIBLE) settings else visit) }
 
     /** Changes the page behind the bands. */
     private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }
 
-    private fun show(page: View) { for (p in listOf(visit, details, naming, settings, chaoPage, jukebox, heroes, graphics)) p.visibility = if (p === page) View.VISIBLE else View.GONE }
+    private val pages get() = listOf(visit, details, naming, settings, chaoPage, jukebox, heroes, graphics)
+    private fun show(page: View) {
+        pages.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
+        for (p in pages) p.visibility = if (p === page) View.VISIBLE else View.GONE
+        arrive(page)
+    }
+    private fun arrive(page: View) = steering.arrive(page, if (page === visit) resume else null)
+
+    override fun opened() {
+        steering.on = SelectHint.controller()
+        steering.forget()
+        show(visit)
+    }
+
+    override fun steer() {
+        steering.on = true
+        pages.firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
+    }
+
+    override fun back(): Boolean {
+        if (visit.visibility == VISIBLE) return false
+        turn(if (settings.visibility == VISIBLE || naming.visibility == VISIBLE) visit else settings)
+        return true
+    }
 
     private fun choose(hero: Hero) {
         actions.choose(hero)

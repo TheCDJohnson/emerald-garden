@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.BounceInterpolator
@@ -87,6 +88,7 @@ class SlotsView(context: Context, private val count: Int, private val bar: Boole
     private val density = resources.displayMetrics.density * if (bar) 0.55f else 1f
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f * density }
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shackle = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Ui.ink }
     private val dashed = Paint(solid).apply { pathEffect = DashPathEffect(floatArrayOf(6 * density, 5 * density), 0f) }
     private val box = RectF()
@@ -98,7 +100,36 @@ class SlotsView(context: Context, private val count: Int, private val bar: Boole
     private val secured = HashMap<Int, Long>()
     private val bounce = if (bar) OvershootInterpolator(2.5f) else BounceInterpolator()
 
-    init { minimumHeight = (112 * density).toInt() }
+    /** The slot that a controller has selected. */
+    private var cursor = 0
+
+    init {
+        minimumHeight = (112 * density).toInt()
+        isFocusable = onSlot != null
+        defaultFocusHighlightEnabled = false
+    }
+
+    override fun onFocusChanged(gained: Boolean, direction: Int, from: android.graphics.Rect?) {
+        super.onFocusChanged(gained, direction, from)
+        invalidate()
+    }
+
+    /** Moves over the slots, and out of them at the edges. A locks. */
+    override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
+        val tap = onSlot ?: return super.onKeyDown(code, event)
+        val across = columns
+        val to = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (cursor % across > 0) cursor - 1 else return false
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (cursor % across < across - 1 && cursor + 1 < count) cursor + 1 else return false
+            KeyEvent.KEYCODE_DPAD_UP -> if (cursor >= across) cursor - across else return false
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (cursor + across < count) cursor + across else return false
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (event.repeatCount == 0 && cursor in slots.indices) tap(cursor); return true }
+            else -> return super.onKeyDown(code, event)
+        }
+        cursor = to
+        invalidate()
+        return true
+    }
 
     /** With [animate], shows how the slots got from what they were to this. */
     fun show(slots: List<Slot>, animate: Boolean = false) {
@@ -159,6 +190,10 @@ class SlotsView(context: Context, private val count: Int, private val bar: Boole
                 if (ItemArt.sparkles(it.item)) ItemArt.twinkle(c, box.centerX(), box.centerY(), box.width() * 0.7f, if (Ui.moving) now else 0)
             }
             if (slot?.locked == true) padlock(c, box.right - box.width() * 0.12f, box.top + box.width() * 0.19f, box.width() * 0.13f)
+        }
+        if (isFocused && onSlot != null) {
+            place(cursor)
+            for ((color, width) in listOf(Ui.background to 8f, Ui.accent to 4f)) { mark.color = color; mark.strokeWidth = width * density; c.drawPath(shape(), mark) }
         }
         // The moving items come last, so they pass in front of the slots.
         flying.removeAll { now - it.start >= FLY_MS }

@@ -30,8 +30,8 @@ object App {
     fun rate(c: Context) = prefs(c).getString("rate", "120")!!
     /** Whether the console gets a faster processor, so that the games do not slow down. */
     fun fast(c: Context) = prefs(c).getBoolean("fast", true)
-    /** Whether the player wants everything on one screen, on a device that has two. */
-    fun oneScreen(c: Context) = prefs(c).getBoolean("oneScreen", false)
+    /** How many screens the player wants the app to use: "auto", "dual" or "single". Versions 0.47 to 0.51 kept only whether it was one. */
+    fun screens(c: Context) = prefs(c).run { getString("screens", null) ?: if (getBoolean("oneScreen", false)) "single" else "auto" }
     /** Whether there are buttons on the glass, over the games. */
     fun touch(c: Context) = prefs(c).getBoolean("touch", false)
     fun touch(c: Context, on: Boolean) = prefs(c).edit().putBoolean("touch", on).apply()

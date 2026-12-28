@@ -108,7 +108,8 @@ class HomeActivity : Activity() {
     private var reading: Part? = null
     private val slabs = HashMap<Part, View>()
     private lateinit var rates: List<Pair<String, TextView>>
-    private lateinit var screens: List<Pair<Boolean, TextView>>
+    private lateinit var screens: List<Pair<String, TextView>>
+    private lateinit var screensText: TextView
     private lateinit var touches: List<Pair<Boolean, TextView>>
     private lateinit var tunes: List<Pair<Boolean, TextView>>
     private lateinit var update: UpdatePage
@@ -140,8 +141,8 @@ class HomeActivity : Activity() {
         rates = listOf("original" to "Original", "60" to "60", "120" to "120").map { (rate, name) ->
             rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
         }
-        screens = listOf(false to "Automatic", true to "One screen").map { (only, name) ->
-            only to Ui.button(this, name) { prefs.edit().putBoolean("oneScreen", only).apply(); beside(); refresh() }
+        screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
+            how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }
         }
         touches = listOf(true to "On", false to "Off").map { (on, name) ->
             on to Ui.button(this, name) { App.touch(this, on); refresh() }
@@ -200,7 +201,8 @@ class HomeActivity : Activity() {
             slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
             slabs[Part.BACKUP] = part("Backup", backupText, Ui.row(context, *listOf(Ui.button(context, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)).onEach { Ui.paint(it, Ui.card) }.toTypedArray()), Ui.blue)
             part("Menu music", null, Ui.row(context, *tunes.map { it.second }.toTypedArray()), Ui.red)
-            part("Screens", Ui.text(context, "This device has ${if (SecondScreen.find(this@HomeActivity) == null) "one screen" else "two screens"}. With one, the game gets all of it, and the Options button in its corner opens what a second screen would show.", 15f, Ui.dim), Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
+            screensText = Ui.text(context, "", 15f, Ui.dim)
+            part("Screens", screensText, Ui.row(context, *screens.map { it.second }.toTypedArray()), Ui.red)
             part("Touch controls", Ui.text(context, "Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera.", 15f, Ui.dim), Ui.row(context, *touches.map { it.second }.toTypedArray()), Ui.red)
             part("Aspect ratio", Ui.text(context, "For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides.", 15f, Ui.dim), Ui.row(context, *pictures.map { it.second }.toTypedArray()), Ui.red)
             part("Frame rate", Ui.text(context, "For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60.", 15f, Ui.dim), Ui.row(context, *rates.map { it.second }.toTypedArray()), Ui.red)
@@ -671,7 +673,13 @@ class HomeActivity : Activity() {
         touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
         stage.show()
         pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
-        screens.forEach { (only, view) -> Ui.choose(view, only == App.oneScreen(this)) }
+        screens.forEach { (how, view) -> Ui.choose(view, how == App.screens(this)) }
+        val two = SecondScreen.find(this) != null
+        screensText.text = "This device has ${if (two) "two screens" else "one screen"}. " + when {
+            App.screens(this) == "dual" && !two -> "The app uses the second one as soon as there is one. Until then it plays on this one."
+            App.screens(this) == "single" || !two -> "The game gets all of one, and Options or Select opens the menu over it."
+            else -> "The game is on one and the menu on the other. The controls always stay with the game."
+        }
         rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         settings.show("Files and settings", newer?.let { "Version ${it.version} is out. Get it at the bottom." } ?: "Your games, the picture and the sound.", true)

@@ -70,7 +70,17 @@ class Slab(context: Context, private val color: Int, private val edge: Int = 0, 
             c.restore()
         }
         if (edge != 0) { paint.color = edge; c.drawPath(path.lean(b.left.toFloat(), b.top.toFloat(), b.left + by + 5 * d, bottom, by), paint) }
-        if (focused) { val i = 1.5f * d; c.drawPath(path.lean(b.left + i, b.top + i, right - i, bottom - i, by), line) }
+        if (focused) {
+            val i = 1.5f * d
+            path.lean(b.left + i, b.top + i, right - i, bottom - i, by)
+            // White alone gets lost on yellow.
+            line.color = Ui.background
+            line.strokeWidth = 9 * d
+            c.drawPath(path, line)
+            line.color = Color.WHITE
+            line.strokeWidth = 4 * d
+            c.drawPath(path, line)
+        }
     }
 
     override fun setAlpha(alpha: Int) = Unit

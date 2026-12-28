@@ -175,7 +175,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun panel(context: Context, canSwap: Boolean): LevelPanel {
         swapScreens = if (canSwap) ::swap else null
         resume = if (canSwap) null else ::closeMenu
-        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, journal.ringTotal); status?.let(p::show); end?.let { page -> p.end(page); main.post { if (end != null) openWhole() } } }
+        return LevelPanel(context, config.slots, this).also { p -> panel = p; p.tally(emblems, journal.ringTotal); status?.let(p::show); end?.let { page -> p.end(page); main.post { if (end != null) openMenu() } } }
     }
 
     // ---- what the engine says ----
@@ -244,7 +244,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         end = page
         endSince = SystemClock.uptimeMillis()
         panel?.end(page)
-        if (page != null) openWhole() else closeMenu()
+        if (page != null) openMenu() else closeMenu()
         startCountdown()
     }
 
@@ -365,7 +365,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         press()
     }
 
-    override fun flipOptions() { panel?.flipOptions() }
+    override val menu get() = panel
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (end == null && select(event)) return true
@@ -385,13 +385,16 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         end?.let { page ->
             // A jump button pressed at the last moment must not choose anything.
             val choice = when (bit) { PAD_SOUTH -> 0; PAD_EAST -> 1; else -> -1 }
-            val fresh = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && SystemClock.uptimeMillis() - endSince > END_WAIT_MS
+            val waited = SystemClock.uptimeMillis() - endSince > END_WAIT_MS
+            // On one screen A takes what the player selected, which is the first choice until they move.
+            if (menuOpen && bit != PAD_EAST) return if (event.action == KeyEvent.ACTION_DOWN && !waited) true else menuKey(event)
+            val fresh = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && waited
             if (fresh) page.choices.getOrNull(choice)?.second?.invoke()
             keys = 0
             engine?.buttons = 0
             return true
         }
-        if (menuOpen) { menuKey(event); return true }
+        if (menuOpen) return menuKey(event)
         keys = if (event.action == KeyEvent.ACTION_DOWN) keys or bit else keys and bit.inv()
         press()
         return true
@@ -399,7 +402,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
-        if (menuOpen) return true
+        if (menuOpen) return super.dispatchGenericMotionEvent(event)
         val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         stick = (if (x < -0.5f) PAD_LEFT else 0) or (if (x > 0.5f) PAD_RIGHT else 0) or (if (y < -0.5f) PAD_UP else 0) or (if (y > 0.5f) PAD_DOWN else 0)

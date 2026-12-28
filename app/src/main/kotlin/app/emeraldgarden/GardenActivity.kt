@@ -476,7 +476,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (new.tilt != old.tilt) camera.tilt = -new.tilt
     }
 
-    override fun flipOptions() { panel?.flipOptions() }
+    override val menu get() = panel
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (select(event)) return true
@@ -496,7 +496,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back(); return true }
             else -> return super.dispatchKeyEvent(event)
         }
-        if (menuOpen) { menuKey(event); return true }
+        if (menuOpen) return menuKey(event)
         // Letting go always gets through, so no button stays down.
         if (event.repeatCount == 0 && (!guide.locked || event.action != KeyEvent.ACTION_DOWN)) Dolphin.setControl(control, if (event.action == KeyEvent.ACTION_DOWN) 1f else 0f)
         return true
@@ -504,7 +504,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
-        if (menuOpen) return true
+        if (menuOpen) return super.dispatchGenericMotionEvent(event)
         val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))
         Dolphin.setControl(15, -axis(MotionEvent.AXIS_Y))

@@ -98,7 +98,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         val other = SecondScreen.wanted(this)
         if (other == null) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            one = OneScreen(this, game(this), corner(this), bar(this), panel(OneScreen.panelContext(this), false), ::openMenu, ::closeMenu)
+            one = OneScreen(this, game(this), corner(this), bar(this), panel(OneScreen.panelContext(this), false), ::openMenu)
             setContentView(one)
         } else {
             val onOther: (Context) -> View = { if (swapped) game(it) else panel(it, true) }
@@ -114,14 +114,11 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
 
     protected fun openMenu() {
         closing = false
+        if (one == null) return
         one?.open()
-        if (one != null) { showPad(); onMenu(true) }
-    }
-
-    /** The panel is all there is to see and does not close by itself. */
-    protected fun openWhole() {
-        one?.open(whole = true)
-        if (one != null) { showPad(); onMenu(true) }
+        menu?.opened()
+        showPad()
+        onMenu(true)
     }
 
     protected fun closeMenu() {
@@ -131,29 +128,42 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         onMenu(false)
     }
 
-    /** Turns the panel on its own screen to the options, or back. */
-    protected abstract fun flipOptions()
+    protected abstract val menu: Menu?
 
     /** Select brings the options and puts them away again. True when [event] was about it. */
     protected fun select(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_BUTTON_SELECT) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) when {
-            one == null -> flipOptions()
+            one == null -> menu?.flipOptions()
             menuOpen -> closeMenu()
             one?.ready == true -> openMenu()
         }
         return true
     }
 
-    /** What the buttons do while the panel lies over the game: B closes it. */
-    protected fun menuKey(event: KeyEvent) {
-        if (event.keyCode != KeyEvent.KEYCODE_BUTTON_B) return
-        if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) closing = true } else if (closing) { closing = false; closeMenu() }
+    /** What the buttons do while the panel lies over the game: the D-pad and the stick move, A chooses, and B goes back and in the end closes it. */
+    protected fun menuKey(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_B -> {
+                if (down) { if (event.repeatCount == 0) closing = true } else if (closing) { closing = false; menuBack() }
+                true
+            }
+            KeyEvent.KEYCODE_BUTTON_A -> {
+                if (down && event.repeatCount == 0 && one?.findFocus() == null) menu?.steer()
+                else if (event.repeatCount == 0) super.dispatchKeyEvent(KeyEvent(event.action, KeyEvent.KEYCODE_DPAD_CENTER))
+                true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_ENTER -> super.dispatchKeyEvent(event)
+            else -> true
+        }
     }
+
+    private fun menuBack() { if (menu?.back() != true) closeMenu() }
 
     /** Back on the device: on one screen it opens and closes the panel, which has the ways out. */
     protected fun back(mayClose: Boolean = true) = when {
-        menuOpen && mayClose -> closeMenu()
+        menuOpen && mayClose -> menuBack()
         one?.ready == true && !menuOpen -> openMenu()
         else -> backTwiceToQuit()
     }
