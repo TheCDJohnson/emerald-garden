@@ -511,7 +511,7 @@ class ScreensTest {
             val home = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
             // The saved game is read on another thread.
             val until = System.currentTimeMillis() + 5000
-            while (App.hasGame(app) && find(home, "Add your Sonic 1, Sonic 2 or Sonic 3 to play.") != null && System.currentTimeMillis() < until) {
+            while (App.hasGame(app) && find(home, "Add your Sonic games to play.") != null && System.currentTimeMillis() < until) {
                 Thread.sleep(20)
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             }
@@ -562,7 +562,7 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
-            assertTrue(find(home, "1 of 3 games, SA2B") != null)
+            assertTrue(find(home, "1 of 5 games, SA2B") != null)
             val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             assertFalse("all groups fit", sheet.canScrollVertically(1))
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
@@ -639,7 +639,7 @@ class ScreensTest {
         assertEquals("Green Hill Act 1", App.games(app).first().profile.firstAct.name)
         val three = page("home-three-games", "Level select") {}
         assertTrue(find(three, "0 / 19") != null && find(three, "Final Zone") != null)
-        assertTrue(File(app.noBackupFilesDir, "game-${first.game}.md").delete())
+        assertTrue(File(app.noBackupFilesDir, "game-${first.single().game}.md").delete())
         val both = page("home-two-games", "Level select") {}
         assertTrue(find(both, "6 / 32") != null && find(both, "1 / 12") != null && find(both, "5 / 20") != null)
         page("home-two-games-3", "Level select") {}.let { home ->
@@ -666,6 +666,17 @@ class ScreensTest {
             assertTrue(find(home, "6 / 32") != null)
         }
         page("settings-games-both", "Settings > Games") {}
+        // Sonic & Knuckles goes under Sonic 3 by itself, and brings Knuckles to the menu.
+        assertEquals(Runner.SONIC, App.runner(app))
+        App.prefs(app).edit().remove("allLevels").commit()
+        page("home-no-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals("not in these games", Runner.SONIC, App.runner(app)); press(home.window.decorView, "Tails"); assertEquals(Runner.TAILS, App.runner(app)) }
+        assertEquals(listOf("Sonic & Knuckles"), App.add(app, Rom(KnucklesTest.fakeRom())).map { it.title })
+        assertEquals(listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
+        App.add(app, Rom(KnucklesTest.fakeRom()))
+        assertEquals("alone it does not take the place of both", listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
+        page("home-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals(Runner.KNUCKLES, App.runner(app)); check(home, size, "home-knuckles", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
+        page("home-levels-knuckles", "Level select") {}.let { home -> generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000); check(home, size, "home-levels-knuckles-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
+        page("settings-games-knuckles", "Settings > Games") {}
         App.games(app).forEach { it.file.delete() }
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()

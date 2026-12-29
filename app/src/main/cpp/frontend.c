@@ -487,7 +487,7 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
         jint n[13];
         (*e)->GetIntArrayRegion(e, jnumbers, 0, 13, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
-        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12]};
+        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13]};
         *(void **)&core.layers_setup = dlsym(h, "layers_setup");
         *(void **)&core.layers_frame = dlsym(h, "layers_frame");
     }

@@ -17,7 +17,17 @@ class Act(val key: String, val name: String, val zone: Int, val act: Int, /** Th
     private val firstCheckpoint: Int = 1,
     /** The act runs on in the map of the next one, where everything is this much further left. */
     private val joins: Int = 0,
+    /** The numbers of [checkpoints], where the game does not count them one by one. */
+    private val checkpointNumbers: List<Int>? = null,
+    /** Who can play this act, or null for everyone in the game. */
+    val runners: Set<Runner>? = null,
+    /** Takes the place of [next] for these. */
+    private val nextFor: Map<Runner, Int> = emptyMap(),
 ) {
+    fun next(runner: Runner) = nextFor[runner] ?: next
+    /** Whether this act is cleared once the game goes to [place]. An act may have an exit for each player, and it counts whoever finds it. */
+    fun leadsTo(place: Int) = place == next || place in nextFor.values
+
     /** The name without the act, for example "Hill Top", and then the act alone. */
     val zoneName get() = name.substringBeforeLast(" Act ")
     val actName get() = "Act " + name.substringAfterLast(" Act ", "1")
@@ -26,7 +36,7 @@ class Act(val key: String, val name: String, val zone: Int, val act: Int, /** Th
     fun progress(x: Int, inNext: Boolean = false) = ((x + (if (inNext) joins else 0) - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
 
     /** How many checkpoints the player has passed when the game says the last was [number]. */
-    fun passed(number: Int) = (number - firstCheckpoint + 1).coerceAtLeast(0)
+    fun passed(number: Int) = checkpointNumbers?.count { it <= number } ?: (number - firstCheckpoint + 1).coerceAtLeast(0)
 }
 
 /**
@@ -47,9 +57,14 @@ class Profile(json: String, rom: ByteArray? = null) {
             val o = all.getJSONObject(name)
             val pattern = BytePattern(o.getString("find"))
             val file = requireNotNull(rom) { "this profile needs the game file" }
-            val at = requireNotNull(pattern.find(file)) { "This version of ${root.getString("title")} is not one the app knows. It has no \"$name\"." }
-            require(pattern.find(file, at + 1) == null) { "This version of ${root.getString("title")} is not one the app knows. It has more than one \"$name\"." }
-            (0 until 4).fold(0) { n, i -> n shl 8 or (file[at + o.getInt("offset") + i].toInt() and 0xFF) }
+            val area = root.optJSONObject("codeIn")
+            val end = area?.hex("end")?.coerceAtMost(file.size) ?: file.size
+            val found = generateSequence(pattern.find(file, area?.hex("start") ?: 0, end)) { pattern.find(file, it + 1, end) }
+                .map { at -> (0 until 4).fold(0) { n, i -> n shl 8 or (file[at + o.getInt("offset") + i].toInt() and 0xFF) } }.toSet()
+            require(found.isNotEmpty()) { "This version of ${root.getString("title")} is not one the app knows. It has no \"$name\"." }
+            // The game may do the same thing in two places.
+            require(found.size == 1) { "This version of ${root.getString("title")} is not one the app knows. It has more than one \"$name\"." }
+            found.single()
         }
     }.orEmpty()
     /** A number that says what an object is. */
@@ -88,6 +103,19 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** Values to keep in the game's memory, two bytes each, as address and value. */
     val hold: List<Pair<Int, Int>> = root.optJSONArray("hold")?.objects().orEmpty().map { it.hex("address") to it.hex("value") }
 
+    /** Who is in this game, and the number it gives them. */
+    private val runners: Map<Runner, Int> = root.getJSONObject("players").let { o -> Runner.entries.filter { o.has(it.id) }.associateWith { o.getInt(it.id) } }
+    /** Where the game keeps who plays, two bytes each. It looks there when a level loads. */
+    private val runnerAt: List<Int> = root.getJSONObject("players").optJSONArray("addresses")?.let { a -> (0 until a.length()).map { parseHex(a.getString(it)) } }.orEmpty()
+    /** Single bytes to set to 0 when the app starts an act, so that nothing from the act before comes along. */
+    val clear: List<Int> = root.optJSONArray("clear")?.let { a -> (0 until a.length()).map { parseHex(a.getString(it)) } }.orEmpty()
+
+    fun runners(act: Act): Set<Runner> = act.runners ?: runners.keys
+    /** Who plays [act] when the player wants [runner]. */
+    fun runner(act: Act, runner: Runner): Runner = runners(act).let { if (runner in it) runner else it.first() }
+    /** Addresses and values that make the game load a level with [runner]. */
+    fun choose(runner: Runner): List<Pair<Int, Int>> = runnerAt.map { it to runners.getValue(runner) }
+
     val player = Player(root.getJSONObject("player"))
     val invincible = InvincibleValues(root.getJSONObject("invincible"))
 
@@ -122,6 +150,9 @@ class Profile(json: String, rom: ByteArray? = null) {
             it.getJSONArray("checkpoints").let { a -> (0 until a.length()).map { i -> parseHex(a.getString(i)) } },
             it.getString("color"), it.optBoolean("random", true), it.optBoolean("enemiesHaveIds", true), it.optString("carrier").let { c -> if (c.isEmpty()) 0 else parseHex(c) },
             it.optInt("firstCheckpoint", 1), it.optString("joins").let { j -> if (j.isEmpty()) 0 else parseHex(j) },
+            it.optJSONArray("checkpointNumbers")?.let { a -> (0 until a.length()).map(a::getInt) },
+            it.optJSONArray("for")?.let { a -> (0 until a.length()).map { i -> Runner.of(a.getString(i)) }.toSet() },
+            it.optJSONObject("nextFor")?.let { o -> o.keys().asSequence().associate { who -> Runner.of(who) to o.hex(who) } }.orEmpty(),
         )
     }
     /** Null when the app cannot show this game in 16:9. */
@@ -169,8 +200,9 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** The act before [act] in the game. */
     fun before(act: Act) = acts.getOrNull(acts.indexOf(act) - 1)
 
-    /** The player may pick [act]: it is in [cleared], or it never comes up at random and the act before it is. */
-    fun open(act: Act, cleared: Set<String>) = act.key in cleared || (!act.random && before(act)?.key in cleared)
+    /** The player may pick [act]: it is in [cleared], or it never comes up at random and an act that leads to it is. */
+    fun open(act: Act, cleared: Set<String>) = act.key in cleared || (!act.random && (before(act)?.key in cleared || acts.any { it.key in cleared && leads(it, act) }))
+    private fun leads(from: Act, to: Act) = from.leadsTo(to.zone shl 8 or to.act)
 
     companion object {
         /** Stands for the game's ending as what comes after an act. */

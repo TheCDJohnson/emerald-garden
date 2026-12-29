@@ -98,7 +98,7 @@ static long big_chunks(void) {
 int main(void) {
     c = calloc(1, sizeof *c + VRAM_SIZE);
     c->output = line_out;
-    struct wide_config k = {ram, 0xF600, 0x0C, 0xFE10, 0xEE00, 0xEE04, 0xEE08, 0xEE0C, 0xEE10, 0x8000, 0x9000, 1u << 4};
+    struct wide_config k = {ram, 0xF600, 0x0C, 0xFE10, 0xEE00, 0xEE04, 0xEE08, 0xEE0C, 0xEE10, 0x8000, 0x9000, 1u << 4, 0, 0, 1u << 9};
     wide_setup(&k);
     long pixels = 0;
     for (int run = 0; run < 400; run++) {
@@ -109,13 +109,15 @@ int main(void) {
         c->regs[REG_MODE_2] = BIT_DISP_EN | BIT_MODE_5;
         c->regs[REG_MODE_4] = BIT_H40; c->regs[REG_SCROLL] = 1; c->regs[REG_MODE_3] = 3; c->regs[REG_HSCROLL] = 0x3F;
         c->regs[REG_SCROLL_B] = 7; c->regs[REG_SAT] = 0x7C; c->regs[REG_BG_COLOR] = 0x20; c->inactive_start = 224;
-        int follows = run % 2;
+        int follows = run % 2, mirrored = !follows && run % 6 == 0, tilt = run % 7 == 3 ? 24 : 0;
         int cx = run % 5 == 0 ? rand() % 60 : 600 + rand() % 9000, cy = rand() % 1500, bx = follows ? 100 + rand() % 3000 : 0, by = rand() % 700;
-        put8(0xF600, 0x0C); put8(0xFE10, follows ? 4 : 0);
+        put8(0xF600, 0x0C); put8(0xFE10, follows ? 4 : mirrored ? 9 : 0);
         // The camera in memory is one frame ahead of the screen.
         int ahead = rand() % 33 - 16; if (cx + ahead < 0) ahead = 0;
         put16(0xEE00, cx + ahead); put16(0xEE04, cy + rand() % 17 - 8); put16(0xEE08, bx + (follows ? rand() % 3 : 0)); put16(0xEE0C, by); put16(0xEE10, 0x7000);
         c->vsram[0] = cy; c->vsram[1] = by;
+        // With a height for each two columns, only the last ones differ here.
+        if (tilt) { c->regs[REG_MODE_3] |= BIT_VSCROLL; c->vsram[38] = cy + tilt; c->vsram[39] = by + tilt; }
         // The plane in video memory. In a zone that follows, what is beyond the console's screen is out of date.
         for (int i = 0; i < 64 * 32; i++) vput(0xE000 + i * 2, follows ? 0xFFFF : rand());
         for (int y = 0; y < 224; y++) { vput(0xFC00 + y * 4, -cx); vput(0xFC02 + y * 4, follows ? -bx : -(y * 3)); }
@@ -135,8 +137,9 @@ int main(void) {
             uint32_t want;
             if (x >= 0 && x < 320) want = 0x900000 + y * 1000 + x + 13;
             else {
-                int ta = tile_at(cx + x, cy + y, 0), a = dot(ta, cx + x, cy + y);
-                int wx = follows ? bx + x : (x + y * 3 + 512) % 512, wy = by + y;
+                int down = x < 0 ? 0 : tilt, ta = tile_at(cx + x, cy + y + down, 0), a = dot(ta, cx + x, cy + y + down);
+                int bxx = !mirrored ? x : x < 0 ? -x - 1 : 639 - x;
+                int wx = follows ? bx + x : (bxx + y * 3 + 512) % 512, wy = by + y + down;
                 int e = 0xE000 + (wy / 8 % 32) * 128 + wx / 8 * 2;
                 int tb = follows ? tile_at(wx, wy, 128) : c->vdpmem[e] << 8 | c->vdpmem[e + 1], b = dot(tb, wx, wy);
                 static const int S[4][5] = {{-40, 10, 32, 32, 0x8100}, {330, 50, 24, 32, 0x2A00}, {332, 60, 16, 16, 0x5300}, {390, 90, 32, 32, 0x8300}};

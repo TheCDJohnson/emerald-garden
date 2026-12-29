@@ -42,6 +42,8 @@ class Engine(
 ) {
     @Volatile var buttons = 0
     @Volatile var invincible = false
+    /** Who the player wants to be. Counts from the next act on. */
+    @Volatile var runner = Runner.SONIC
     /** Frames in which the game had not finished its step, as on the real console when much is going on. */
     @Volatile var behind = 0
         private set
@@ -87,7 +89,7 @@ class Engine(
         val canLoad = hasStart
         hasStart = false
         // Go back to where the last act began when the game would not listen, and on from there.
-        guide.start(act, loaded = guide.needsReset && canLoad && Core.load())
+        guide.start(act, loaded = guide.needsReset && canLoad && Core.load(), runner)
     }
 
     private fun log(text: String) {

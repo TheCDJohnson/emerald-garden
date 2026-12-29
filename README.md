@@ -135,7 +135,7 @@
   | AYN Odin 3 Portal (one screen, 16:9) | ✅ Works |
   | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
-- Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, or the original **Sonic 3** (not Sonic 3 & Knuckles). Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
+- Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, **Sonic 3**, or **Sonic & Knuckles**, alone or as one file with Sonic 2 or 3 on it. With separate Sonic 3 and Sonic & Knuckles files the app puts them together into Sonic 3 & Knuckles itself. Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
 
 **No game files are included. Please do not ask for or share them, here or on Discord.**
@@ -154,7 +154,9 @@ More in [how to play](app/README.md).
 
 **Does it work on one screen?** Yes, since version 0.47, but that is new and not tested on real devices yet. The game gets the whole screen, and an **Options** button in the corner opens what the second screen would show. The app finds out by itself how many screens there are.
 
-**Will there be more games?** Sonic Advance 1 to 3 and Sonic 3 & Knuckles are planned.
+**Will there be more games?** Sonic Advance 1 to 3 are planned.
+
+**Can I play as Tails or Knuckles?** Yes, pick them on the main menu. Tails is in Sonic 2, Sonic 3 and Sonic 3 & Knuckles. Knuckles is in Sonic & Knuckles, Sonic 3 & Knuckles and Knuckles in Sonic 2. A game without your pick uses its own character.
 
 **I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
 

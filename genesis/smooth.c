@@ -188,7 +188,10 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
             smooth_layer(c, 0, 0, 0, left + WIDE_NATIVE, width, map, row, 0, a);
         }
         smooth_layer(c, plane_b, xb - left, rb, left, left + WIDE_NATIVE, SMOOTH_NONE, 0, 128, b);
-        if (width > WIDE_NATIVE) {
+        if (width > WIDE_NATIVE && wide.mirrored >> (wide_ram8(wide.zone_at) & 31) & 1) {
+            for (int i = 0; i < left; i++) b[i] = b[2 * left - 1 - i];
+            for (int i = left + WIDE_NATIVE; i < width; i++) b[i] = b[2 * (left + WIDE_NATIVE) - 1 - i];
+        } else if (width > WIDE_NATIVE) {
             int back = wide_at[yb].back;
             int map = back < 0 ? SMOOTH_NONE : back + half_b - left, row = back < 0 ? 0 : wide_at[y].yb - up_b / 2;
             smooth_layer(c, plane_b, xb - left, rb, 0, left, map, row, 128, b);

@@ -10,12 +10,14 @@ import org.json.JSONObject
 class WidePicture(json: JSONObject) {
     /** The numbers of wide_config in genesis/wide.h, in its order. */
     val numbers: IntArray = json.getJSONObject("memory").let { m ->
-        val zones = json.getJSONArray("backgroundFollowsIn").texts().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
-        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + (if (m.optBoolean("bigChunks")) 1 else 0)
+        fun zones(name: String) = json.optJSONArray(name)?.texts().orEmpty().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
+        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones("backgroundFollowsIn") + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + (if (m.optBoolean("bigChunks")) 1 else 0) + zones("backgroundMirroredIn")
     }
     private val size = json.getString("gameSize").hexNumber()
     /** Unused space in the game for new code, as its start and end. Without it, new code goes after the end of the game. */
     private val space = json.optJSONObject("space")?.let { it.getString("start").hexNumber() until it.getString("end").hexNumber() }
+    /** The part of the game to look in. Some hold another game with the same code. */
+    private val search = json.optJSONObject("search").let { (it?.getString("start")?.hexNumber() ?: START) to (it?.getString("end")?.hexNumber() ?: size) }
     private val patches = json.getJSONArray("patches").let { a -> (0 until a.length()).map { Patch(a.getJSONObject(it)) } }
 
     /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. [then] goes a few bytes further on. */
@@ -43,9 +45,9 @@ class WidePicture(json: JSONObject) {
         val out = rom.copyOf(if (space == null) size * 2 else size)
         if (space != null) require(space.all { rom[it] == (-1).toByte() }) { "the space for new code is in use" }
         var free = space?.first ?: size
-        var from = START
+        var from = search.first
         for (p in patches) if (wide || p.always) repeat(p.times) {
-            val found = p.find.find(rom, from, size)
+            val found = p.find.find(rom, from, search.second)
             requireNotNull(found) { "no place for \"${p.name}\"" }
             from = found + p.find.size
             p.then.copyInto(out, found + p.thenOffset)

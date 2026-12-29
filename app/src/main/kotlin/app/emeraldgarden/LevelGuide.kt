@@ -44,6 +44,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     /** The guide is holding Start. */
     var pressStart = false; private set
     var invincible = false
+    /** Who plays. Changes with [start]. */
+    var runner = Runner.SONIC; private set
     val checkpoints get() = act.passed(lastCheckpoint)
     var defeated = 0; private set
     /** What the player last held while the act ran. The game may clear its own count on the frame that ends the act. */
@@ -67,8 +69,9 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var ended = false
 
     /** Goes to [act], from power-on or from the end of another act. [loaded] tells that the app just put the game back to the start of the last one. */
-    fun start(act: Act, loaded: Boolean = false) {
+    fun start(act: Act, loaded: Boolean = false, runner: Runner = Runner.SONIC) {
         this.act = act
+        this.runner = p.runner(act, runner)
         val wasPlaying = phase == LevelPhase.PLAYING
         phase = LevelPhase.STARTING
         asked = false
@@ -113,7 +116,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
             titleCard() && inAct() -> if (!p.fadesFirst || ram.u16(p.frameCounter) == 0) {
                 ram.write(p.lives, p.startLives, 1)
                 phase = LevelPhase.PLAYING
-                log("start ${act.name}")
+                log("start ${act.name} as ${runner.label}")
                 begin()
             }
             !titleCard() && !asked -> ask()
@@ -130,6 +133,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         ram.write(p.act, act.act, 1)
         if (p.shownAct != p.zone) ram.write(p.shownAct, act.zone shl 8 or act.act, 2)
         ram.write(p.lastCheckpoint, 0, 1)
+        for ((address, value) in p.choose(runner)) ram.write(address, value, 2)
+        for (address in p.clear) ram.write(address, 0, 1)
         ram.write(p.restart, 1, 2)
     }
 
@@ -147,11 +152,11 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         val mode = mode()
         if (mode == p.levelMode) for ((address, value) in p.hold) if (ram.u16(address) != value) ram.write(address, value, 2)
         if (mode == p.specialStageMode) { primed = false; return }
-        if (mode == p.endingMode && act.next == Profile.ENDING) { ended = true; return end(LevelPhase.CLEARED) }
+        if (mode == p.endingMode && act.next(runner) == Profile.ENDING) { ended = true; return end(LevelPhase.CLEARED) }
         if (mode != p.levelMode) return end(LevelPhase.GAME_OVER)
         // The game picks the next act only once the score has been counted.
         if (!inAct()) {
-            if (ram.u16(p.shownAct) == act.next) return end(LevelPhase.CLEARED)
+            if (act.leadsTo(ram.u16(p.shownAct))) return end(LevelPhase.CLEARED)
             return broken("the game went to zone %02X act %d".format(ram.u8(p.shownAct), ram.u8(p.shownAct + 1)))
         }
         if (titleCard()) { primed = false; still = 0; return }

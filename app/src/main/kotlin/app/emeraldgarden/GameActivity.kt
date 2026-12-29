@@ -33,6 +33,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private lateinit var config: HaulConfig
     private var games: List<Game> = emptyList()
     private val acts get() = games.flatMap { it.profile.acts }
+    /** The acts a random level comes from. */
+    private val pool get() = Runner.acts(games.map { it.profile }, App.runner(this))
     /** The one that runs. The core plays only one per process. */
     private var game: Game? = null
     private var engine: Engine? = null
@@ -88,6 +90,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
         engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, p.wide?.numbers, wide, smooth, started) }, ::onStatus, ::failed).also {
             it.invincible = invincible
+            it.runner = App.runner(this)
             it.start(act, journal.attempt(act.key))
         }
     }
@@ -110,12 +113,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     /** Chooses the next act and notes it as played. */
     private fun pick(): Act {
-        if (LevelPicker.left(acts, journal.knockedOut).isEmpty()) journal.newRound(acts.map { it.key })
-        return LevelPicker.next(acts, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
+        if (LevelPicker.left(pool, journal.knockedOut).isEmpty()) journal.newRound(pool.map { it.key })
+        return LevelPicker.next(pool, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
     }
 
     /** True when the list has a level to do besides [act]. */
-    private fun others(act: Act) = LevelPicker.left(acts, journal.knockedOut).let { left -> left.isEmpty() || left.any { it.key != act.key } }
+    private fun others(act: Act) = LevelPicker.left(pool, journal.knockedOut).let { left -> left.isEmpty() || left.any { it.key != act.key } }
 
     /** Goes on with [act] through [here], or with another process when it is from another game. */
     private fun goTo(act: Act, here: (Act) -> Unit) {

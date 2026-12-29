@@ -133,7 +133,9 @@ class HomeActivity : Activity() {
     private lateinit var shareSonic: TextView
     private var games: List<Game> = emptyList()
     private val acts get() = games.flatMap { it.profile.acts }
-    private val titles by lazy { App.titles(assets) }
+    private val lineup by lazy { App.lineup(assets) }
+    /** Who runs, on the main menu. */
+    private lateinit var runners: List<Pair<Runner, TextView>>
     private var listed: List<Any>? = null
     private lateinit var unlocks: List<Pair<Boolean, TextView>>
     private lateinit var stage: StageSwitches
@@ -184,6 +186,7 @@ class HomeActivity : Activity() {
         screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
             how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }.apply { textSize = 12f; setPadding(Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 9)) }
         }
+        runners = Runner.entries.map { runner -> runner to Ui.button(this, runner.label) { chooseRunner(runner) }.apply { textSize = 13f; setPadding(Ui.dp(context, 3), Ui.dp(context, 5), Ui.dp(context, 3), Ui.dp(context, 7)) } }
         pixels = listOf(true to "Sharp", false to "Smooth").map { (on, name) ->
             on to Ui.button(this, name) { App.sharp(this, on); refresh() }
         }
@@ -215,6 +218,8 @@ class HomeActivity : Activity() {
             }
             clipChildren = false
             val links = links()
+            // The longest name gets the most room.
+            val who = Ui.row(context, *runners.map { it.second }.toTypedArray()).apply { runners.forEach { (runner, view) -> (view.layoutParams as LinearLayout.LayoutParams).weight = 2f + runner.label.length } }
             addView(LinearLayout(context).apply {
                 clipChildren = false
                 gravity = Gravity.CENTER_VERTICAL
@@ -223,10 +228,15 @@ class HomeActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.END
                     addView(ImageView(context).apply { setImageResource(R.drawable.sign) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(who, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6); bottomMargin = Ui.dp(context, 10) })
                     addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
-            if (!across) addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END; topMargin = Ui.dp(context, 3) })
+            if (!across) addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(who, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = Ui.dp(context, 12) })
+                addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 3) })
         }
         fun part(name: String, says: View?, controls: View?, edge: Int): View = Ui.slab(this, edge) {
             below(Ui.text(context, name, 17f, Ui.accent, true), 0)
@@ -544,6 +554,19 @@ class HomeActivity : Activity() {
         refresh()
     }
 
+    /** Whether [runner] is in one of the added games. */
+    private fun has(runner: Runner) = games.any { g -> g.profile.acts.any { runner in g.profile.runners(it) } }
+
+    private fun chooseRunner(runner: Runner) {
+        if (has(runner) || games.isEmpty()) { App.runner(this, runner); return refresh() }
+        Fly.no(runners.first { it.first == runner }.second)
+        say(when (runner) {
+            Runner.SONIC -> "Sonic needs one of his own games. Add one in the settings."
+            Runner.TAILS -> "Tails needs Sonic 2 or Sonic 3. Add one in the settings."
+            Runner.KNUCKLES -> "Knuckles needs Sonic & Knuckles, alone or with Sonic 2 or 3 on it. Add it in the settings."
+        })
+    }
+
     private fun setupDone() = prefs.edit().putBoolean("setupDone", true).apply()
 
     /** Every level of every added game, by game and zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */
@@ -556,6 +579,9 @@ class HomeActivity : Activity() {
             levels.below(Ui.slab(this, Ui.accent) {
                 val name = Ui.text(context, p.title, 18f, Ui.accent, true)
                 below(if (games.size == 1) name else Ui.spread(context, name, count(p.acts, cleared, 16f)), 0)
+                val runner = App.runner(context)
+                val own = p.acts.flatMap(p::runners).distinct()
+                if (runner !in own) below(Ui.text(context, "${App.list(own.map { it.label }, "or")} plays here. ${runner.label} is not in this game.", 14f, Ui.dim), 0)
                 if (i == 0) below(Ui.text(context, "Clear a level to play it here whenever you like. Random level leaves out the ones with a ✓ until you have done them all.", 14f, Ui.dim), 0)
             }, if (i == 0) 8 else 16)
             listZones(p, cleared, out)
@@ -702,7 +728,11 @@ class HomeActivity : Activity() {
         val disc = App.disc(this)
         val acts = acts
         val ready = acts.isNotEmpty()
-        val missing = "Add your ${App.list(titles, "or")} to play."
+        val missing = "Add your Sonic games to play."
+        val runner = App.runner(this)
+        val pool = Runner.acts(games.map { it.profile }, runner)
+        // As the only one there is, Sonic goes without saying.
+        val whom = if (Runner.entries.count(::has) > 1 && pool.any { a -> games.any { a in it.profile.acts && runner in it.profile.runners(a) } }) " for ${runner.label}" else ""
         val waiting = journal.pending.size
         val special = journal.special.size
         tally.show(journal.emblems, journal.ringTotal)
@@ -711,10 +741,10 @@ class HomeActivity : Activity() {
         play.show(if (firstDone || !ready) "Random level" else "Play", when {
             !ready -> missing
             !firstDone -> "Your first level is ${games.first().profile.firstAct.name}."
-            else -> when (val left = LevelPicker.left(acts, journal.knockedOut).size) {
-                0 -> "You did them all. The list starts over."
-                1 -> "One level left on your list."
-                else -> "One of the $left levels left on your list."
+            else -> when (val left = LevelPicker.left(pool, journal.knockedOut).size) {
+                0 -> "You did them all$whom. The list starts over."
+                1 -> "One level left on the list$whom."
+                else -> "One of the $left levels left$whom."
             }
         }, ready)
         val cleared = journal.cleared
@@ -722,14 +752,16 @@ class HomeActivity : Activity() {
         visit.show("Chao Garden", when {
             disc == null -> "Add your SA2B disc to visit."
             waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
-            else -> "Sonic has ${App.haul(waiting, rings, special)} to bring."
+            else -> "${runner.label} has ${App.haul(waiting, rings, special)} to bring."
         }, disc != null)
         val out = journal.knockedOut
-        val show = listOf(games, cleared, out, App.allLevels(this))
+        val show = listOf(games, cleared, out, App.allLevels(this), runner)
         if (listed != show) { listed = show; listLevels(cleared, out) }
         val states = mapOf(
-            Part.GAMES to state(Part.GAMES, ready, titles.joinToString("\n") { title -> games.firstOrNull { it.profile.title == title }?.let { "$title \u2713  ${it.rom.version}" } ?: "$title: not added yet" } +
-            if (titles.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""),
+            Part.GAMES to state(Part.GAMES, ready, lineup.joinToString("\n") { titles -> games.firstOrNull { it.profile.title in titles }?.let {
+                "${it.profile.title} \u2713" + if (it.profile.title == titles[0]) "" else "  Add Sonic 3 for the rest of ${titles[0]}."
+            } ?: "${titles[0]}: not added yet" } +
+            if (lineup.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""),
             Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "") + " \u2713" else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
@@ -757,11 +789,16 @@ class HomeActivity : Activity() {
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         val fresh = newer?.let { "Version ${it.version} is out." }
         settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
-        val files = listOfNotNull(if (ready) "${games.size} of ${titles.size} games" else null, if (disc != null) "SA2B" else null)
+        val files = listOfNotNull(if (ready) "${games.size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
         val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
         for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music and cheats",
             Page.GRAPHICS to "Screens, picture, FPS",
             Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
+        runners.forEach { (who, view) ->
+            Ui.choose(view, who == runner)
+            view.alpha = if (games.isEmpty() || has(who)) 1f else 0.45f
+            view.contentDescription = "Play as ${who.label}" + if (who == runner) ", chosen" else ""
+        }
         tunes.forEach { (on, view) -> Ui.choose(view, on == prefs.getBoolean("music", true)) }
         shareGarden.visibility = if (Report.last(this, Report.GARDEN) != null) View.VISIBLE else View.GONE
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE

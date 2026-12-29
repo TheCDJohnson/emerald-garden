@@ -147,7 +147,7 @@ class Sonic1Test {
         assertEquals(0x100000, out.size)
         for (at in listOf(SPIKES + 14, OBJECTS, PYLON + 8, HUD)) assertArrayEquals(bytes("4EB9 0008"), out.copyOfRange(at, at + 4))
         for (at in PLACES) assertArrayEquals(bytes("4A00 6602 5240 4E71 34C0"), out.copyOfRange(at, at + 10))
-        assertEquals("F600 C FE10 F700 F704 F708 F70C F710 A400 B000 0 0 1", p.wide!!.numbers.joinToString(" ") { "%X".format(it) })
+        assertEquals("F600 C FE10 F700 F704 F708 F70C F710 A400 B000 0 0 1 0", p.wide!!.numbers.joinToString(" ") { "%X".format(it) })
         assertThrows(IllegalArgumentException::class.java) { p.wide!!.apply(ByteArray(0x80000)) }
     }
 }

@@ -11,6 +11,7 @@
     "zone": "0xFE10", "act": "0xFE11", "shownAct": "0xEE4E", "restart": "0xFE02", "frameCounter": "0xFE04", "fadesFirst": true, "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE2A", "rings": "0xFE20",
     "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xEE0A"
   },
+  "players": { "addresses": ["0xFF0A"], "sonic": 0, "tails": 2 },
   "player": {
     "base": "0xB000", "x": "0x10", "y": "0x14", "xSpeed": "0x18", "ySpeed": "0x1A", "groundSpeed": "0x1C", "animation": "0x20",
     "status": "0x2A", "routine": "0x05", "air": "0x2C", "heldBy": "0x2E", "safeTime": "0x34", "artTile": "0x0A", "solidBits": "0x46",

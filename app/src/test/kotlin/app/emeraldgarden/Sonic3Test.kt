@@ -88,6 +88,8 @@ class Sonic3Test {
         assertEquals(listOf(LAMP to 8), p.removeObjects)
         assertThrows(IllegalArgumentException::class.java) { Profile(json, ByteArray(0x10000)) }
         val twice = fakeRom().also { it.copyInto(it, 0x9000, 0x1000, 0x1040) }
+        assertEquals("the same thing in two places", p.becomes, Profile(json, twice).becomes)
+        ByteBuffer.wrap(twice).putInt(0x9000 + 8, EXPLOSION + 2)
         assertThrows("two places fit", IllegalArgumentException::class.java) { Profile(json, twice) }
     }
 
@@ -183,6 +185,7 @@ class Sonic3Test {
         assertEquals("GM MK-1563 -00", rom.version)
         assertArrayEquals(fakeRom(), rom.lockedOn()!!.bytes)
         assertNull(Rom(fakeRom()).lockedOn())
+        assertEquals("the two together, and not also Sonic 3", listOf("GM MK-1563 -00" to 0x400000), rom.games().map { it.version to it.bytes.size })
         assertNull("nothing on top", Rom(both.copyOf(0x300000).also { it.fill(0, 0x200000) }).lockedOn())
     }
 

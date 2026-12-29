@@ -141,9 +141,9 @@ static int wide_find(vdp_context *c, uint32_t plane, int line, int hb, int y)
 static void wide_line(vdp_context *c, int line)
 {
     if (!wide.ram || line < 0 || line >= WIDE_H) return;
-    // A level always uses 320 pixels, two planes of 64 x 32 tiles, and one height for the whole plane.
+    // A level always uses 320 pixels and two planes of 64 x 32 tiles.
     if (line != 0 && line != wide_lines) return;
-    if (wide_ram8(wide.mode_at) != wide.mode || !(c->regs[REG_MODE_4] & BIT_H40) || c->double_res || (c->regs[REG_SCROLL] & 0x33) != 1 || (c->regs[REG_MODE_3] & BIT_VSCROLL)) {
+    if (wide_ram8(wide.mode_at) != wide.mode || !(c->regs[REG_MODE_4] & BIT_H40) || c->double_res || (c->regs[REG_SCROLL] & 0x33) != 1) {
         wide_lines = 0;
         return;
     }
@@ -162,8 +162,14 @@ static void wide_line(vdp_context *c, int line)
     int shown = c->regs[REG_MODE_2] & BIT_DISP_EN;
     if (shown) wide_sprites(c, line, sprites);
 
-    int ya = wide_nearest((int16_t)wide_ram16(wide.camera_y) + line, line + c->vsram[0], 256);
-    int yb = wide_nearest((int16_t)wide_ram16(wide.back_y) + line, line + c->vsram[1], 256);
+    // Where columns have their own heights, each side goes on with the one next to it.
+    int last = c->regs[REG_MODE_3] & BIT_VSCROLL ? 38 : 0;
+    int side_a[2], side_b[2];
+    for (int i = 0; i < 2; i++) {
+        side_a[i] = wide_nearest((int16_t)wide_ram16(wide.camera_y) + line, line + c->vsram[i * last], 256);
+        side_b[i] = wide_nearest((int16_t)wide_ram16(wide.back_y) + line, line + c->vsram[i * last + 1], 256);
+    }
+    int ya = side_a[0], yb = side_b[0];
     // Which of the background's cameras this line follows, if any. A ripple moves it a few pixels.
     int back = -1;
     if (wide.back_follows >> (wide_ram8(wide.zone_at) & 31) & 1) {
@@ -186,15 +192,16 @@ static void wide_line(vdp_context *c, int line)
     uint32_t plane = (c->regs[REG_SCROLL_B] & 7) << 13;
     uint32_t ta = 0, tb = 0;
     int cell_a = INT32_MIN, cell_b = INT32_MIN;
+    int mirrored = wide.mirrored >> (wide_ram8(wide.zone_at) & 31) & 1;
     for (int i = 0; i < WIDE_W; i++) {
         int x = i - wide_left;
-        if (x == 0) { i += WIDE_NATIVE - 1; continue; }
+        if (x == 0) { i += WIDE_NATIVE - 1; ya = side_a[1]; yb = side_b[1]; cell_a = cell_b = INT32_MIN; continue; }
         if (!shown) { out[i] = backdrop; continue; }
-        int xa = camera + x, xb = (x - hb) & 511;
+        int xa = camera + x, at = !mirrored ? x : x < 0 ? -1 - x : 2 * WIDE_NATIVE - 1 - x, xb = (at - hb) & 511;
         if (xa >> 3 != cell_a) { cell_a = xa >> 3; ta = wide_map(xa, ya, 0); }
         if (xb >> 3 != cell_b) {
             cell_b = xb >> 3;
-            tb = back >= 0 && wide_back_has(back + x, yb) ? wide_map(back + x, yb, 128) : wide_vram16(c, plane + (yb >> 3 & 31) * 128 + cell_b * 2);
+            tb = !mirrored && back >= 0 && wide_back_has(back + x, yb) ? wide_map(back + x, yb, 128) : wide_vram16(c, plane + (yb >> 3 & 31) * 128 + cell_b * 2);
         }
         uint32_t a = wide_tile(c, ta, xa, ya), b = wide_tile(c, tb, xb, yb), s = sprites[i];
         uint32_t p = s & 0x40 ? s : a & 0x40 ? a : b & 0x40 ? b : s ? s : a ? a : b;

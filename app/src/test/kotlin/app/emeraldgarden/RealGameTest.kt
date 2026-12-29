@@ -27,7 +27,7 @@ class RealGameTest {
     private fun one(p: Profile, act: Act, bridge: String, rom: File, out: File) {
         val name = act.name.replace(' ', '_')
         val log = File(out, "$name.log").printWriter()
-        val proc = ProcessBuilder("qemu-aarch64-static", bridge, rom.path).directory(out).redirectError(File(out, "$name.err")).start()
+        val proc = ProcessBuilder((System.getenv("EG_RUN")?.split(' ') ?: listOf("qemu-aarch64-static")) + listOf(bridge, rom.path)).directory(out).redirectError(File(out, "$name.err")).start()
         val to = proc.outputStream.buffered(); val from = DataInputStream(proc.inputStream)
         val bytes = java.nio.ByteBuffer.allocate(0x10000); var n = 0
         val ram = object : GameRam {
@@ -42,7 +42,7 @@ class RealGameTest {
         val guide = LevelGuide(p, ram, events) { log.println("$n $it") }
         try {
             guide.invincible = System.getenv("EG_CHEAT") != "off"
-            guide.start(act)
+            guide.start(act, runner = Runner.of(System.getenv("EG_RUNNER")))
             var since = 0; var stuck = 0; var lastX = 0; var before = ""
             val at = System.getenv("EG_AT")?.split(',')?.map { it.toInt(16) }
             while (since < (System.getenv("EG_FRAMES") ?: "2400").toInt()) {

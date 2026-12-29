@@ -16,7 +16,8 @@ import java.io.File
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
-    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "sonic3-genesis.json")
+    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "sonic3-genesis.json",
+        "sonic3k-genesis.json", "sonicknuckles-genesis.json", "knuckles2-genesis.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
@@ -38,6 +39,9 @@ object App {
     /** Whether the Sonic games keep the edges of their pixels, in place of a smooth picture. */
     fun sharp(c: Context) = prefs(c).getBoolean("sharp", true)
     fun sharp(c: Context, on: Boolean) = prefs(c).edit().putBoolean("sharp", on).apply()
+    /** Who the player wants to run as, in the games that have them. */
+    fun runner(c: Context) = Runner.of(prefs(c).getString("runner", null))
+    fun runner(c: Context, runner: Runner) = prefs(c).edit().putString("runner", runner.id).apply()
     /** The 2.5D look of the Sonic games. */
     fun stage(c: Context) = Stage.of(prefs(c).getString("stage", null))
     fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()
@@ -64,23 +68,42 @@ object App {
     /** Every game the app can play, by its short name. */
     fun titles(assets: AssetManager): List<String> = PROFILES.map { JSONObject(asset(assets, it)).getString("title") }.distinct()
 
-    /** The profile for this file and the game in it, which may be only a part of the file. Null when the app does not know the game. */
-    private fun recognize(assets: AssetManager, rom: Rom): Pair<Profile, Rom>? = listOfNotNull(rom, rom.lockedOn()).firstNotNullOfOrNull { r ->
-        PROFILES.map { asset(assets, it) }.firstOrNull { r.version.startsWith(JSONObject(it).getString("headerVersion")) }?.let { json ->
-            val places = JSONObject(json).optJSONObject("emulatorCodes")?.getJSONArray("places")
-            val game = r.withoutCodes(places?.let { a -> (0 until a.length()).map { a.getString(it).removePrefix("0x").toInt(16) } }.orEmpty())
-            Profile(json, game.bytes) to game
-        }
+    /** The titles of each game. Some of them come as a part or as the whole. */
+    fun lineup(assets: AssetManager): List<List<String>> = PROFILES.map { JSONObject(asset(assets, it)) }.groupBy({ it.getString("game") }, { it.getString("title") }).values.map { it.distinct() }
+
+    /** The profile for this game, and the game as the app plays it. Null when the app does not know the game. */
+    private fun recognize(assets: AssetManager, rom: Rom): Pair<Profile, Rom>? {
+        val top = rom.lockedOn()?.version
+        val json = PROFILES.map { asset(assets, it) }.firstOrNull { text ->
+            val o = JSONObject(text)
+            // Games on the same cartridge differ in what is on top of it.
+            rom.version.startsWith(o.getString("headerVersion")) && o.optString("lockedOn").let { if (it.isEmpty()) top == null else top?.startsWith(it) == true }
+        } ?: return null
+        val places = JSONObject(json).optJSONObject("emulatorCodes")?.getJSONArray("places")
+        val game = rom.withoutCodes(places?.let { a -> (0 until a.length()).map { a.getString(it).removePrefix("0x").toInt(16) } }.orEmpty())
+        return Profile(json, game.bytes) to game
     }
 
-    /** Keeps a copy of [rom] as one of the player's games, in place of another version of the same game. Throws [IllegalArgumentException] with a reason. */
-    fun add(c: Context, rom: Rom): Profile {
-        val (profile, game) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${list(titles(c.assets), "and")} so far." }
+    /**
+     * Keeps a copy of each game in [rom], in place of another version of the same game. Once Sonic 3 and Sonic & Knuckles are
+     * both there, it puts them together. Throws [IllegalArgumentException] with a reason.
+     */
+    fun add(c: Context, rom: Rom): List<Profile> {
+        val found = rom.games().mapNotNull { recognize(c.assets, it) }
+        require(found.isNotEmpty()) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${list(titles(c.assets), "and")} so far." }
+        for ((profile, game) in found) keep(c, profile, game)
+        val kept = games(c).map { it.rom }
+        kept.firstNotNullOfOrNull { base -> kept.firstOrNull(base::takes)?.let(base::with) }?.let { recognize(c.assets, it) }?.let { (profile, game) -> keep(c, profile, game) }
+        return found.map { it.first }
+    }
+
+    private fun keep(c: Context, profile: Profile, game: Rom) {
         val old = games(c).filter { it.profile.game == profile.game }
+        // Sonic & Knuckles alone is a part of the two together.
+        if (old.any { it.rom.bytes.size > game.bytes.size && it.profile.id != profile.id }) return
         val file = File(c.noBackupFilesDir, "game-${profile.game}.md")
         replace(file, game.bytes)
         old.forEach { if (it.file != file) it.file.delete() }
-        return profile
     }
 
     private fun replace(file: File, bytes: ByteArray) {

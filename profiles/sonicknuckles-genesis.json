@@ -1,0 +1,89 @@
+{
+  "id": "sonicknuckles-genesis",
+  "game": "sonic3k",
+  "title": "Sonic & Knuckles",
+  "system": "genesis",
+  "headerVersion": "GM MK-1563 -00",
+  "sha1": "88d6499d874dcb5721ff58d76fe1b9af811192e3",
+  "emulatorCodes": {
+    "why": "The copy in Sonic Classic Collection has 14 branches that Sega changed into codes for its own emulator. The app turns them back in its own copy: each starts with A or F in place of 6",
+    "places": ["0x59C", "0x79A", "0xC60", "0x1368", "0x15A8", "0x1B38", "0x1B52", "0x1D20", "0x5226", "0x5238", "0x52EA", "0x53B8", "0x5A82", "0x5E10"]
+  },
+  "status": "UNVERIFIED on the device. Read from the skdisasm source (sonic3k.asm). On 2026-12-29 every act was started in BlastEm on a computer with the user's own files. How far along the act the player is, and Doomsday as a level of its own, are estimates",
+  "memory": {
+    "gameMode": "0xF600", "levelMode": "0x0C", "titleCardFlag": "0x80", "specialStageMode": "0x34", "endingMode": "0x20",
+    "zone": "0xFE10", "act": "0xFE11", "shownAct": "0xEE4E", "restart": "0xFE02", "frameCounter": "0xFE04", "fadesFirst": true, "paused": "0xF63A", "lives": "0xFE12", "lastCheckpoint": "0xFE2A", "rings": "0xFE20",
+    "timerMinute": "0xFE23", "timerSecond": "0xFE24", "scrollLock": "0xEE0A"
+  },
+  "players": {"addresses": ["0xFF0A"], "sonic": 1, "knuckles": 3, "why": "without Sonic 3 there is no Tails"},
+  "clear": ["0xEE5E"],
+  "player": {
+    "base": "0xB000", "x": "0x10", "y": "0x14", "xSpeed": "0x18", "ySpeed": "0x1A", "groundSpeed": "0x1C", "animation": "0x20",
+    "status": "0x2A", "routine": "0x05", "air": "0x2C", "heldBy": "0x2E", "safeTime": "0x34", "artTile": "0x0A", "solidBits": "0x46",
+    "playing": 2, "dead": 6, "inAir": "0x02", "rolling": "0x04", "onObject": "0x08", "walking": 0
+  },
+  "codeIn": { "start": "0x200", "end": "0x200000", "why": "Sonic 3 behind it has the same code once more, at other addresses" },
+  "code": {
+    "explosion": { "find": "3648 6100???? 22BC???????? 137C00000005", "offset": 8, "why": "the game puts this in the place of an enemy the player hits" },
+    "explosion running": { "find": "20BC???????? 53280024 6A?? 117C00070024 52280022 0C2800050022", "offset": 2, "why": "what the explosion is from its first frame on" },
+    "checkpoint": { "find": "22BC???????? 137C00060005 336800100030 336800140032 046900140032", "offset": 2, "why": "the lamp of a checkpoint, and the stars that come out of it" }
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": { "start": "0xB128", "end": "0xCB2C", "stride": "0x4A", "id": "0x00", "idSize": 4, "status": "0x2A", "spawnId": "0x48", "spawnList": { "start": "0xEB00", "end": "0xEE00" }, "routine": "0x05" },
+    "becomes": "@explosion|@explosion running",
+    "byPlayer": "0x80",
+    "spawnIdFromParent": { "parent": "0x46" }
+  },
+  "removeObjects": [{ "id": "@checkpoint", "routine": "0x08", "why": "the stars that lead to the bonus stage" }],
+  "hold": [
+    { "address": "0xFF92", "value": "0xFFFF", "why": "all big rings count as taken, so none leads to a special stage" },
+    { "address": "0xFF94", "value": "0xFFFF", "why": "the same" }
+  ],
+  "invincible": { "safeTime": "0x3C", "safeTimeSize": 1, "air": 30, "lastMinute": 9, "lastSecond": 55, "backToSecond": 50 },
+  "wide": {
+    "status": "UNVERIFIED on the device. The same places in the Sonic & Knuckles half, found and drawn with the user's own files on a computer",
+    "gameSize": "0x200000",
+    "search": { "start": "0x200", "end": "0x200000" },
+    "space": { "start": "0x1FF420", "end": "0x200000", "why": "unused at the end of the Sonic & Knuckles half" },
+    "memory": {
+      "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE80", "cameraY": "0xEE84",
+      "backgroundX": "0xEE8C", "backgroundY": "0xEE90", "background2X": "0xEE8C", "layout": "0x8000", "blocks": "0x9000", "rowMask": "0xEEAE"
+    },
+    "backgroundFollowsIn": [],
+    "backgroundMirroredIn": ["0x0B", "0x17"],
+    "patches": [
+      {"name": "score", "find": "0640 008F 323C 0108", "length": 8, "code": "3238 EE80 0C41 0028 6302 7228 4441 0641 008F D041 323C 0108 4E75", "why": "puts score, time and rings in the corner of the wide picture"},
+      {"name": "first rings", "find": "3838 EE78 5144 6208", "length": 6, "code": "3838 EE78 0444 0030 4E75", "why": "rings from 48 pixels left of the screen instead of 8"},
+      {"name": "first rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "to 88 pixels right of it instead of 8"},
+      {"name": "rings", "find": "3838 EE78 5144 6208", "length": 6, "code": "3838 EE78 0444 0030 4E75", "why": "the same in every frame"},
+      {"name": "rings, right", "find": "0644 0150", "put": "0644 01C8", "why": "the same in every frame"},
+      {"name": "objects", "find": "7400 1428 ???? 9053 3600 D642", "offset": 6, "length": 6, "code": "9053 7650 9653 0C43 0028 6C02 7628 383C 00BF 9842 9842 B843 6E06 3604 6A02 7600 D642 3800 D843 6B06 9640 0643 013F 4E75", "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side. Tests both sides"},
+      {"name": "objects, right", "find": "3600 9642 0C43 0140", "offset": 4, "put": "0C43 7FFF", "why": "the new code has already tested the right side"},
+      {"name": "objects of many parts", "find": "7400 1428 ???? 9053 3600 D642", "offset": 6, "length": 6, "code": "9053 7650 9653 0C43 0028 6C02 7628 383C 00BF 9842 9842 B843 6E06 3604 6A02 7600 D642 3800 D843 6B06 9640 0643 013F 4E75", "why": "the same"},
+      {"name": "objects of many parts, right", "find": "3600 9642 0C43 0140", "offset": 4, "put": "0C43 7FFF", "why": "the same"},
+      {"name": "sprite places", "find": "0242 01FF 6602 5242 3CC2", "times": 4, "put": "4A42 6602 5242 4E71", "why": "keeps all bits of a sprite's place, so the app can tell the left side from the right. The console ignores them"},
+      {"name": "parts, left and right", "find": "0C42 0060 63?? 0C42 01C0 64??", "times": 4, "put": "0C42 0038", "then": "0C42 0210", "thenOffset": 6, "why": "parts from 40 pixels left of the screen to 80 right of it"}
+    ]
+  },
+  "startLives": 3,
+  "firstAct": { "zone": "0x07", "act": 0 },
+  "acts": [
+    { "name": "Mushroom Hill Act 1", "zone": "0x07", "act": 0, "next": "0x0701", "enemyCount": 51, "startX": "0x0718", "endX": "0x4390", "color": "#5E8F2A", "checkpoints": ["0x1D60", "0x27C0", "0x2D40", "0x3000", "0x3EE0"], "checkpointNumbers": [2, 3, 4, 5, 6], "joins": "0x4200" },
+    { "name": "Mushroom Hill Act 2", "zone": "0x07", "act": 1, "next": "0x0400", "enemyCount": 35, "startX": "0x0150", "endX": "0x4480", "color": "#5E8F2A", "checkpoints": ["0x1778", "0x1E78", "0x2A98", "0x3AF8"], "checkpointNumbers": [9, 11, 12, 13] },
+    { "name": "Flying Battery Act 1", "zone": "0x04", "act": 0, "next": "0x0401", "enemyCount": 23, "startX": "0x0060", "endX": "0x2F00", "color": "#8C6A45", "checkpoints": ["0x0DC8", "0x1380", "0x1CC0", "0x1FC0", "0x2D70"], "checkpointNumbers": [1, 2, 3, 4, 5], "joins": "0x2E00" },
+    { "name": "Flying Battery Act 2", "zone": "0x04", "act": 1, "next": "0x0800", "enemyCount": 40, "startX": "0x0060", "endX": "0x3500", "color": "#8C6A45", "checkpoints": ["0x09B0", "0x13C0", "0x1930", "0x1BB8", "0x28E8", "0x2D20"], "checkpointNumbers": [1, 2, 3, 4, 5, 6] },
+    { "name": "Sandopolis Act 1", "zone": "0x08", "act": 0, "next": "0x0801", "enemyCount": 63, "startX": "0x00C0", "endX": "0x43B0", "color": "#C28A2A", "checkpoints": ["0x1A30", "0x1780", "0x2760", "0x2C60", "0x3F00"], "checkpointNumbers": [1, 2, 3, 4, 5] },
+    { "name": "Sandopolis Act 2", "zone": "0x08", "act": 1, "next": "0x0900", "enemyCount": 21, "startX": "0x0140", "endX": "0x5300", "color": "#C28A2A", "checkpoints": ["0x0860", "0x13F0", "0x1F00", "0x3280", "0x4EC0"], "checkpointNumbers": [2, 3, 4, 5, 6] },
+    { "name": "Lava Reef Act 1", "zone": "0x09", "act": 0, "next": "0x0901", "enemyCount": 74, "startX": "0x0100", "endX": "0x2D40", "color": "#B5482A", "checkpoints": ["0x0B66", "0x0EC0", "0x19BF", "0x2180", "0x240E", "0x2A3E"], "checkpointNumbers": [1, 2, 3, 4, 5, 6], "joins": "0x2C00" },
+    { "name": "Lava Reef Act 2", "zone": "0x09", "act": 1, "next": "0x1600", "enemyCount": 52, "startX": "0x09E0", "endX": "0x3FE0", "color": "#B5482A", "checkpoints": ["0x17E0", "0x2140", "0x2CF0", "0x1380", "0x19C0"], "checkpointNumbers": [1, 2, 3, 4, 5], "nextFor": {"knuckles": "0x1601"} },
+    { "name": "Lava Reef Act 3", "zone": "0x16", "act": 0, "next": "0x1601", "enemyCount": 0, "startX": "0x0040", "endX": "0x0F80", "color": "#B5482A", "checkpoints": ["0x09C0"], "checkpointNumbers": [1], "random": false, "for": ["sonic"] },
+    { "name": "Hidden Palace", "zone": "0x16", "act": 1, "next": "0x0A00", "enemyCount": 0, "startX": "0x0030", "endX": "0x15C0", "color": "#6B4FC0", "checkpoints": ["0x0CF0"], "checkpointNumbers": [2], "random": false, "nextFor": {"knuckles": "0x0A01"} },
+    { "name": "Sky Sanctuary Act 1", "zone": "0x0A", "act": 0, "next": "0x0B00", "enemyCount": 26, "startX": "0x0100", "endX": "0x1A40", "color": "#4A9BD8", "checkpoints": ["0x0640", "0x14C0", "0x1880"], "checkpointNumbers": [2, 3, 4], "for": ["sonic"] },
+    { "name": "Sky Sanctuary Act 2", "zone": "0x0A", "act": 1, "next": "0x0D01", "enemyCount": 0, "startX": "0x0080", "endX": "0x0180", "color": "#4A9BD8", "checkpoints": [], "checkpointNumbers": [], "random": false, "for": ["knuckles"] },
+    { "name": "Death Egg Act 1", "zone": "0x0B", "act": 0, "next": "0x0B01", "enemyCount": 13, "startX": "0x0030", "endX": "0x3740", "color": "#4A4A5E", "checkpoints": ["0x1420", "0x2200", "0x3200"], "checkpointNumbers": [1, 2, 3], "joins": "0x3600", "for": ["sonic"] },
+    { "name": "Death Egg Act 2", "zone": "0x0B", "act": 1, "next": "0x1700", "enemyCount": 23, "startX": "0x0140", "endX": "0x3700", "color": "#4A4A5E", "checkpoints": ["0x1960", "0x1BD8", "0x24C0", "0x326C"], "checkpointNumbers": [5, 6, 7, 8], "for": ["sonic"] },
+    { "name": "Death Egg Act 3", "zone": "0x17", "act": 0, "next": "0x0D01", "enemyCount": 0, "startX": "0x0060", "endX": "0x0D00", "color": "#4A4A5E", "checkpoints": [], "checkpointNumbers": [], "random": false, "for": ["sonic"] },
+    { "name": "Doomsday", "zone": "0x0C", "act": 0, "next": "0x0D01", "enemyCount": 0, "startX": "0x0000", "endX": "0x7000", "color": "#2F3F86", "checkpoints": [], "checkpointNumbers": [], "random": false, "for": ["sonic"] }
+  ]
+}
