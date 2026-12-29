@@ -5,7 +5,7 @@
 //    platform shows its top or its underside. That needs no knowledge of the level, only of which pixels are not see-through.
 //  - The background is behind all of it, and may be out of focus.
 //  - Sprites and the level throw soft shadows on what is behind them.
-//  - What is bright and colorful, such as rings, explosions and lava, gives light to the things around it.
+//  - Rings give light to the things around them.
 // The numbers in the corner are drawn last, and nothing touches them.
 #include "stage.h"
 #include <GLES3/gl3.h>
@@ -35,8 +35,7 @@ static const char *MASK = HEAD
     "uniform sampler2D front, sprites;\n"
     "void main() { float s = texture(sprites, uv).a, f = texture(front, uv).a; color = vec4(step(0.4, f), s > 0.4 && !(f > 0.9 && s < 0.9) ? 1.0 : 0.0, 0.0, 1.0); }\n";
 
-// What gives light: bright and colorful, from red to yellow. Skin, shoes, stone and grass are not,
-// and among the sprites only yellow counts, or Tails would shine.
+// What gives light: the yellow of the rings, which the core marks (LAYER_RING in genesis/smooth.h).
 static const char *GLOW = HEAD
     "uniform sampler2D front, sprites;\n"
     "vec3 lit(vec4 c) {\n"
@@ -48,7 +47,8 @@ static const char *GLOW = HEAD
     "  for (int i = 0; i < 4; i++) {\n"
     "    ivec2 at = ivec2(uv * s - 0.5) + ivec2(i & 1, i >> 1);\n"
     "    vec4 a = texelFetch(sprites, at, 0), b = texelFetch(front, at, 0);\n"
-    "    sum += a.a > 0.4 && !(b.a > 0.9 && a.a < 0.9) ? lit(a) * smoothstep(0.75, 0.9, a.g / max(a.b, 0.01)) : b.a > 0.4 ? lit(b) * 0.35 : vec3(0.0);\n"
+    "    bool ring = abs(a.a * 255.0 - 140.0) < 2.0 && b.a <= 0.9 || abs(a.a * 255.0 - 243.0) < 2.0;\n"
+    "    if (ring) sum += lit(a) * smoothstep(0.75, 0.9, a.g / max(a.b, 0.01));\n"
     "  }\n"
     "  color = vec4(sum * 0.25, 1.0);\n"
     "}\n";

@@ -43,7 +43,7 @@ class SonicCdTest {
         override fun enemyDefeated(spawnId: Int) { seen += spawnId }
         override fun checkpoint() { seen += "checkpoint" }
         override fun death() { seen += "death" }
-        fun load() { write(p.gameMode, p.levelMode or p.titleCardFlag, 1); loading = 20 }
+        fun load() { write(p.gameMode, p.levelMode or p.titleCardFlag, 1); write(p.frameCounter, 0, 2); loading = 20 }
         fun frame() {
             val mode = u8(p.gameMode)
             when {
@@ -89,7 +89,18 @@ class SonicCdTest {
 
     @Test fun endsWithTheActAndWithTheLives() {
         val g = FakeCd(); g.guide.start(act("Collision Chaos Act 1")); g.until(LevelPhase.PLAYING); repeat(80) { g.frame() }
-        g.write(p.zone, 0x7F00, 2); g.until(LevelPhase.CLEARED)
+        // The game counts on to its own next act and fades out before it says that this one is over.
+        g.write(p.act, 1, 1); g.write(p.gameMode, p.levelMode or p.titleCardFlag, 1); repeat(24) { g.guide.onFrame() }
+        assertEquals(LevelPhase.PLAYING, g.guide.phase)
+        g.write(p.gameMode, p.levelMode, 1); g.write(p.zone, 0x7F00, 2); g.guide.onFrame()
+        assertEquals(LevelPhase.CLEARED, g.guide.phase)
+        // On to the next one from there, which the game takes from its waiting place.
+        g.guide.start(act("Wacky Workbench Act 2"))
+        assertEquals(0x8401, g.u16(p.request))
+        g.write(p.gameMode, p.waitMode, 1); g.until(LevelPhase.PLAYING); assertEquals(0x0401, g.u16(p.zone))
+        // An act that never comes back is a crash.
+        g.write(p.act, 2, 1); g.write(p.gameMode, p.levelMode or p.titleCardFlag, 1); repeat(300) { g.guide.onFrame() }
+        assertEquals(LevelPhase.BROKEN, g.guide.phase)
         val h = FakeCd(); h.guide.start(act("Collision Chaos Act 1")); h.until(LevelPhase.PLAYING); repeat(80) { h.frame() }
         h.write(o.routine, o.dead, 1); h.write(p.lives, 0, 1); h.frame(); h.write(p.gameMode, p.waitMode, 1)
         h.until(LevelPhase.GAME_OVER)

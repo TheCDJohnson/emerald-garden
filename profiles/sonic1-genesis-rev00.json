@@ -32,7 +32,7 @@
     "gameSize": "0x80000",
     "memory": {
       "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xF700", "cameraY": "0xF704",
-      "backgroundX": "0xF708", "backgroundY": "0xF70C", "background2X": "0xF710", "layout": "0xA400", "blocks": "0xB000", "bigChunks": true
+      "backgroundX": "0xF708", "backgroundY": "0xF70C", "background2X": "0xF710", "layout": "0xA400", "blocks": "0xB000", "rings": "0x7B2", "bigChunks": true
     },
     "backgroundFollowsIn": [],
     "patches": [

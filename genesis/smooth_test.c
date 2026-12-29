@@ -72,7 +72,7 @@ int main(void) {
         const struct layers *l = layers_frame(1);
         assert(l && l->width == 400 && layers_frame(0));
         for (int i = 0; i < 400 * 224; i++) {
-            uint32_t s = l->sprites[i], f = l->front[i], p = s >> 24 && !(f >> 24 >= LAYER_HIGH - LAYER_THIN && s >> 24 == LAYER_LOW) ? s : f >> 24 ? f : l->back[i];
+            uint32_t s = l->sprites[i], f = l->front[i], p = s >> 24 && !(f >> 24 >= LAYER_HIGH - LAYER_THIN && s >> 24 >= LAYER_LOW && s >> 24 < LAYER_HIGH - LAYER_THIN) ? s : f >> 24 ? f : l->back[i];
             // Black counts too: only the highest byte says that there is nothing.
             if ((p ^ between[i]) & 0xFFFFFF) { printf("run %d: the layers do not make the picture at %d\n", run, i); return 1; }
             hud += s >> 24 == LAYER_HUD;

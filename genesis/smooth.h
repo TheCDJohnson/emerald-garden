@@ -19,6 +19,7 @@ const struct smooth_stats *smooth_counts(void);
 #define LAYER_LOW 128
 #define LAYER_THIN 16    // less than LOW or HIGH, only in the front: trees and flowers, which nobody can stand on
 #define LAYER_HIGH 255  // in front of everything LOW
+#define LAYER_RING 12   // among the sprites, more than LOW or less than HIGH: a ring, which gives light
 struct layers { const uint32_t *back, *front, *sprites; int width; };  // width x 224 each. back has no holes
 // Only a running level is taken apart. It needs the numbers for the 16:9 picture in 4:3 too. NULL turns this off.
 void layers_setup(const struct wide_config *config);

@@ -8,7 +8,7 @@ same way in Sonic 1, 2 and 3, in 16:9 and 4:3, at 60 and 120 fps. **Built for ve
 | Background blur | The far background goes out of focus, softly or strongly. The level and Sonic stay sharp |
 | Depth | The edges of the level run back into the picture, so ground shows its top and platforms show their sides |
 | Shadows | Sprites and the level throw soft shadows on what is behind them |
-| Lighting | Light from the upper left on the edges, and a glow around rings, explosions, lava and lamps |
+| Lighting | Light from the upper left on the edges, and a glow around rings. Until 0.62 everything yellow glowed, also springs and text |
 
 ## How it works
 

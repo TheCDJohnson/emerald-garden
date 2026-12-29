@@ -186,7 +186,7 @@ class HomeActivity : Activity() {
         screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
             how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }.apply { textSize = 12f; setPadding(Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 9)) }
         }
-        runners = Runner.entries.map { runner -> runner to Ui.button(this, runner.label) { chooseRunner(runner) }.apply { textSize = 13f; setPadding(Ui.dp(context, 3), Ui.dp(context, 5), Ui.dp(context, 3), Ui.dp(context, 7)) } }
+        runners = Runner.entries.map { runner -> runner to Ui.button(this, runner.label) { chooseRunner(runner) }.apply { setPadding(Ui.dp(context, 3), Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 8)) } }
         pixels = listOf(true to "Sharp", false to "Smooth").map { (on, name) ->
             on to Ui.button(this, name) { App.sharp(this, on); refresh() }
         }
@@ -215,11 +215,10 @@ class HomeActivity : Activity() {
             val column = SlantLayout(context).apply {
                 clipChildren = false
                 listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 3) }
+                below(Ui.row(context, *runners.map { it.second }.toTypedArray()), if (across) 12 else 6)
             }
             clipChildren = false
             val links = links()
-            // The longest name gets the most room.
-            val who = Ui.row(context, *runners.map { it.second }.toTypedArray()).apply { runners.forEach { (runner, view) -> (view.layoutParams as LinearLayout.LayoutParams).weight = 2f + runner.label.length } }
             addView(LinearLayout(context).apply {
                 clipChildren = false
                 gravity = Gravity.CENTER_VERTICAL
@@ -228,13 +227,11 @@ class HomeActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.END
                     addView(ImageView(context).apply { setImageResource(R.drawable.sign) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-                    addView(who, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 6); bottomMargin = Ui.dp(context, 10) })
                     addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
             if (!across) addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(who, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = Ui.dp(context, 12) })
+                gravity = Gravity.END
                 addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 3) })
         }
@@ -793,7 +790,9 @@ class HomeActivity : Activity() {
             Page.GRAPHICS to "Screens, picture, FPS",
             Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         runners.forEach { (who, view) ->
-            Ui.choose(view, who == runner)
+            // Each in the character's own color, bright for the chosen one.
+            Ui.paint(view, if (who == runner) who.color else Ui.mix(who.color, Ui.background, 0.28f))
+            view.text = who.label + if (who == runner) " \u2713" else ""
             view.alpha = if (games.isEmpty() || has(who)) 1f else 0.45f
             view.contentDescription = "Play as ${who.label}" + if (who == runner) ", chosen" else ""
         }

@@ -92,7 +92,7 @@
       "backgroundY": "0xF70C",
       "background2X": "0xF710",
       "layout": "0xA000",
-      "blocks": "0x2000",
+      "blocks": "0x2000", "rings": "0x7AE",
       "bigChunks": 2
     },
     "backgroundFollowsIn": []

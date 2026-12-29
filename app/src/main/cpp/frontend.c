@@ -491,10 +491,10 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     (*e)->ReleaseStringUTFChars(e, jrom, s);
     if (!ok) return (*e)->NewStringUTF(e, "The core refused this game file");
     if (jnumbers) {
-        jint n[14];
-        (*e)->GetIntArrayRegion(e, jnumbers, 0, 14, n);
+        jint n[15];
+        (*e)->GetIntArrayRegion(e, jnumbers, 0, 15, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
-        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13]};
+        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14]};
         *(void **)&core.layers_setup = dlsym(h, "layers_setup");
         *(void **)&core.layers_frame = dlsym(h, "layers_frame");
     }

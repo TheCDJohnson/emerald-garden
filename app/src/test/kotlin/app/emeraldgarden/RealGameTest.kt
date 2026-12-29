@@ -48,13 +48,16 @@ class RealGameTest {
         val guide = LevelGuide(p, ram, events) { log.println("$n $it") }
         try {
             guide.invincible = System.getenv("EG_CHEAT") != "off"
+            // "key:x:y:sign" for each act, in hex: goes past the sign, and on to another act once the app calls this one cleared.
+            val goal = System.getenv("EG_GOAL")?.split(',')?.firstOrNull { it.startsWith(act.key + ":") }?.split(':')?.takeLast(3)?.map { it.toInt(16) }
+            var walked = 0; var second = false
             guide.start(act, runner = Runner.of(System.getenv("EG_RUNNER")))
             var since = 0; var stuck = 0; var lastX = 0; var before = ""
             val at = System.getenv("EG_AT")?.split(',')?.map { it.toInt(16) }
-            while (since < (System.getenv("EG_FRAMES") ?: "2400").toInt()) {
+            while (since < (if (goal != null && !second) 9000 else 0) + (System.getenv("EG_FRAMES") ?: "2400").toInt()) {
                 val playing = guide.phase == LevelPhase.PLAYING
                 // Run right, and jump when stuck and now and then.
-                val pad = if (at != null && playing) 0 else if (!playing) (if (guide.pressStart) 8 else 0) else (1 shl 7) or (if (since % 50 < 18 && (stuck > 5 || since % 200 < 50)) 1 else 0)
+                val pad = if (goal != null && !second) 0 else if (at != null && playing) 0 else if (!playing) (if (guide.pressStart) 8 else 0) else (1 shl 7) or (if (since % 50 < 18 && (stuck > 5 || since % 200 < 50)) 1 else 0)
                 to.write('F'.code); to.write(pad shr 8); to.write(pad); to.flush()
                 from.readFully(bytes.array()); n++
                 val was = guide.phase
@@ -62,6 +65,15 @@ class RealGameTest {
                 if (was != guide.phase) { log.println("$n ${guide.phase}"); if (guide.phase == LevelPhase.PLAYING) to.write('S'.code) }
                 if (guide.phase == LevelPhase.PLAYING) {
                     since++
+                    if (goal != null && !second && since > 60) goal.let { (gx, gy, sign) ->
+                        // In steps, for the game loads the pictures of what it passes.
+                        val steps = (gx - 0x100) / 0x180; val n = since - 60
+                        val x = if (n < steps * 60) 0x100 + n / 60 * 0x180 else if (n < steps * 60 + 200) gx - 40 else gx + (n - steps * 60 - 200) * 12
+                        if (x < sign + 0x20) {
+                            val left = if (n < steps * 60) x - 160 else minOf(if (n < steps * 60 + 200) gx - 200 else x - 160, ram.u16(0xF72A))
+                            for ((a, v) in listOf(p.player.x to x, p.player.y to gy, 0xF700 to maxOf(0, left), 0xF704 to maxOf(0, gy - 112), 0xD010 to 0, 0xD012 to 0, 0xD014 to 0)) ram.write(a, v, 2)
+                        } else if (walked++ == 0) log.println("$n at the sign")
+                    }
                     // Puts the player at one place, for example above spikes, and says what happens to them.
                     at?.let { (px, py) -> if (since in 300..330) { ram.write(p.player.x, px, 2); ram.write(p.player.y, py, 2); ram.write(p.rings, 20, 2) } }
                     val state = "routine ${ram.u8(p.player.routine)} rings ${ram.u16(p.rings)}"
@@ -69,6 +81,9 @@ class RealGameTest {
                     before = state
                     val x = ram.u16(p.player.x); if (x == lastX) stuck++ else stuck = 0; lastX = x
                     if (since % 400 == 0) { to.write('X'.code); to.write("$name\n".toByteArray()); log.println("$n x %04X y %04X routine %d rings %d lives %d mode %02X zone %04X defeated %d".format(x, ram.u16(p.player.y), ram.u8(p.player.routine), ram.u16(p.rings), ram.u8(p.lives), ram.u8(p.gameMode), ram.u16(p.zone), guide.defeated)) }
+                } else if (guide.phase == LevelPhase.CLEARED && goal != null && !second) {
+                    second = true; since = 0
+                    guide.start(p.acts[(p.acts.indexOf(act) + 4) % p.acts.size], runner = Runner.of(System.getenv("EG_RUNNER")))
                 } else if (guide.phase != LevelPhase.STARTING) break
             }
         } catch (e: Throwable) { log.println("$n FAILED $e"); e.stackTrace.take(6).forEach { log.println("   $it") } }

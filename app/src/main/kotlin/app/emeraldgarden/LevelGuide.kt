@@ -61,6 +61,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private var dead = false
     private var lastCount = 0
     private var still = 0
+    /** Frames since a CD game left the act. */
+    private var leaving = 0
     /** The game did not finish its step in the last frame. */
     var behind = false
         private set
@@ -150,6 +152,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         lastCheckpoint = 0
         dead = false
         still = 0
+        leaving = 0
         defeated = 0
         rings = 0
         cheat.reset(act.carrier)
@@ -164,6 +167,8 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         // The game picks the next act only once the score has been counted.
         if (!inAct()) {
             if (act.leadsTo(ram.u16(p.shownAct))) return end(LevelPhase.CLEARED)
+            // A CD game counts on to its own next act first, and then says that the act is over.
+            if (p.request != 0 && titleCard() && ++leaving < STILL_LIMIT) return
             return broken("the game went to zone %02X act %d".format(ram.u8(p.shownAct), ram.u8(p.shownAct + 1)))
         }
         if (titleCard()) {

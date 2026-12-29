@@ -64,3 +64,8 @@ The seven boss acts were started, but not beaten: **the end of a boss fight is n
 | Metallic Madness Act 1 | 6 | 8 |
 | Metallic Madness Act 2 | 7 | 7 |
 | Metallic Madness Act 3 | 0 | 0 |
+
+## The end of an act
+
+After the score the game counts on to its own next act and fades out for about 20 pictures (`0x8C`). Only then it says `0x7F00`. Version 0.62 took that for a crash,
+so no act could be cleared. Since 0.63 the app waits for the word. All 14 acts with a signpost were run with the app's own guide, past the sign and on into another act.

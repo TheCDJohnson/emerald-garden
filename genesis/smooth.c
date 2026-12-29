@@ -125,7 +125,7 @@ static void smooth_layer(vdp_context *c, uint32_t plane, int x, int y, int from,
 }
 
 // The sprites in one line, with the console's limits inside its own screen.
-static void smooth_sprites(vdp_context *c, const struct smooth_scene *s, int half, int line, int left, int width, uint8_t *out)
+static void smooth_sprites(vdp_context *c, const struct smooth_scene *s, int half, int line, int left, int width, uint8_t *out, uint8_t *rings)
 {
     int count = 0, dots = 0, masked = 0;
     for (const struct smooth_sprite *p = s->sprite, *end = p + s->sprites; p < end; p++) {
@@ -138,12 +138,14 @@ static void smooth_sprites(vdp_context *c, const struct smooth_scene *s, int hal
         dots += p->w;
         int x = p->x - (half ? p->dx / 2 : 0);
         int row = p->word & 0x1000 ? p->h - 1 - (line - y) : line - y;
+        int ring = layers_config.rings && (unsigned)((p->word & 0x7FF) - layers_config.rings) < RING_TILES;
         for (int px = x < -left ? -left : x; px < x + p->w && px < width - left; px++) {
             if (px >= 0 && px < WIDE_NATIVE && (full || px - x >= fits)) continue;
             if (out[px + left]) continue;
             int col = p->word & 0x800 ? p->w - 1 - (px - x) : px - x;
             out[px + left] = wide_tile(c, (p->word & 0xE000) | ((p->word + col / 8 * (p->h / 8) + row / 8) & 0x7FF), col, row);
             if (p->hud && out[px + left]) out[px + left] |= 0x80;
+            rings[px + left] = ring;
         }
     }
 }
@@ -166,7 +168,7 @@ static int smooth_up(int now, int was)
 static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const struct smooth_scene *was, int half, pixel_t *to, int width, int left)
 {
     uint32_t plane_a = (c->regs[REG_SCROLL_A] & 0x38) << 10, plane_b = (c->regs[REG_SCROLL_B] & 7) << 13;
-    uint8_t a[WIDE_W], b[WIDE_W], sprites[WIDE_W];
+    uint8_t a[WIDE_W], b[WIDE_W], sprites[WIDE_W], rings[WIDE_W];
     for (int y = 0; y < SMOOTH_H; y++) {
         const struct smooth_line *l = s->line + y, *w = was->line + y;
         pixel_t *out = to + y * width, backdrop = l->colors[l->backdrop];
@@ -179,7 +181,7 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
         int xa = -(s->line[ya].ha - half_a), xb = -(s->line[yb].hb - half_b);
         int ra = y + l->va - up_a / 2, rb = y + l->vb - up_b / 2;
         memset(sprites, 0, width);
-        smooth_sprites(c, s, half, y, left, width, sprites);
+        smooth_sprites(c, s, half, y, left, width, sprites, rings);
         // From the middle to the sides: video memory for the console's own screen, the level's map beyond it.
         smooth_layer(c, plane_a, xa - left, ra, left, left + WIDE_NATIVE, SMOOTH_NONE, 0, 0, a);
         if (width > WIDE_NATIVE) {
@@ -213,7 +215,7 @@ static void smooth_draw(vdp_context *c, const struct smooth_scene *s, const stru
                 uint32_t f = pb & 0x40 && !(pa & 0x40) ? pb : pa;
                 if ((level_x + i) >> 4 != cell) { cell = (level_x + i) >> 4; thin = layers_solid(level_x + i, level_y) ? 0 : LAYER_THIN; }
                 fr[i] = f ? (l->colors[f & 0x3F] & 0xFFFFFF) | (uint32_t)((f & 0x40 ? LAYER_HIGH : LAYER_LOW) - thin) << 24 : 0;
-                sr[i] = sp ? (l->colors[sp & 0x3F] & 0xFFFFFF) | (uint32_t)(sp & 0x80 ? LAYER_HUD : sp & 0x40 ? LAYER_HIGH : LAYER_LOW) << 24 : 0;
+                sr[i] = sp ? (l->colors[sp & 0x3F] & 0xFFFFFF) | (uint32_t)(sp & 0x80 ? LAYER_HUD : sp & 0x40 ? LAYER_HIGH - rings[i] * LAYER_RING : LAYER_LOW + rings[i] * LAYER_RING) << 24 : 0;
             }
         }
     }

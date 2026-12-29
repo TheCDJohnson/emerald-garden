@@ -48,7 +48,7 @@
     "space": { "start": "0x1FF420", "end": "0x200000", "why": "unused at the end of the Sonic & Knuckles half" },
     "memory": {
       "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE80", "cameraY": "0xEE84",
-      "backgroundX": "0xEE8C", "backgroundY": "0xEE90", "background2X": "0xEE8C", "layout": "0x8000", "blocks": "0x9000", "rowMask": "0xEEAE"
+      "backgroundX": "0xEE8C", "backgroundY": "0xEE90", "background2X": "0xEE8C", "layout": "0x8000", "blocks": "0x9000", "rings": "0x6BC", "rowMask": "0xEEAE"
     },
     "backgroundFollowsIn": [],
     "backgroundMirroredIn": ["0x0B", "0x17"],
