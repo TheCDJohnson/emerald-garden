@@ -666,7 +666,7 @@ class HomeActivity : Activity() {
         when (part) {
             Part.GAMES -> work(part, "Could not read that file.") {
                 // One wrong file must not keep the others out.
-                val wrong = uris.mapNotNull { file -> runCatching { App.add(this, contentResolver.openInputStream(file)!!.use(Rom::read)) }.exceptionOrNull()?.let {
+                val wrong = uris.mapNotNull { file -> runCatching { contentResolver.openInputStream(file)!!.use { App.add(this, it) } }.exceptionOrNull()?.let {
                     "\"${name(file)}\": ${(it as? IllegalArgumentException)?.message ?: "Could not read that file."}"
                 } }
                 games = App.games(this)
@@ -814,7 +814,7 @@ class HomeActivity : Activity() {
             if (title != null && title != titles[0]) append("  Add Sonic 3 for the rest of ${titles[0]}.")
             append("\n")
         }
-        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin or a ZIP.")
+        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin or a ZIP. Sonic CD: the USA disc as a .chd. It takes a moment to copy.")
     }
 
     private fun state(part: Part, ready: Boolean, text: CharSequence, said: String? = null) = when {

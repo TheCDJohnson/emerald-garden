@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
+echo "const void *drive_level(void) { return 0; }" > "$out/level.c"  # only Sonic CD has it
 for t in smooth wide; do
-  cc -O1 -g -fsanitize=address,undefined -w -DIS_LIB -DDISABLE_NUKLEAR -Ithird_party/blastem -Igenesis genesis/${t}_test.c -o "$out/$t"
+  cc -O1 -g -fsanitize=address,undefined -w -DIS_LIB -DDISABLE_NUKLEAR -Ithird_party/blastem -Igenesis genesis/${t}_test.c "$out/level.c" -o "$out/$t"
   "$out/$t"
 done

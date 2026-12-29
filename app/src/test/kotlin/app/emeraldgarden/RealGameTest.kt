@@ -10,10 +10,16 @@ class RealGameTest {
     @Test fun run() {
         val bridge = System.getenv("EG_BRIDGE"); Assume.assumeTrue(bridge != null)
         val rom = File(System.getenv("EG_ROM")); val out = File(System.getenv("EG_OUT"))
-        val p = Profile(File("../profiles/${System.getenv("EG_PROFILE") ?: "sonic3-genesis.json"}").readText(), rom.readBytes())
+        val p = Profile(File("../profiles/${System.getenv("EG_PROFILE") ?: "sonic3-genesis.json"}").readText(), if (rom.extension == "chd") CdFile.read(rom).bytes else rom.readBytes())
         val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
         val picked = System.getenv("EG_ACTS")?.split(',')
         p.acts.filter { picked == null || it.key in picked }.map { act -> pool.submit { one(p, act, bridge, rom, out) } }.forEach { it.get() }
+    }
+
+    /** Writes what the core changes in a CD game to EG_CHANGES. */
+    @Test fun changes() {
+        val to = System.getenv("EG_CHANGES"); Assume.assumeTrue(to != null && System.getenv("EG_BRIDGE") == null)
+        File(to).writeBytes(Profile(File("../profiles/${System.getenv("EG_PROFILE")}").readText(), ByteArray(0)).disc!!.list(System.getenv("EG_NARROW") == null))
     }
 
     /** Writes the copy for 16:9 to EG_WIDE, and the numbers for the core next to it. */
@@ -27,7 +33,7 @@ class RealGameTest {
     private fun one(p: Profile, act: Act, bridge: String, rom: File, out: File) {
         val name = act.name.replace(' ', '_')
         val log = File(out, "$name.log").printWriter()
-        val proc = ProcessBuilder((System.getenv("EG_RUN")?.split(' ') ?: listOf("qemu-aarch64-static")) + listOf(bridge, rom.path)).directory(out).redirectError(File(out, "$name.err")).start()
+        val proc = ProcessBuilder((System.getenv("EG_RUN")?.split(' ') ?: listOf("qemu-aarch64-static")) + listOf(bridge, rom.path) + listOfNotNull(System.getenv("EG_CHANGES"))).directory(out).redirectError(File(out, "$name.err")).start()
         val to = proc.outputStream.buffered(); val from = DataInputStream(proc.inputStream)
         val bytes = java.nio.ByteBuffer.allocate(0x10000); var n = 0
         val ram = object : GameRam {

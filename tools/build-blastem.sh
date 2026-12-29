@@ -14,12 +14,12 @@ out=$root/app/src/main/jniLibs/$abi; mkdir -p "$out"
 # BlastEm builds inside its own folder, so work on a copy and keep the submodule clean.
 b=$root/build/cores/blastem-$abi; mkdir -p "$b"
 cp -ru third_party/blastem/. "$b/"; rm -f "$b/.git"
-# Our 16:9 picture, the clock fix, and going on after a bad address. Only touches the files when something changed, so make does not start over.
-n=$b.new; rm -rf "$n"; mkdir "$n"; cp third_party/blastem/{vdp,genesis,config}.c "$n/"; patch -s -p1 -d "$n" < genesis/blastem.patch
-for f in vdp.c genesis.c config.c; do cmp -s "$n/$f" "$b/$f" || cp "$n/$f" "$b/$f"; done; rm -r "$n"
-for f in wide.c wide.h smooth.c smooth.h; do cmp -s genesis/$f "$b/$f" || { cp genesis/$f "$b/$f"; touch "$b/vdp.c"; }; done
+# Our 16:9 picture, the clock fix, going on after a bad address, and Sega CD games without a BIOS. Only touches the files when something changed, so make does not start over.
+n=$b.new; rm -rf "$n"; mkdir "$n"; cp third_party/blastem/{vdp,genesis,config,segacd,cdd_mcu,libblastem}.c third_party/blastem/Makefile "$n/"; patch -s -p1 -d "$n" < genesis/blastem.patch
+for f in vdp.c genesis.c config.c segacd.c cdd_mcu.c libblastem.c Makefile; do cmp -s "$n/$f" "$b/$f" || cp "$n/$f" "$b/$f"; done; rm -r "$n"
+for f in wide.c wide.h smooth.c smooth.h drive.c drive.h; do cmp -s genesis/$f "$b/$f" || { cp genesis/$f "$b/$f"; touch "$b/vdp.c"; }; done
 # The linker script hides everything but libretro's functions.
-if ! grep -q 'layers_' "$b/link.T"; then sed -i 's/global: retro_\*;\( wide_\*;\)\?\( smooth_\*;\)\?/global: retro_*; wide_*; smooth_*; layers_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi
+if ! grep -q 'drive_' "$b/link.T"; then sed -i 's/global: retro_\*;\( wide_\*;\)\?\( smooth_\*;\)\?\( layers_\*;\)\?/global: retro_*; wide_*; smooth_*; layers_*; drive_*;/' "$b/link.T"; rm -f "$b"/*libretro_android.so "$b/libblastem.so"; fi
 make -C "$b" -f Makefile.libretro platform=$plat NDK_LLVM="$llvm" AR="$llvm/bin/llvm-ar" \
   ANDROID_API=29 NOLTO=1 -j"$(nproc)"
 if [ "$abi" = x86_64 ]; then
@@ -31,5 +31,5 @@ if [ "$abi" = x86_64 ]; then
   "$cc" -shared -o "$b/blastem_libretro_android.so" $(find "$b/obj" -name '*.o') -lm -Wl,-z,defs
 fi
 "$llvm/bin/llvm-strip" -o "$out/libblastem_core.so" "$b/blastem_libretro_android.so"
-[ "$("$llvm/bin/llvm-nm" -D "$out/libblastem_core.so" | grep -cE ' T (wide_(setup|frame)|smooth_(setup|frame|counts)|layers_(setup|frame))$')" = 7 ] || { echo "The core does not offer the 16:9 or the 120 fps picture" >&2; exit 1; }
+[ "$("$llvm/bin/llvm-nm" -D "$out/libblastem_core.so" | grep -cE ' T (wide_(setup|frame)|smooth_(setup|frame|counts)|layers_(setup|frame)|drive_(setup|level))$')" = 9 ] || { echo "The core does not offer the 16:9 picture, the 120 fps picture or the Sega CD" >&2; exit 1; }
 ls -l "$out"

@@ -12,11 +12,16 @@ import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Journal
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.SequenceInputStream
 
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
+    private const val CD = ".chd"
+    private const val LITTLE = 16L shl 20
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
-    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "sonic3-genesis.json",
+    private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "soniccd-segacd-usa.json", "sonic3-genesis.json",
         "sonic3k-genesis.json", "sonicknuckles-genesis.json", "knuckles2-genesis.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
@@ -51,12 +56,12 @@ object App {
     fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
 
     /** Private copies of the games, because the core opens a game by path. Android removes them with the app. Up to version 0.20 there was one, game.md. */
-    private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && f.name.endsWith(".md") }.orEmpty().toList()
+    private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && (f.name.endsWith(".md") || f.name.endsWith(CD)) }.orEmpty().toList()
     fun hasGame(c: Context) = files(c).isNotEmpty()
 
     /** The games the player added. Leaves out what cannot be read. Takes a moment. */
     fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching {
-        val kept = file.inputStream().use(Rom::read)
+        val kept = if (file.name.endsWith(CD)) CdFile.read(file) else file.inputStream().use(Rom::read)
         recognize(c.assets, kept)?.let { (p, rom) ->
             // A copy from before version 0.57 can still have the codes that [Rom.withoutCodes] takes out.
             if (rom !== kept && rom.bytes.size == kept.bytes.size) replace(file, rom.bytes)
@@ -82,6 +87,30 @@ object App {
         val places = JSONObject(json).optJSONObject("emulatorCodes")?.getJSONArray("places")
         val game = rom.withoutCodes(places?.let { a -> (0 until a.length()).map { a.getString(it).removePrefix("0x").toInt(16) } }.orEmpty())
         return Profile(json, game.bytes) to game
+    }
+
+    /** Keeps a copy of the game in [input], which can be a CD. Throws [IllegalArgumentException] with a reason. */
+    fun add(c: Context, input: InputStream): List<Profile> {
+        val start = ByteArray(8)
+        var n = 0
+        while (n < start.size) { val more = input.read(start, n, start.size - n); if (more < 0) break; n += more }
+        val all = SequenceInputStream(start.copyOf(n).inputStream(), input)
+        return if (CdFile.isOne(start)) addDisc(c, all) else add(c, Rom.read(all))
+    }
+
+    /** A CD has a few hundred MB, so it goes to the storage at once and is looked at there. */
+    private fun addDisc(c: Context, input: InputStream): List<Profile> {
+        val fresh = File(c.noBackupFilesDir, "disc.new")
+        try {
+            try { fresh.outputStream().use { input.copyTo(it, 1 shl 20) } } catch (e: IOException) {
+                require(c.noBackupFilesDir.usableSpace > LITTLE) { "There is not enough free space on this device. The app keeps its own copy of the disc." }
+                throw e
+            }
+            val disc = CdFile.read(fresh)
+            val (profile) = requireNotNull(recognize(c.assets, disc)) { "This is not a disc the app knows (${disc.version}). It plays the USA version of Sonic CD." }
+            check(fresh.renameTo(File(c.noBackupFilesDir, "game-${profile.game}$CD"))) { "Could not save the game." }
+            return listOf(profile)
+        } finally { fresh.delete() }
     }
 
     /**

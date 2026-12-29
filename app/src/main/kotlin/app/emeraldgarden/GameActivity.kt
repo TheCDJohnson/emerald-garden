@@ -88,7 +88,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         Crash.watch(this)
         val dir = Crash.coreFolder(this)
         val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, p.wide?.numbers, wide, smooth, started) }, ::onStatus, ::failed).also {
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, p.wide?.numbers, wide, smooth, started, p.disc?.list(wide)) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.runner = App.runner(this)
             it.start(act, journal.attempt(act.key))
@@ -99,6 +99,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun widen(g: Game): File {
         val change = g.profile.wide
         val asked = wideFor(EXTRA_WIDE)
+        if (g.profile.disc != null) { wide = asked && change != null; picture = if (wide) "16:9" else "4:3"; return g.file }
         if (!asked && change?.alwaysChanges != true) return g.file
         if (change == null) { picture = "4:3, the only one this game has so far"; return g.file }
         val copy = File(cacheDir, "wide.md")

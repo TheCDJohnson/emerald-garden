@@ -53,7 +53,7 @@ static int layers_solid(int x, int y)
     if (x >= 0) {
         if (wide.big_chunks) {
             chunk = wide_big(x, y, 0);
-            if (chunk) word = wide_ram16(((chunk - 1) & 0x7F) * 512 + (y >> 4 & 15) * 32 + (x >> 4 & 15) * 2) & 0x6000;
+            if (chunk) word = wide_piece(((chunk - 1) & 0x7F) * 512 + (y >> 4 & 15) * 32 + (x >> 4 & 15) * 2) & 0x6000;
         } else {
             if (wide.row_mask) {
                 uint32_t row = wide_ram16(wide.layout + 8 + (y >> 5 & wide_ram16(wide.row_mask)));

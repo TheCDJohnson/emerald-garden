@@ -112,6 +112,22 @@
  	gen->frame_end = vdp_cycles_to_frame_end(v_context);
  	context->sync_cycle = gen->frame_end;
  	//printf("Set sync cycle to: %d @ %d, vcounter: %d, hslot: %d\n", context->sync_cycle, context->cycles, v_context->vcounter, v_context->hslot);
+@@ -3245,6 +3248,7 @@
+ 	return shared_init_gen(info, lock_on, lock_on_size, ym_opts, force_region);
+ }
+ 
++void drive_start(segacd_context *cd, system_media *disc); // Emerald Garden: in drive.c
+ genesis_context *alloc_gen_cdboot_shared(system_media *media, uint32_t system_opts, uint8_t force_region)
+ {
+ 	tern_node *rom_db = get_rom_db();
+@@ -3278,6 +3282,7 @@
+ 	cd->m68k->opts->address_log = (system_opts & OPT_ADDRESS_LOG) ? fopen("address_sub.log", "w") : NULL;
+ 	gen->version_reg &= ~NO_DISK;
+ 	cd->genesis = gen;
++	drive_start(cd, media);
+ 	setup_io_devices(config, &info, &gen->io);
+ 
+ 	set_audio_config(gen);
 --- a/config.c
 +++ b/config.c
 @@ -7,6 +7,7 @@
@@ -144,3 +160,100 @@
  	return;
  #else
  	static uint8_t freeze_choice;
+--- a/segacd.c
++++ b/segacd.c
+@@ -781,10 +781,16 @@
+ 	return address & 1 ? val : val >> 8;
+ }
+ 
++int drive_call(segacd_context *cd, uint32_t address); // Emerald Garden: in drive.c
++void drive_save(void);
++void drive_load(void);
+ static void *sub_gate_write16(uint32_t address, void *vcontext, uint16_t value)
+ {
+ 	m68k_context *m68k = vcontext;
+ 	segacd_context *cd = m68k->system;
++	if (drive_call(cd, address & 0x1FE)) {
++		return vcontext;
++	}
+ 	uint32_t before_cycle = m68k->cycles - m68k->opts->gen.clock_divider * 4;
+ 	if (before_cycle >= cd->last_refresh_cycle) {
+ 		uint32_t num_refresh = (before_cycle - cd->last_refresh_cycle) / REFRESH_INTERVAL;
+@@ -1570,8 +1576,13 @@
+ 	return vcontext;
+ }
+ 
++uint16_t *drive_rom(uint32_t *size); // Emerald Garden: in drive.c
+ static uint16_t *load_bios(uint8_t force_region, rom_info *info, uint32_t *size_out, char **path_out)
+ {
++	if (path_out) {
++		*path_out = "";
++	}
++	return drive_rom(size_out);
+ 	uint16_t *rom = NULL;
+ 	uint32_t firmware_size = 0;
+ 	uint8_t region = force_region;
+@@ -1710,6 +1721,7 @@
+ 
+ void segacd_serialize(segacd_context *cd, serialize_buffer *buf, uint8_t all)
+ {
++	drive_save();
+ 	if (all) {
+ 		start_section(buf, SECTION_SUB_68000);
+ 		m68k_serialize(cd->m68k, cd->m68k_pc, buf);
+@@ -1834,6 +1846,7 @@
+ 
+ void segacd_register_section_handlers(segacd_context *cd, deserialize_buffer *buf)
+ {
++	drive_load();
+ 	register_section_handler(buf, (section_handler){.fun = m68k_deserialize, .data = cd->m68k}, SECTION_SUB_68000);
+ 	register_section_handler(buf, (section_handler){.fun = gate_array_deserialize, .data = cd}, SECTION_GATE_ARRAY);
+ 	register_section_handler(buf, (section_handler){.fun = cdd_mcu_deserialize, .data = &cd->cdd}, SECTION_CDD_MCU);
+--- a/cdd_mcu.c
++++ b/cdd_mcu.c
+@@ -652,6 +652,7 @@
+ 	}
+ }
+ 
++uint8_t drive_music(void); // Emerald Garden: in drive.c
+ void cdd_mcu_run(cdd_mcu *context, uint32_t cycle, uint16_t *gate_array, lc8951* cdc, cdd_fader* fader)
+ {
+ 	uint32_t cd_cycle = mclks_to_cd_block(cycle);
+@@ -660,7 +661,7 @@
+ 		//assum it's actually the clock for now
+ 		for (; context->cycle < cd_cycle; context->cycle += CDD_MCU_DIVIDER) {
+ 			if (context->cycle >= context->next_byte_cycle) {
+-				cdd_fader_data(fader, 0);
++				cdd_fader_data(fader, drive_music());
+ 				lc8951_write_byte(cdc, cd_block_to_mclks(context->cycle), 0, 0);
+ 				context->next_byte_cycle += BYTE_CLOCKS;
+ 			}
+--- a/libblastem.c
++++ b/libblastem.c
+@@ -1886,6 +1886,7 @@
+ 	switch (id) {
+ 	case RETRO_MEMORY_SYSTEM_RAM:
+ 		switch (stype) {
++		case SYSTEM_SEGACD: // Emerald Garden
+ 		case SYSTEM_GENESIS: {
+ 			genesis_context *gen = (genesis_context *)current_system;
+ 			return (uint8_t *)gen->work_ram;
+@@ -1919,6 +1920,7 @@
+ 	switch (id) {
+ 	case RETRO_MEMORY_SYSTEM_RAM:
+ 		switch (stype) {
++		case SYSTEM_SEGACD: // Emerald Garden
+ 		case SYSTEM_GENESIS:
+ 			return RAM_WORDS * sizeof(uint16_t);
+ #ifndef NO_Z80
+--- a/Makefile
++++ b/Makefile
+@@ -308,7 +308,7 @@
+ COREOBJS:=system.o genesis.o vdp.o io.o romdb.o hash.o xband.o realtec.o i2c.o nor.o $(M68KOBJS) \
+ 	sega_mapper.o multi_game.o megawifi.o $(NET) serialize.o $(TERMINAL) $(CONFIGOBJS) gst.o \
+ 	$(TRANSOBJS) $(AUDIOOBJS) saves.o jcart.o gen_player.o coleco.o pico_pcm.o ymz263b.o \
+-	segacd.o lc8951.o cdimage.o chdimage.o $(BUNDLED_LIBCHDR) cdd_mcu.o cd_graphics.o cdd_fader.o sft_mapper.o mediaplayer.o \
++	segacd.o drive.o lc8951.o cdimage.o chdimage.o $(BUNDLED_LIBCHDR) cdd_mcu.o cd_graphics.o cdd_fader.o sft_mapper.o mediaplayer.o \
+ 	laseractive.o upd78k2_dis.o upd78k2.o osd_font.o pd0178.o radica.o 32x.o 32x_video.o sh2.o \
+ 	sh2_decode.o sh7095.o
+ 

@@ -22,8 +22,8 @@ object Core {
 
     init { System.loadLibrary("frontend") }
 
-    /** [numbers] are [WidePicture.numbers], or null for a game that has none. [wide] is for a 16:9 picture. [smooth] is for 120 fps. [fast] gives the console a faster processor. Returns why it failed, or null. */
-    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, numbers: IntArray?, wide: Boolean, smooth: Boolean, fast: Boolean): String?
+    /** [numbers] are [WidePicture.numbers], or null for a game that has none. [wide] is for a 16:9 picture. [smooth] is for 120 fps. [fast] gives the console a faster processor. [disc] is a [DiscChanges.list] for a CD game. Returns why it failed, or null. */
+    external fun open(core: String, rom: String, dir: String, ram: ByteBuffer, times: ByteBuffer, numbers: IntArray?, wide: Boolean, smooth: Boolean, fast: Boolean, disc: ByteArray?): String?
     /** How many pictures went to the screen so far. */
     external fun shown(): Int
     /** How 120 fps went, or null at 60 fps: see frontend.c. */

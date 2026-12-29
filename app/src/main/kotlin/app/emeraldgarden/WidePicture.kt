@@ -5,20 +5,20 @@ import org.json.JSONObject
 
 /**
  * What a Genesis game needs for a 16:9 picture. The core draws the level at both sides (genesis/wide.c), and a few small
- * changes make the game put its enemies and rings there too. They go into a copy of the game, never into the user's file.
+ * changes make the game put its enemies and rings there too. They go into a copy of the game, never into the user's file. A CD game has its changes in [DiscChanges].
  */
 class WidePicture(json: JSONObject) {
     /** The numbers of wide_config in genesis/wide.h, in its order. */
     val numbers: IntArray = json.getJSONObject("memory").let { m ->
         fun zones(name: String) = json.optJSONArray(name)?.texts().orEmpty().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
-        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones("backgroundFollowsIn") + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + (if (m.optBoolean("bigChunks")) 1 else 0) + zones("backgroundMirroredIn")
+        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones("backgroundFollowsIn") + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + m.optInt("bigChunks", if (m.optBoolean("bigChunks")) 1 else 0) + zones("backgroundMirroredIn")
     }
-    private val size = json.getString("gameSize").hexNumber()
+    private val size = json.optString("gameSize").ifEmpty { "0" }.hexNumber()
     /** Unused space in the game for new code, as its start and end. Without it, new code goes after the end of the game. */
     private val space = json.optJSONObject("space")?.let { it.getString("start").hexNumber() until it.getString("end").hexNumber() }
     /** The part of the game to look in. Some hold another game with the same code. */
     private val search = json.optJSONObject("search").let { (it?.getString("start")?.hexNumber() ?: START) to (it?.getString("end")?.hexNumber() ?: size) }
-    private val patches = json.getJSONArray("patches").let { a -> (0 until a.length()).map { Patch(a.getJSONObject(it)) } }
+    private val patches = json.optJSONArray("patches")?.let { a -> (0 until a.length()).map { Patch(a.getJSONObject(it)) } }.orEmpty()
 
     /** Looks for [find] and puts [put] there, or a call to [code] that fills [length] bytes. [then] goes a few bytes further on. */
     private class Patch(o: JSONObject) {

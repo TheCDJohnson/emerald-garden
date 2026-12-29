@@ -5,11 +5,11 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
-/** The user's own game file. */
-class Rom(val bytes: ByteArray) {
-    val title: String = text(0x150, 48).ifEmpty { text(0x120, 48) }
+/** The user's own game file. Of a CD it has only the start, with [disc] and [name] in place of what a cartridge says itself. */
+class Rom(val bytes: ByteArray, disc: String? = null, name: String? = null) {
+    val title: String = name ?: text(0x150, 48).ifEmpty { text(0x120, 48) }
     /** Serial and revision, for example "GM 00001051-01". */
-    val version: String = text(0x180, 14)
+    val version: String = disc ?: text(0x180, 14)
     val sha1: String by lazy { MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } }
 
     /**
@@ -93,7 +93,7 @@ class Rom(val bytes: ByteArray) {
                 val n = read(chunk)
                 if (n < 0) return out.toByteArray()
                 out.write(chunk, 0, n)
-                require(out.size() <= MAX) { "That file is too big to be a Genesis game." }
+                require(out.size() <= MAX) { "That file is too big to be a Genesis game. A Sega CD game has to be a .chd file." }
             }
         }
     }

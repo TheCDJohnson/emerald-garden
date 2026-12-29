@@ -434,7 +434,7 @@ static void present(void) {
 
 // Returns null when the game is running, or the reason it is not. jnumbers are those of wide_config, in its order,
 // or null for a game without them, which then is 4:3 and flat.
-JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jnumbers, jboolean jwide, jboolean smooth, jboolean jfast) {
+JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jdir, jobject ram, jobject timing, jintArray jnumbers, jboolean jwide, jboolean smooth, jboolean jfast, jbyteArray jdisc) {
     fast = jfast;
     ram_out = (*e)->GetDirectBufferAddress(e, ram);
     times = (*e)->GetDirectBufferAddress(e, timing);
@@ -478,14 +478,21 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     struct retro_system_info si = {0};
     sys_info(&si);
     if (!si.need_fullpath) return (*e)->NewStringUTF(e, "The core wants the game in memory");
+    if (jdisc) {
+        SYM(void (*)(const uint8_t *, size_t), drive_setup, "drive_setup");
+        jbyte *list = (*e)->GetByteArrayElements(e, jdisc, NULL);
+        if (!list) return NULL;
+        drive_setup((const uint8_t *)list, (*e)->GetArrayLength(e, jdisc));
+        (*e)->ReleaseByteArrayElements(e, jdisc, list, JNI_ABORT);
+    }
     s = (*e)->GetStringUTFChars(e, jrom, 0);
     struct retro_game_info game = {.path = s};
     bool ok = load_game(&game);
     (*e)->ReleaseStringUTFChars(e, jrom, s);
     if (!ok) return (*e)->NewStringUTF(e, "The core refused this game file");
     if (jnumbers) {
-        jint n[13];
-        (*e)->GetIntArrayRegion(e, jnumbers, 0, 13, n);
+        jint n[14];
+        (*e)->GetIntArrayRegion(e, jnumbers, 0, 14, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
         numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13]};
         *(void **)&core.layers_setup = dlsym(h, "layers_setup");

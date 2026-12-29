@@ -1,4 +1,4 @@
-// Real level at both sides of the picture, for Sonic 1, 2 and 3. Included at the end of BlastEm's vdp.c (genesis/blastem.patch).
+// Real level at both sides of the picture, for Sonic 1, 2, 3 and CD. Included at the end of BlastEm's vdp.c (genesis/blastem.patch).
 //
 // The console's own 320 pixels stay in the middle, untouched. The sides are drawn here, line by line and at the time the
 // console draws that line, so palette changes such as water reach them too:
@@ -8,6 +8,7 @@
 //    Sonic 1 is treated the same way.
 //  - Sprites come from the sprite table. RomPatch makes the game put sprites beyond its own screen in there.
 #include "wide.h"
+#include "drive.h"
 
 #define WIDE_NATIVE 320
 #define WIDE_SIDE ((WIDE_W - WIDE_NATIVE) / 2)
@@ -24,6 +25,13 @@ __attribute__((visibility("default"))) const uint32_t *wide_frame(void) { return
 
 static uint32_t wide_ram16(uint32_t at) { return wide.ram[(at & 0xFFFF) >> 1]; }
 static uint32_t wide_ram8(uint32_t at) { return at & 1 ? wide_ram16(at) & 0xFF : wide_ram16(at) >> 8; }
+// A word of the pieces a level is made of. Sonic CD keeps them where its level runs, 64 KB in, and the others in RAM.
+static uint32_t wide_piece(uint32_t at)
+{
+    if (wide.big_chunks < 2) return wide_ram16(at);
+    const uint16_t *level = drive_level();
+    return level ? level[(0x10000 + at) >> 1] : 0;
+}
 static int wide_beyond(vdp_context *c, uint32_t at) { return wide.ram && (c->vdpmem[at & 0xFFFF] << 8 | c->vdpmem[(at + 1) & 0xFFFF]); }
 static uint32_t wide_vram16(vdp_context *c, uint32_t at) { return c->vdpmem[at & 0xFFFF] << 8 | c->vdpmem[(at + 1) & 0xFFFF]; }
 
@@ -52,7 +60,7 @@ static uint32_t wide_map(int x, int y, int plane)
     if (wide.big_chunks) {
         // They count from 1, and 0 is empty. The highest bit marks a loop.
         chunk = wide_big(x, y, plane);
-        uint32_t b = chunk ? wide_ram16(((chunk - 1) & 0x7F) * 512 + (y >> 4 & 15) * 32 + (x >> 4 & 15) * 2) : 0;
+        uint32_t b = chunk ? wide_piece(((chunk - 1) & 0x7F) * 512 + (y >> 4 & 15) * 32 + (x >> 4 & 15) * 2) : 0;
         uint32_t right = (x >> 3 & 1) ^ (b >> 11 & 1), down = (y >> 3 & 1) ^ (b >> 12 & 1);
         return wide_ram16(wide.blocks + (b & 0x3FF) * 8 + down * 4 + right * 2) ^ (b & 0x1800);
     }

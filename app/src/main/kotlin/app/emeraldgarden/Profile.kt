@@ -93,6 +93,9 @@ class Profile(json: String, rom: ByteArray? = null) {
     val paused = memory.hex("paused")
     /** The game first fades out the screen before the act, and sets [frameCounter] to 0 after that. */
     val fadesFirst = memory.optBoolean("fadesFirst")
+    /** Where the app asks a CD game for an act, or 0. The game takes requests in [waitMode], and that is also where it goes after a game over. */
+    val request = memory.optString("request").let { if (it.isEmpty()) 0 else parseHex(it) }
+    val waitMode = memory.optString("waitMode").let { if (it.isEmpty()) -1 else parseHex(it) }
     val lives = memory.hex("lives")
     val lastCheckpoint = memory.hex("lastCheckpoint")
     val rings = memory.hex("rings")
@@ -157,6 +160,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     }
     /** Null when the app cannot show this game in 16:9. */
     val wide: WidePicture? = root.optJSONObject("wide")?.let(::WidePicture)
+    /** Null for a game on a cartridge. */
+    val disc: DiscChanges? = root.optJSONObject("disc")?.let(::DiscChanges)
     /** Where everyone's very first playthrough begins. */
     val firstAct: Act = root.getJSONObject("firstAct").let { f -> acts.first { it.zone == f.hex("zone") && it.act == f.getInt("act") } }
 

@@ -1,0 +1,538 @@
+{
+  "id": "soniccd-segacd-usa",
+  "game": "soniccd",
+  "title": "Sonic CD",
+  "system": "segacd",
+  "headerVersion": "CD 35-59261",
+  "headerVersionMeans": "the number of tracks on the disc and the length of the first one, the data, in sectors. The app reads both from the list of tracks in the .chd file",
+  "status": "UNVERIFIED on the device. Read from the sonic-cd-disassembly source, with the addresses, enemies and checkpoints found on the user's own disc",
+  "memory": {
+    "gameMode": "0x0F06",
+    "levelMode": "0x0C",
+    "titleCardFlag": "0x80",
+    "specialStageMode": "0xFF",
+    "endingMode": "0xFF",
+    "waitMode": "0x04",
+    "request": "0x0F04",
+    "why": "0x0F04 to 0x0F0B are free in the game. The changes in disc below use them: the app writes the act it wants to the first, and the second says what the game does",
+    "zone": "0x1506",
+    "act": "0x1507",
+    "restart": "0x1502",
+    "frameCounter": "0x1504",
+    "fadesFirst": true,
+    "paused": "0xF63A",
+    "lives": "0x1508",
+    "lastCheckpoint": "0x158E",
+    "rings": "0x1512",
+    "timerMinute": "0x1515",
+    "timerSecond": "0x1516",
+    "scrollLock": "0xF744"
+  },
+  "players": {
+    "sonic": 0
+  },
+  "player": {
+    "base": "0xD000",
+    "x": "0x08",
+    "y": "0x0C",
+    "xSpeed": "0x10",
+    "ySpeed": "0x12",
+    "groundSpeed": "0x14",
+    "animation": "0x1C",
+    "status": "0x22",
+    "routine": "0x24",
+    "air": "0x150B",
+    "heldBy": "0x2C",
+    "safeTime": "0x30",
+    "artTile": "0x02",
+    "solidBits": "0x28",
+    "playing": 2,
+    "dead": 6,
+    "inAir": "0x02",
+    "rolling": "0x04",
+    "onObject": "0x08",
+    "walking": 0
+  },
+  "enemyDefeated": {
+    "type": "objectTable",
+    "table": {
+      "start": "0xD800",
+      "end": "0xF000",
+      "stride": "0x40",
+      "id": "0x00",
+      "status": "0x22",
+      "spawnId": "0x23",
+      "routine": "0x24"
+    },
+    "becomes": "0x18",
+    "byPlayer": "0x80",
+    "why": "every zone has its own list of objects, so there is no list of enemies here. Only a robot the player breaks turns into an explosion with this bit. It has the same spawn ID in the past, the present and the future, so time travel does not pay twice",
+    "spawnIdFromParent": {
+      "id": "0xFF",
+      "parent": "0x3C"
+    }
+  },
+  "removeObjects": [],
+  "invincible": {
+    "safeTime": "0x3C",
+    "air": 30,
+    "lastMinute": 9,
+    "lastSecond": 55,
+    "backToSecond": 50
+  },
+  "wide": {
+    "status": "UNVERIFIED on the device. Seen in all acts and times in the emulator on a PC",
+    "memory": {
+      "gameMode": "0x0F06",
+      "levelMode": "0x0C",
+      "zone": "0x1506",
+      "cameraX": "0xF700",
+      "cameraY": "0xF704",
+      "backgroundX": "0xF708",
+      "backgroundY": "0xF70C",
+      "background2X": "0xF710",
+      "layout": "0xA000",
+      "blocks": "0x2000",
+      "bigChunks": 2
+    },
+    "backgroundFollowsIn": []
+  },
+  "disc": {
+    "why": "changes to the files of the game as they are read from the disc, and new code where the console's own program would be. See genesis/drive.c",
+    "code": [
+      {
+        "name": "objects",
+        "at": "0x1000",
+        "code": "7650 9678 F700 0C43 0028 6C02 7628 7000 1028 0019 323C 00BF 9240 9240 6F08 B641 6F02 3601 D043 4E75",
+        "why": "draws an object up to 40 pixels past the console's screen, or 80 at the start of a level, but never so far that it comes back in at the other side"
+      },
+      {
+        "name": "score",
+        "at": "0x1040",
+        "code": "3038 F700 0C40 0028 6302 7028 4440 0640 0090 3140 0008 7000 1028 0024 4E75",
+        "why": "puts score, time, rings and lives in the corner of the wide picture, in every frame"
+      },
+      {
+        "name": "time sign",
+        "at": "0x1060",
+        "code": "3038 F700 0C40 0028 6302 7028 4440 0640 00C4 3140 0008 7000 1028 0024 4E75",
+        "why": "the same for the sign that says past or future"
+      },
+      {
+        "name": "level starts",
+        "at": "0x1080",
+        "code": "08F8 0007 F600 4A39 00FF 1508 670A 13FC 008C 00FF 0F06 4E75 13FC 0004 00FF 0F06 4E75",
+        "why": "tells the app that a level is loading, or that the player has no lives left"
+      },
+      {
+        "name": "level runs",
+        "at": "0x10C0",
+        "code": "08B8 0007 F600 13FC 000C 00FF 0F06 4E75",
+        "why": "tells the app that the level runs"
+      },
+      {
+        "name": "acts",
+        "at": "0x1100",
+        "code": "23CF 00FF 0F08 13FC 0004 00FF 0F06 3039 00FF 0F04 6AF8 4279 00FF 0F04 13FC 008C 00FF 0F06 13FC 0001 00FF 152E 4239 00FF 156A 4239 00FF 158E 4239 00FF 1522 4239 00FF 151C 4239 00FF 156E 4239 00FF 156D 4239 00FF 0F22 4239 00FF 1591 4279 00FF 1502 33FC FFFF 00FF 1504 3200 0240 0003 0241 0F00 E049 D041 D041 D041 E548 41F8 1200 2070 0000 487A 0008 487A 0004 4ED0 2E79 00FF 0F08 4A79 00FF 0F04 6B00 FF70 4A39 00FF 1508 6700 FF5E 33FC 7F00 00FF 1506 13FC 000C 00FF 0F06 6000 FF52",
+        "why": "waits until the app asks for an act, starts it at its beginning in the present, and says how it ended"
+      },
+      {
+        "name": "places",
+        "at": "0x1200",
+        "code": "00FF 03CC 00FF 03DC 00FF 03EC 00FF 03FC 00FF 040C 00FF 041C 00FF 042C 00FF 043C 00FF 044C 00FF 045C 00FF 046C 00FF 047C 00FF 048C 00FF 049A 00FF 04A8 00FF 04B8 00FF 04C6 00FF 04D4 00FF 04E4 00FF 04F2 00FF 0500",
+        "why": "where the game's own program starts each act"
+      }
+    ],
+    "patches": [
+      {
+        "name": "objects",
+        "find": "1028 0019 3628 0008 9678 F700 3203 D240 6B?? 3203 9240 0C41 0140",
+        "offset": 0,
+        "put": "4EB8 1000",
+        "times": 1
+      },
+      {
+        "name": "sprite places",
+        "find": "0240 01FF 6602 5240 34C0",
+        "offset": 0,
+        "put": "4A00 6602 5240 4E71",
+        "times": 4
+      },
+      {
+        "name": "score",
+        "find": "4A28 0028 6B00 ???? 7000 1028 0024 303B 0006 4EFB 0002",
+        "offset": 8,
+        "put": "4EB8 1040 4E71",
+        "times": 1
+      },
+      {
+        "name": "time sign",
+        "find": "7000 1028 0024 303B ???? 4EBB ???? 4A38 F784",
+        "offset": 0,
+        "put": "4EB8 1060 4E71",
+        "times": 1
+      },
+      {
+        "name": "level starts",
+        "always": true,
+        "find": "08F8 0007 F600",
+        "offset": 0,
+        "put": "4EB8 1080 4E71",
+        "times": 1
+      },
+      {
+        "name": "level runs",
+        "always": true,
+        "find": "08B8 0007 F600 13FC 0001 00FF 1957",
+        "offset": 0,
+        "put": "4EB8 10C0 4E71",
+        "times": 1
+      },
+      {
+        "name": "giant ring",
+        "always": true,
+        "find": "0C79 0032 00FF 1512 6406",
+        "offset": 8,
+        "put": "4E71",
+        "times": 1
+      },
+      {
+        "name": "acts",
+        "always": true,
+        "find": "303C 0089",
+        "offset": 0,
+        "put": "4EF8 1100",
+        "times": 1
+      }
+    ]
+  },
+  "firstAct": {
+    "zone": "0x00",
+    "act": 0
+  },
+  "startLives": 3,
+  "acts": [
+    {
+      "name": "Palmtree Panic Act 1",
+      "zone": "0x00",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 23,
+      "startX": "0x0040",
+      "endX": "0x2938",
+      "color": "#2E9E4F",
+      "checkpoints": [
+        "0x0AC8",
+        "0x1450",
+        "0x21E8"
+      ],
+      "checkpointNumbers": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "Palmtree Panic Act 2",
+      "zone": "0x00",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 39,
+      "startX": "0x0050",
+      "endX": "0x2938",
+      "color": "#2E9E4F",
+      "checkpoints": [
+        "0x0A30",
+        "0x0E48",
+        "0x14C8",
+        "0x1D30",
+        "0x20C0"
+      ]
+    },
+    {
+      "name": "Palmtree Panic Act 3",
+      "zone": "0x00",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0040",
+      "endX": "0x0E48",
+      "color": "#2E9E4F",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Collision Chaos Act 1",
+      "zone": "0x01",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 28,
+      "startX": "0x0060",
+      "endX": "0x2F38",
+      "color": "#D9488B",
+      "checkpoints": [
+        "0x0BB0",
+        "0x0DE0",
+        "0x1DE0",
+        "0x1E00"
+      ]
+    },
+    {
+      "name": "Collision Chaos Act 2",
+      "zone": "0x01",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 39,
+      "startX": "0x0020",
+      "endX": "0x2738",
+      "color": "#D9488B",
+      "checkpoints": [
+        "0x0FB0",
+        "0x1040",
+        "0x1940",
+        "0x1A40"
+      ]
+    },
+    {
+      "name": "Collision Chaos Act 3",
+      "zone": "0x01",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0050",
+      "endX": "0x0538",
+      "color": "#D9488B",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Tidal Tempest Act 1",
+      "zone": "0x02",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 20,
+      "startX": "0x0050",
+      "endX": "0x1D40",
+      "color": "#2A9BC4",
+      "checkpoints": [
+        "0x0A20",
+        "0x10A0",
+        "0x1300"
+      ]
+    },
+    {
+      "name": "Tidal Tempest Act 2",
+      "zone": "0x02",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 19,
+      "startX": "0x0050",
+      "endX": "0x1D38",
+      "color": "#2A9BC4",
+      "checkpoints": [
+        "0x08D0",
+        "0x1338"
+      ]
+    },
+    {
+      "name": "Tidal Tempest Act 3",
+      "zone": "0x02",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0050",
+      "endX": "0x0E30",
+      "color": "#2A9BC4",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Quartz Quadrant Act 1",
+      "zone": "0x03",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 18,
+      "startX": "0x0040",
+      "endX": "0x2B38",
+      "color": "#3FA98C",
+      "checkpoints": [
+        "0x1000",
+        "0x1038",
+        "0x13B0",
+        "0x18D8",
+        "0x1C60",
+        "0x1CA0"
+      ]
+    },
+    {
+      "name": "Quartz Quadrant Act 2",
+      "zone": "0x03",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 24,
+      "startX": "0x0040",
+      "endX": "0x2B40",
+      "color": "#3FA98C",
+      "checkpoints": [
+        "0x0E98",
+        "0x0F00",
+        "0x1100",
+        "0x1358",
+        "0x1F20"
+      ]
+    },
+    {
+      "name": "Quartz Quadrant Act 3",
+      "zone": "0x03",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0040",
+      "endX": "0x0F30",
+      "color": "#3FA98C",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Wacky Workbench Act 1",
+      "zone": "0x04",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 27,
+      "startX": "0x0030",
+      "endX": "0x2340",
+      "color": "#6A3FD0",
+      "checkpoints": [
+        "0x0F08",
+        "0x1018",
+        "0x1C18"
+      ]
+    },
+    {
+      "name": "Wacky Workbench Act 2",
+      "zone": "0x04",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 32,
+      "startX": "0x0030",
+      "endX": "0x2438",
+      "color": "#6A3FD0",
+      "checkpoints": [
+        "0x10C0",
+        "0x10C8",
+        "0x1818",
+        "0x1C30"
+      ]
+    },
+    {
+      "name": "Wacky Workbench Act 3",
+      "zone": "0x04",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0030",
+      "endX": "0x0E38",
+      "color": "#6A3FD0",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Stardust Speedway Act 1",
+      "zone": "0x05",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 30,
+      "startX": "0x0040",
+      "endX": "0x2F40",
+      "color": "#C9A227",
+      "checkpoints": [
+        "0x09F0",
+        "0x1068",
+        "0x1426",
+        "0x2178",
+        "0x2790"
+      ]
+    },
+    {
+      "name": "Stardust Speedway Act 2",
+      "zone": "0x05",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 16,
+      "startX": "0x0040",
+      "endX": "0x2F40",
+      "color": "#C9A227",
+      "checkpoints": [
+        "0x0900",
+        "0x18B8",
+        "0x1EE8",
+        "0x24F0",
+        "0x2540",
+        "0x2600"
+      ]
+    },
+    {
+      "name": "Stardust Speedway Act 3",
+      "zone": "0x05",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0040",
+      "endX": "0x3F97",
+      "color": "#C9A227",
+      "checkpoints": [],
+      "random": false
+    },
+    {
+      "name": "Metallic Madness Act 1",
+      "zone": "0x06",
+      "act": 0,
+      "next": "0x7F00",
+      "enemyCount": 6,
+      "startX": "0x0030",
+      "endX": "0x1F40",
+      "color": "#1F8A78",
+      "checkpoints": [
+        "0x0A51",
+        "0x0DC7",
+        "0x0E1F",
+        "0x0F10",
+        "0x1470",
+        "0x15F0",
+        "0x16E0",
+        "0x1807"
+      ]
+    },
+    {
+      "name": "Metallic Madness Act 2",
+      "zone": "0x06",
+      "act": 1,
+      "next": "0x7F00",
+      "enemyCount": 7,
+      "startX": "0x002E",
+      "endX": "0x1F40",
+      "color": "#1F8A78",
+      "checkpoints": [
+        "0x0410",
+        "0x06C6",
+        "0x0C60",
+        "0x10DE",
+        "0x14FF",
+        "0x15F0",
+        "0x1950"
+      ]
+    },
+    {
+      "name": "Metallic Madness Act 3",
+      "zone": "0x06",
+      "act": 2,
+      "next": "0x7F00",
+      "enemyCount": 0,
+      "startX": "0x0030",
+      "endX": "0x0F97",
+      "color": "#1F8A78",
+      "checkpoints": [],
+      "random": false
+    }
+  ]
+}

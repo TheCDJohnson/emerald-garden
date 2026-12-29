@@ -34,7 +34,7 @@ interface LevelEvents {
  * Starts the act it is told to and reports what happens in it. Call [onFrame] after every frame.
  *
  * From power-on it presses Start until the game begins a level. Then it writes the act it wants and asks the game to load
- * it, exactly as the game does at the end of an act.
+ * it, exactly as the game does at the end of an act. A CD game waits for the app's word instead, see [Profile.request].
  *
  * A defeated enemy is an object slot that held an enemy last frame and holds the explosion now.
  */
@@ -109,6 +109,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         frames++
         pressStart = false
         when {
+            p.request != 0 && mode() != p.levelMode -> if (mode() == p.waitMode && !asked) ask()
             mode() != p.levelMode -> pressStart = frames % START_EVERY < START_HELD
             // A paused game does not look at the request until it goes on.
             !titleCard() && asked && ram.u16(p.paused) != 0 -> pressStart = frames % START_EVERY < START_HELD
@@ -129,6 +130,12 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
 
     private fun ask() {
         asked = true
+        if (p.request != 0) {
+            ram.write(p.request, REQUEST or (act.zone shl 8) or act.act, 2)
+            // A level that runs ends when it has to load again and no lives are left.
+            if (mode() == p.levelMode) { ram.write(p.lives, 0, 1); ram.write(p.restart, 1, 2) }
+            return
+        }
         ram.write(p.zone, act.zone, 1)
         ram.write(p.act, act.act, 1)
         if (p.shownAct != p.zone) ram.write(p.shownAct, act.zone shl 8 or act.act, 2)
@@ -159,7 +166,13 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
             if (act.leadsTo(ram.u16(p.shownAct))) return end(LevelPhase.CLEARED)
             return broken("the game went to zone %02X act %d".format(ram.u8(p.shownAct), ram.u8(p.shownAct + 1)))
         }
-        if (titleCard()) { primed = false; still = 0; return }
+        if (titleCard()) {
+            primed = false
+            still = 0
+            // Time travel leads to another map of the same act.
+            if (p.request != 0) cheat.reset(act.carrier)
+            return
+        }
         val count = ram.u16(p.frameCounter)
         behind = primed && count == lastCount && ram.u16(p.paused) == 0
         still = if (count == lastCount && ram.u16(p.paused) == 0) still + 1 else 0
@@ -248,6 +261,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     }
 
     private companion object {
+        const val REQUEST = 0x8000
         /** Above every spawn ID. */
         const val NO_ID = 0x100000
         const val START_EVERY = 30

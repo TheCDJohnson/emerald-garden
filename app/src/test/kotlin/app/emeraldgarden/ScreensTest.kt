@@ -562,7 +562,7 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
-            assertTrue(find(home, "1 of 5 games, SA2B") != null)
+            assertTrue(find(home, "1 of 6 games, SA2B") != null)
             val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             assertFalse("all groups fit", sheet.canScrollVertically(1))
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
@@ -637,6 +637,15 @@ class ScreensTest {
         val first = App.add(app, Rom(Sonic1Test.fakeRom()))
         assertEquals(listOf("sonic1", "sonic2", "sonic3"), App.games(app).map { it.profile.game })
         assertEquals("Green Hill Act 1", App.games(app).first().profile.firstAct.name)
+        // A CD goes in as a .chd file, and does not get in the way of the others.
+        assertThrows("another disc", IllegalArgumentException::class.java) { App.add(app, SonicCdTest.fakeDisc(listOf(1234, 5)).inputStream()) }
+        assertFalse(File(app.noBackupFilesDir, "disc.new").exists())
+        val cd = App.add(app, SonicCdTest.sonicCd.inputStream()).single()
+        assertEquals("a cartridge can still be added", "sonic1", App.add(app, Sonic1Test.fakeRom().inputStream()).single().game)
+        assertEquals(listOf("sonic1", "sonic2", "sonic3", "soniccd").toSet(), App.games(app).map { it.profile.game }.toSet())
+        page("home-four-games", "Level select") {}.let { home -> assertTrue(find(home, "0 / 21") != null && find(home, "Stardust Speedway") != null) }
+        page("home-four-games-setup", "Settings > Games") {}
+        assertTrue(File(app.noBackupFilesDir, "game-${cd.game}.chd").delete())
         val three = page("home-three-games", "Level select") {}
         assertTrue(find(three, "0 / 19") != null && find(three, "Final Zone") != null)
         assertTrue(File(app.noBackupFilesDir, "game-${first.single().game}.md").delete())
