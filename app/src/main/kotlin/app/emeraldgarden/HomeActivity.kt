@@ -214,25 +214,33 @@ class HomeActivity : Activity() {
             val across = Ui.wide(context)
             val column = SlantLayout(context).apply {
                 clipChildren = false
-                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else if (across) 12 else 3) }
-                below(Ui.row(context, *runners.map { it.second }.toTypedArray()), if (across) 12 else 6)
+                // The same room above, between and below them, whatever the screen's height.
+                fun room() = addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+                room()
+                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else 3); room() }
             }
             clipChildren = false
             val links = links()
             addView(LinearLayout(context).apply {
                 clipChildren = false
                 gravity = Gravity.CENTER_VERTICAL
-                addView(column, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 3f))
+                addView(column, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f))
                 if (across) addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.END
                     addView(ImageView(context).apply { setImageResource(R.drawable.sign) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-                    addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, if (across) 8 else 3) })
-            if (!across) addView(LinearLayout(context).apply {
-                gravity = Gravity.END
-                addView(links, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 3) })
+            // The characters and the links stand in one line, the characters as wide as the tiles above them where there is room.
+            addView(LinearLayout(context).apply {
+                clipChildren = false
+                gravity = Gravity.CENTER_VERTICAL
+                addView(Ui.row(context, *runners.map { it.second }.toTypedArray()).apply {
+                    // The longest name gets the most room where there is little.
+                    if (!across) runners.forEach { (runner, view) -> view.textSize = 13f; (view.layoutParams as LinearLayout.LayoutParams).weight = 1f + runner.label.length }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, if (across) 3f else 1f))
+                addView(LinearLayout(context).apply { clipChildren = false; gravity = Gravity.END; addView(links) },
+                    LinearLayout.LayoutParams(if (across) 0 else LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, if (across) 1.6f else 0f).apply { marginStart = Ui.dp(context, if (across) 24 else 12) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(context, 3) })
         }
         fun part(name: String, says: View?, controls: View?, edge: Int): View = Ui.slab(this, edge) {
@@ -791,8 +799,11 @@ class HomeActivity : Activity() {
             Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         runners.forEach { (who, view) ->
             // Each in the character's own color, bright for the chosen one.
-            Ui.paint(view, if (who == runner) who.color else Ui.mix(who.color, Ui.background, 0.28f))
-            view.text = who.label + if (who == runner) " \u2713" else ""
+            // A small screen has no room for the check mark, so a yellow edge takes its place.
+            val room = resources.displayMetrics.run { widthPixels / density } >= 600
+            Ui.paint(view, if (who == runner) who.color else Ui.mix(who.color, Ui.background, 0.28f), if (who == runner && !room) Ui.accent else 0)
+            if (!room) { view.textSize = 12f; view.setPadding(Ui.dp(this, 7), view.paddingTop, Ui.dp(this, 5), view.paddingBottom) }
+            view.text = who.label + if (who == runner && room) " \u2713" else ""
             view.alpha = if (games.isEmpty() || has(who)) 1f else 0.45f
             view.contentDescription = "Play as ${who.label}" + if (who == runner) ", chosen" else ""
         }
