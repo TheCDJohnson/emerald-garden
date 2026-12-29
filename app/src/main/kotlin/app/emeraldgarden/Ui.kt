@@ -88,7 +88,7 @@ object Ui {
     }
 
     /** [text] with its check marks in green. */
-    fun checks(text: String): CharSequence = android.text.SpannableString(text).apply {
+    fun checks(text: CharSequence): CharSequence = android.text.SpannableString(text).apply {
         text.forEachIndexed { i, c -> if (c == '\u2713') setSpan(android.text.style.ForegroundColorSpan(safe), i, i + 1, 0) }
     }
 

@@ -11,7 +11,7 @@ import app.emeraldgarden.Ui.below
 enum class Part { GAMES, DISC, SAVE, BACKUP }
 
 /** What the app says about one of them. [wrong] when the last file did not fit. */
-class PartState(val text: String, val ready: Boolean, val wrong: Boolean = false, val busy: Boolean = false)
+class PartState(val text: CharSequence, val ready: Boolean, val wrong: Boolean = false, val busy: Boolean = false, /** What a screen reader says, where colors tell something. */ val said: String? = null)
 
 /** The shape of the game picture: whether 16:9 [fits] this device, and whether it is [chosen]. */
 class ShapeState(val fits: Boolean, val chosen: Boolean)
@@ -89,7 +89,8 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         wayRow.visibility = if (step.touch) VISIBLE else GONE
         for ((on, card) in ways) card.show(on == touching, if (on) "On the screen" else "On the device")
         foundSlab.visibility = if (state != null) VISIBLE else GONE
-        found.text = Ui.checks(state?.text.orEmpty())
+        found.text = Ui.checks(state?.text ?: "")
+        found.contentDescription = state?.said
         foundSlab.background = Slab(context, Ui.background, if (state?.ready == true) Ui.safe else Ui.accent, shadow = false)
         found.setTextColor(if (state?.wrong == true) Ui.warn else if (state?.ready == true) Ui.safe else Ui.dim)
         pick.visibility = if (step.part != null) VISIBLE else GONE

@@ -758,10 +758,7 @@ class HomeActivity : Activity() {
         val show = listOf(games, cleared, out, App.allLevels(this), runner)
         if (listed != show) { listed = show; listLevels(cleared, out) }
         val states = mapOf(
-            Part.GAMES to state(Part.GAMES, ready, lineup.joinToString("\n") { titles -> games.firstOrNull { it.profile.title in titles }?.let {
-                "${it.profile.title} \u2713" + if (it.profile.title == titles[0]) "" else "  Add Sonic 3 for the rest of ${titles[0]}."
-            } ?: "${titles[0]}: not added yet" } +
-            if (lineup.size > games.size) "\nUse your own copies, as .md, .gen, .bin or a ZIP." else ""),
+            Part.GAMES to state(Part.GAMES, ready, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
             Part.DISC to state(Part.DISC, disc != null, if (disc != null) prefs.getString("discName", "") + " \u2713" else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()
             ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
@@ -769,6 +766,7 @@ class HomeActivity : Activity() {
         )
         for ((part, view) in listOf(Part.GAMES to sonicText, Part.DISC to discText, Part.SAVE to saveText, Part.BACKUP to backupText)) states.getValue(part).let {
             view.text = Ui.checks(it.text)
+            view.contentDescription = it.said
             view.setTextColor(if (it.wrong) Ui.warn else Ui.dim)
             // Yellow asks for files, green has them.
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
@@ -804,10 +802,25 @@ class HomeActivity : Activity() {
         shareSonic.visibility = if (Report.last(this, Report.SONIC) != null) View.VISIBLE else View.GONE
     }
 
-    private fun state(part: Part, ready: Boolean, text: String) = when {
+    /** The games the app can play that are not here, by their full names. */
+    private fun missingGames() = lineup.filter { titles -> games.none { it.profile.title in titles } }.map { it[0] }
+
+    /** Every game the app can play. The ones that are not here yet are gray. */
+    private fun gameList(): CharSequence = android.text.SpannableStringBuilder().apply {
+        for (titles in lineup) {
+            val title = games.firstOrNull { it.profile.title in titles }?.profile?.title
+            append(title ?: titles[0], ForegroundColorSpan(if (title != null) Ui.ink else MISSING), 0)
+            if (title != null) append(" \u2713")
+            if (title != null && title != titles[0]) append("  Add Sonic 3 for the rest of ${titles[0]}.")
+            append("\n")
+        }
+        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin or a ZIP.")
+    }
+
+    private fun state(part: Part, ready: Boolean, text: CharSequence, said: String? = null) = when {
         reading == part -> PartState("Reading", ready, busy = true)
         part in problems -> PartState(problems.getValue(part), ready, wrong = true)
-        else -> PartState(text, ready)
+        else -> PartState(text, ready, said = said)
     }
 
     private fun whole(report: String): String? = Report.last(this, report)?.let { if (report == Report.SONIC) it + Crash.describe(this) + Crash.earlier(this, it) else it }
@@ -821,6 +834,8 @@ class HomeActivity : Activity() {
 
     private companion object {
         val TEAL = Color.rgb(14, 146, 160)
+        /** Clearly darker than the other texts, and still easy to read. */
+        val MISSING = Color.rgb(112, 115, 142)
         val LOCKED = Color.rgb(169, 172, 196)
         const val PICK = 1
         const val MAKE = 50
