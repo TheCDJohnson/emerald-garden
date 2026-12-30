@@ -136,7 +136,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             tryTiny(false)
         }
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
-            { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
+            { journal.ringsHandedOver(it, files.mark()) }, { count, places, back -> journal.itemsHandedOver(count, files.mark(), places.map(special::get), back.mapNotNull(profile.itemOf::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
         reader = ChaoReader(profile, Dolphin.memory)
         growing = ChaoGrowth(profile, Dolphin.memory, reader)
@@ -442,7 +442,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             items.isEmpty() -> null
             guide.floorUnknown -> "The app could not check the garden floor, so your ${count(items.size)} stayed safe in the app. Please share the results."
             guide.delivered > 0 -> "${hero.title} brought: " + items.take(guide.delivered).joinToString { ItemArt.name(it).lowercase() } + "." +
-                if (waiting > 0) "\nThe garden floor is full. ${count(waiting)} will come next time." else ""
+                (if (guide.tookBack > 0) "\nTo make room, ${count(guide.tookBack)} from the ground went back into your haul for next time." else "") +
+                if (waiting > 0) "\nThe gardens hold ${profile.floorCount} on the ground. ${count(waiting)} will come next time." else ""
             guide.handedOver -> "The garden floor is full. Your ${count(items.size)} will come next time."
             guide.phase == GardenPhase.CHAO_WORLD -> "Pick a garden. Your ${count(items.size)} will drop in the first one you enter."
             else -> "${hero.title} is bringing ${count(items.size)}"

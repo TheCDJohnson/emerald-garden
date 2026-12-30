@@ -47,7 +47,10 @@ something at the moment the area starts (`MD_STAGE_INIT`). It makes the new area
 gardens and when Sonic comes from the lobby. Only the first garden of a visit gets the items.
 
 - The saved slots are at the Chao module's bss `+ 0x3E80 + 0xCA6C * card slot + 0x6B8`: ten records of `0x14` bytes, kind (s16) first, -1 for free.
-- The app hands over at most as many items as there are free slots, because the game does not save an item that has none.
+- The app hands over at most as many items as there are slots, because the game does not save an item that has none.
+- When too few are free, the app empties slots first and puts those items back into its journal for the next visit. It does that as the area
+  becomes current, before the garden's objects are made. An item that is in the garden already keeps its slot. Slots without a garden, which the game would clear, go first.
+- The stock is per side. Characters with an odd number (Shadow, Eggman, Rouge, and Metal Sonic and Chaos in their place) use `extra_state_table[1]`, `0xB4` further on.
 - If a slot holds anything but -1 or a known kind, the address is wrong. Then nothing is handed over and the items stay in the journal.
 
 ## What is left on the floor when the player goes

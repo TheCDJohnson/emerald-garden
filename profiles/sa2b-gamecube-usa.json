@@ -27,7 +27,7 @@
     "listInBss": "0x44424", "countInBss": "0x50A24", "notedInBss": "0x4441C", "places": 64, "stride": "0x48", "record": "0x08", "task": "0x3C",
     "work": "0x34", "size": "0x10", "position": "0x14", "area": "0x02", "state": "0x04", "at": "0x08", "categories": [2, 3, 7, 9], "fruit": 3
   },
-  "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10 },
+  "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "darkSide": "0xB4", "stride": 8, "timer": 4, "max": 10 },
   "rings": { "total": "0x801CC204", "max": 9999999, "status": "UNVERIFIED: from source. sa2GameState + 0x9C, the number the black market takes from" },
   "bought": {
     "status": "UNVERIFIED: from source. The black market's list of things the player bought, which the game drops at Sonic's feet after his animals. Items start with 'none'",

@@ -245,7 +245,8 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
         val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
         val record = memory.i32(p.moduleBss) + p.saveRecord + card * p.floorCard
         fun kinds(at: Int, places: Int) = List(places) { memory.u16(at + it * p.floorStride).toShort().toInt() }
-        val carried = List(memory.i32(p.stockCount).coerceIn(0, p.stockMax)) { memory.i32(p.stockFirst + it * p.stockStride) }
+        // The side nobody plays has nothing.
+        val carried = listOf(0, p.stockDark).flatMap { side -> List(memory.i32(p.stockCount + side).coerceIn(0, p.stockMax)) { memory.i32(p.stockFirst + side + it * p.stockStride) } }
         val loose = kinds(record - p.saveRecord + p.floorItems, p.floorCount)
         if (loose.any { it != p.floorFree && it !in 0..p.maxKind }) return null
         val all = (carried + loose).mapNotNull(p.itemOf::get).toMutableList()

@@ -41,5 +41,12 @@ class GardenFloor(private val p: GardenProfile, private val memory: GameMemory, 
         last = missed
     }
 
+    /** Whether the thing with this [record] is in the garden already. Then its record is not free to take. */
+    fun isThere(category: Int, record: Int): Boolean {
+        val w = p.world
+        val list = memory.i32(p.moduleBss) + w.list + category * w.places * w.stride
+        return (0 until w.places).any { memory.i32(list + it * w.stride + w.task) != 0 && memory.i32(list + it * w.stride + w.record) == record }
+    }
+
     private companion object { const val LOWEST = -100f }
 }

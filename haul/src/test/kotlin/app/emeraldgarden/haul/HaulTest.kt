@@ -312,6 +312,21 @@ class HaulTest {
         assertEquals(0 to 0, journal.pending.size to journal.rings)
     }
 
+    @Test fun whatMadeRoomWaitsOnceTheGardenIsSavedWithoutIt() {
+        val file = File(folder.root, "journal")
+        val journal = Journal(file)
+        val old = Item(ItemType.ANIMAL, "phoenix")
+        journal.actCleared("x", items(3), 0)
+        // Not saved: the old one still lies in the garden.
+        journal.itemsHandedOver(3, card(1), back = listOf(old))
+        journal.visitEnded(card(1))
+        assertEquals(items(3), journal.pending)
+        // Saved, and the app only finds out at the next start.
+        journal.itemsHandedOver(3, card(1), back = listOf(old))
+        Journal(file).visitEnded(card(2))
+        assertEquals(listOf(old), Journal(file).pending)
+    }
+
     @Test fun leavingFromTheLobbyKeepsTheItems() {
         val journal = Journal(File(folder.root, "journal"))
         journal.actCleared("x", items(3), 100)

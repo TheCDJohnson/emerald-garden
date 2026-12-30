@@ -34,7 +34,8 @@ enum class GardenPhase(val text: String) {
  * come before a garden. The items wait for the first garden the player enters, whichever that is, and go into Sonic's
  * hands once it is the current area. Entering an area with full hands makes the game
  * forget everything on the garden floor, so they must not be there sooner. The game then drops them at his feet. The
- * floor has a fixed number of places, and what does not fit is never handed over.
+ * floor has a fixed number of places. What is left there from before makes room and comes back to the app, and what does
+ * not fit is never handed over.
  *
  * Special items go onto the list of things the player bought at the black market. The game drops those right after the
  * animals and keeps in its own save what it has not dropped yet.
@@ -51,8 +52,11 @@ class GardenGuide(
     private val rings: Int,
     /** The game is about to get this many rings, maybe 0. When this returns, that is on the disk. */
     private val onRings: (Int) -> Unit,
-    /** The same for this many of the items, the first ones, and the special items at these places in the list. */
-    private val onItems: (items: Int, special: List<Int>) -> Unit,
+    /**
+     * The same for this many of the items, the first ones, and the special items at these places in the list. The items in
+     * [back] come off the garden floor to make room.
+     */
+    private val onItems: (items: Int, special: List<Int>, back: List<Int>) -> Unit,
     private val press: (button: Int, down: Boolean) -> Unit,
     /** The app adds rings only up to here. A total that is already higher stays as it is. */
     private val ringCap: Int,
@@ -66,6 +70,8 @@ class GardenGuide(
     @Volatile var stock = 0; private set
     /** How many items Sonic was given. */
     @Volatile var delivered = 0; private set
+    /** How many came off the garden floor to make room. They wait for the next visit. */
+    @Volatile var tookBack = 0; private set
     /** Which special items the game got, by their place in the list. */
     @Volatile var deliveredSpecial = emptyList<Int>(); private set
     /** How many rings were added, and the game's total now. The total counts only once [ringsKnown]. */
@@ -98,6 +104,8 @@ class GardenGuide(
     /** On the main menu the player's buttons must do nothing, or they could start the rest of the game. */
     @Volatile var locked = false; private set
 
+    /** Where this character's stock is, from Sonic's. */
+    private val side get() = if (p.cast.dark(hero)) p.stockDark else 0
     private var held: Int? = null
     private var pressTimer = 0
     @Volatile private var inChaoWorld = false
@@ -117,7 +125,7 @@ class GardenGuide(
         walking = false
         releaseWhenDue()
         val mode = watch("mode", memory.i32(p.topMode))
-        stock = memory.i32(p.stockCount)
+        stock = memory.i32(p.stockCount + side)
         val module = memory.i32(p.activeModule)
         when {
             // The opening movie plays before the title.
@@ -262,10 +270,11 @@ class GardenGuide(
     }
 
     private fun handOverItems() {
-        val give = itemsThatFit()
+        val room = makeRoom()
+        val give = items.take(room.places)
         val bought = boughtThatFit()
         if (give.isEmpty() && bought.isEmpty()) return
-        onItems(give.size, bought)
+        onItems(give.size, bought, room.back)
         if (bought.isNotEmpty()) {
             val b = p.bought
             val bss = memory.i32(p.moduleBss)
@@ -280,29 +289,51 @@ class GardenGuide(
             log("gave the game ${bought.size} of ${special.size} special items")
         }
         if (give.isEmpty()) return
-        // Items first and the count last.
-        give.forEachIndexed { i, kind ->
-            memory.write(p.stockFirst + i * p.stockStride, kind, 4)
-            memory.write(p.stockFirst + i * p.stockStride + p.stockTimer, 0, 4)
+        for (record in room.take) {
+            memory.write(record + p.world.area, p.floorFree, 2)
+            memory.write(record, p.floorFree, 2)
         }
-        memory.write(p.stockCount, give.size, 4)
+        tookBack = room.back.size
+        if (tookBack > 0) log("took ${room.back} off the floor to make room")
+        // The items first and the count last. The game drops the last one first, so what it did not get to is the newest.
+        give.asReversed().forEachIndexed { i, kind ->
+            memory.write(p.stockFirst + side + i * p.stockStride, kind, 4)
+            memory.write(p.stockFirst + side + i * p.stockStride + p.stockTimer, 0, 4)
+        }
+        memory.write(p.stockCount + side, give.size, 4)
         stock = give.size
         delivered = give.size
         log("gave ${hero.title} ${give.size} of ${items.size} items")
     }
 
-    private fun itemsThatFit(): List<Int> {
-        if (items.isEmpty()) return emptyList()
+    /** [places] for new items, once the records in [take] are free. The items [back] were in them. */
+    private class Room(val places: Int, val take: List<Int> = emptyList(), val back: List<Int> = emptyList())
+
+    /**
+     * The save has 10 places for animals and Chaos Drives on the ground of all gardens together. Those that already lie
+     * there go back to the app when the new ones need their places, and come along next time. The garden is still loading
+     * at this moment, so the game has not put them there yet. One that is there already stays.
+     */
+    private fun makeRoom(): Room {
+        if (items.isEmpty()) return Room(0)
         val card = if (memory.i32(p.saveCardChannel) == 1) 1 else 0
-        val floor = memory.i32(p.moduleBss) + p.floorItems + card * p.floorCard
-        val kinds = List(p.floorCount) { memory.u16(floor + it * p.floorStride).toShort().toInt() }
-        log("on the floor $kinds")
-        if (kinds.any { it != p.floorFree && it !in 0..p.maxKind }) {
+        val at = memory.i32(p.moduleBss) + p.floorItems + card * p.floorCard
+        val records = List(p.floorCount) { at + it * p.floorStride }
+        fun kind(record: Int) = memory.u16(record).toShort().toInt()
+        fun place(record: Int) = memory.u16(record + p.world.area)
+        log("on the floor ${records.map(::kind)}, in ${records.map { place(it).toShort() }}")
+        if (records.any { kind(it) != p.floorFree && kind(it) !in 0..p.maxKind }) {
             floorUnknown = true
             log("kept the items: the floor is not where the profile says")
-            return emptyList()
+            return Room(0)
         }
-        return items.take(minOf(p.stockMax, kinds.count { it == p.floorFree })).also { if (it.isEmpty()) log("kept the items: the floor is full") }
+        val (free, used) = records.partition { kind(it) == p.floorFree }
+        val wanted = minOf(p.stockMax, items.size, p.floorCount)
+        // First those the game is about to throw away because they have no garden, then those in this garden.
+        val take = used.filter { !floor.isThere(ANIMALS, it) }
+            .sortedBy { when (place(it)) { !in p.gardens -> 0; area -> 1; else -> 2 } }
+            .let { can -> can.take(maxOf(wanted - free.size, can.count { place(it) !in p.gardens })) }
+        return Room(minOf(wanted, free.size + take.size), take, take.map(::kind)).also { if (it.places == 0) log("kept the items: the floor is full") }
     }
 
     /** The special items there is room for, by the rules the black market follows before it sells something. */
@@ -335,7 +366,8 @@ class GardenGuide(
             log("kept category $number: its floor items are not where the profile says")
             return 0
         }
-        return kinds.count { it == p.floorFree }
+        // The game throws away what has no garden before it drops anything new.
+        return kinds.indices.count { kinds[it] == p.floorFree || memory.u16(record + c.floor + it * p.floorStride + p.world.area) !in p.gardens }
     }
 
     /** An egg needs a free place among the chao, and the game keeps some free for gardens that are not open yet. */
@@ -441,6 +473,8 @@ class GardenGuide(
         /** Five minutes of the console's time. The Thor needed under two. */
         private const val STALL_FIELDS = 1800
         private const val SAVE_FIELDS = 1200
+        /** The game's number for animals and Chaos Drives in its list of what lies in a garden. */
+        private const val ANIMALS = 2
         /** Sonic still has animals in his hands. The game drops one about every 16 frames, and forgets the rest. */
         private const val DROP_FIELDS = 400
         private const val NOTE_FIELDS = 40

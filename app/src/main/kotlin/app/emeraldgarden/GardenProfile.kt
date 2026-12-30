@@ -79,6 +79,8 @@ class GardenProfile(json: String) {
 
     val stockCount = stock.hex("count")
     val stockFirst = stock.hex("firstItem")
+    /** Shadow, Eggman, Rouge and those in their place carry a stock of their own, this much further on. */
+    val stockDark = stock.hex("darkSide")
     val stockStride = stock.getInt("stride")
     val stockTimer = stock.getInt("timer")
     val stockMax = stock.getInt("max")
@@ -248,6 +250,8 @@ class GardenProfile(json: String) {
         private val numbers = o.getJSONObject("numbers")
         private val second = o.getJSONObject("second")
         fun number(hero: Hero): Int = numbers.getInt(base(hero).id)
+        /** The game goes by the character's number too: the odd ones are on the Dark side. */
+        fun dark(hero: Hero) = number(hero) % 2 != 0
         fun base(hero: Hero): Hero = second.optJSONObject(hero.id)?.let { Hero.of(it.getString("as")) } ?: hero
         /** The function that makes the character [hero] takes the place of, or null when the game makes [hero] itself. */
         fun create(hero: Hero): Int? = second.optJSONObject(hero.id)?.hex("create")

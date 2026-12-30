@@ -22,7 +22,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         val bank: Int = 0, val recent: List<String> = emptyList(), val cleared: Set<String> = emptySet(),
         val knockedOut: Set<String> = emptySet(),
     )
-    private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>)
+    private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>, val back: List<Item> = emptyList())
 
     /** Items waiting for the garden, oldest first. */
     val pending: List<Item> get() = read().pending
@@ -76,10 +76,11 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
      * Later in the visit the game is about to get the [count] oldest items and these [special] items. The game may have
      * saved the garden since the rings, for example for a chao left at the kindergarten. That save does not hold the
      * items, so they go by the garden save in [card], as it is now, and the rings still by the main save from before.
+     * The items [back] were on the garden floor and made room. They wait again once the game has saved the garden without them.
      */
-    fun itemsHandedOver(count: Int, card: CardMark, special: List<Item> = emptyList()) = change {
+    fun itemsHandedOver(count: Int, card: CardMark, special: List<Item> = emptyList(), back: List<Item> = emptyList()) = change {
         val before = it.visit
-        it.copy(visit = Visit(minOf(count, it.pending.size), before?.rings ?: 0, CardMark(card.garden, (before?.card ?: card).main), special))
+        it.copy(visit = Visit(minOf(count, it.pending.size), before?.rings ?: 0, CardMark(card.garden, (before?.card ?: card).main), special, back))
     }
 
     /**
@@ -97,7 +98,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         change {
             val special = it.special.toMutableList()
             if (gardenSaved) visit.special.forEach(special::remove)
-            it.copy(pending = it.pending.drop(items), rings = it.rings - rings, special = special, visit = null,
+            it.copy(pending = it.pending.drop(items) + if (gardenSaved) visit.back else emptyList(), rings = it.rings - rings, special = special, visit = null,
                 bank = minOf(maxRings, if (mainSaved && total != null) total else it.bank + rings))
         }
     }
@@ -114,7 +115,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             // The rings are missing in a journal from version 0.5 or older.
             root.optInt("rings"),
             attempts.keys().asSequence().toList().associateWith { Snapshot.fromJson(attempts.getJSONObject(it)) },
-            root.optJSONObject("visit")?.let { Visit(it.getInt("count"), it.optInt("rings"), CardMark(it.getString("card"), it.optString("mainCard")), it.items("special")) },
+            root.optJSONObject("visit")?.let { Visit(it.getInt("count"), it.optInt("rings"), CardMark(it.getString("card"), it.optString("mainCard")), it.items("special"), it.items("back")) },
             root.optString("lastCleared").ifEmpty { null },
             // These two are missing in a journal from version 0.6 or older.
             root.items("special"), root.optInt("emblems"),
@@ -142,7 +143,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             .put("knockedOut", JSONArray(s.knockedOut.toList()))
             .put("attempts", JSONObject(s.attempts.mapValues { it.value.toJson() }))
         s.visit?.let { root.put("visit", JSONObject().put("count", it.count).put("rings", it.rings).put("card", it.card.garden).put("mainCard", it.card.main)
-            .put("special", JSONArray(it.special.map(Item::toString)))) }
+            .put("special", JSONArray(it.special.map(Item::toString))).put("back", JSONArray(it.back.map(Item::toString)))) }
         s.lastCleared?.let { root.put("lastCleared", it) }
         val fresh = File(file.path + ".new")
         FileOutputStream(fresh).use { it.write(root.toString().toByteArray()); it.fd.sync() }
