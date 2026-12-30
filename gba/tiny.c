@@ -1,6 +1,6 @@
 // The Tiny Chao Garden by itself, for app.emeraldgarden.Tiny: a console of its own, so it runs beside a level.
 // One at a time in a process. All of it on one thread.
-#include "tiny_garden.h"
+#include "tiny_view.h"
 
 #include <android/bitmap.h>
 #include <jni.h>
@@ -102,6 +102,20 @@ JNIEXPORT jint JNICALL FN(frame)(JNIEnv *env, jclass c, jint keys, jint touch, j
         all += n;
     }
     return tiny_left(core, &numbers) ? -1 : all;
+}
+
+JNIEXPORT jboolean JNICALL FN(inGarden)(JNIEnv *env, jclass c) { (void)env; (void)c; return core && tiny_in_garden(core, &numbers); }
+
+// The same moment as wide and as high as the bitmap: tiny_view.h.
+JNIEXPORT jint JNICALL FN(look)(JNIEnv *env, jclass c, jint part, jobject bitmap)
+{
+    (void)c;
+    AndroidBitmapInfo info;
+    void *pixels;
+    if (!core || AndroidBitmap_getInfo(env, bitmap, &info) < 0 || info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) return 0;
+    jint how = tiny_look(core, &numbers, picture, part, pixels, info.stride / 4, info.width, info.height);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return how;
 }
 
 JNIEXPORT jint JNICALL FN(rate)(JNIEnv *env, jclass c) { (void)env; (void)c; return core ? (jint)core->audioSampleRate(core) : 0; }

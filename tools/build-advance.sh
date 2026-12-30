@@ -28,7 +28,7 @@ lib=$b/libmgba.a; [ -f "$lib" ] || { echo "mGBA did not build" >&2; exit 1; }
 # The Tiny Chao Garden runs beside a level, so it is a library with a console of its own.
 "$cc" -O3 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare "${with[@]}" -fPIC -shared -fvisibility=hidden \
   -Ithird_party/mgba/include -I"$b/include" -Ithird_party/mgba/src \
-  gba/tiny.c gba/tiny_garden.c "$lib" -lm -ljnigraphics -Wl,-z,defs,--exclude-libs,ALL -o "$b/tiny.so"
+  gba/tiny.c gba/tiny_garden.c gba/tiny_view.c "$lib" -lm -ljnigraphics -Wl,-z,defs,--exclude-libs,ALL -o "$b/tiny.so"
 "$llvm/bin/llvm-strip" -o "$out/libtiny.so" "$b/tiny.so"
-[ "$("$llvm/bin/llvm-nm" -D "$out/libtiny.so" | grep -c ' T ')" = 5 ] || { echo "The tiny garden does not offer what it should" >&2; exit 1; }
+[ "$("$llvm/bin/llvm-nm" -D "$out/libtiny.so" | grep -c ' T ')" = 7 ] || { echo "The tiny garden does not offer what it should" >&2; exit 1; }
 ls -l "$out"

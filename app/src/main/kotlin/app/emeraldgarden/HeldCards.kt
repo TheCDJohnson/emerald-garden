@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.View
 
 /** What shows over the game while Sonic holds a chao, in place of the game's own box: its stats at the left, and on a device with one screen its life at the right. */
@@ -94,9 +95,11 @@ abstract class HeldCard(context: Context) : View(context), Leaning {
 class HeldStats(context: Context) : HeldCard(context) {
     private var chao: Chao? = null
     private var gained = emptyMap<ChaoStat, Int>()
+    private val change = StatChange()
 
     fun show(chao: Chao, gained: Map<ChaoStat, Int>) {
         if (chao == this.chao && gained == this.gained) return
+        change.update(chao, SystemClock.uptimeMillis())
         this.chao = chao; this.gained = gained
         contentDescription = "${chao.name}. " + chao.stats.entries.joinToString { (stat, v) -> "${stat.label} level ${v.level}, ${v.points} points, grade ${v.letter}" }
         invalidate()
@@ -104,6 +107,7 @@ class HeldStats(context: Context) : HeldCard(context) {
 
     override fun card(c: Canvas) {
         val now = chao ?: return
+        val time = SystemClock.uptimeMillis()
         line(c, HEAD / 2) { y -> say(c, now.name.ifEmpty { "No name yet" }, 0f, y, 20f) }
         ChaoStat.entries.forEachIndexed { i, stat ->
             val v = now.stats.getValue(stat)
@@ -112,24 +116,19 @@ class HeldStats(context: Context) : HeldCard(context) {
                 ItemArt.stat(c, stat, 6f, y, 13f)
                 say(c, stat.label, 17f, y, 14f)
                 val value = say(c, "%04d".format(v.points), ROOM, y, 14f, right = true)
+                val just = change.points(stat, time)
                 val more = gained[stat] ?: 0
-                if (more > 0) say(c, "+$more", ROOM - value - 5, y, 11f, Ui.safe, right = true)
+                if (just != 0) say(c, StatChange.says(just), ROOM - value - 5, y, 11f, if (just > 0) StatChange.MORE else StatChange.LESS_TEXT, right = true)
+                else if (more > 0) say(c, "+$more", ROOM - value - 5, y, 11f, Ui.safe, right = true)
             }
             // As in the game's own box: the level, and in ten pieces the way to the next one.
             line(c, top + 17) { y ->
                 say(c, "Lv.%02d".format(v.level), 0f, y, 13f, Ui.accent)
-                val left = 44f
-                val wide = (ROOM - 16 - left) / 10
-                for (n in 0 until 10) {
-                    bar.color = Ui.card
-                    c.drawRect(left + n * wide, y - 4, left + (n + 1) * wide - 1.5f, y + 4, bar)
-                    val part = (v.progress / 10f - n).coerceIn(0f, 1f)
-                    bar.color = Ui.mix(hero.color, Color.WHITE, 0.25f)
-                    if (part > 0) c.drawRect(left + n * wide, y - 4, left + n * wide + (wide - 1.5f) * part, y + 4, bar)
-                }
+                change.squares(c, bar, stat, time, 44f, ROOM - 17.5f, y, 4f, 1.5f, Ui.mix(hero.color, Color.WHITE, 0.25f))
                 say(c, v.letter, ROOM, y, 13f, right = true)
             }
         }
+        if (change.busy(time)) postInvalidateDelayed(33)
     }
 }
 

@@ -117,9 +117,21 @@ class ScreensTest {
             link(false); link(true); assertTrue(inTiny) } }
         screen(size, "tiny-garden-left") { c -> inside(c, false).apply { press(this, "Tiny garden"); assertTrue(inTiny); leaveTiny(); assertFalse("save and exit closes it", inTiny) } }
         screen(size, "tiny-garden-one") { c -> inside(c, true).apply { link(true); assertFalse(inTiny); press(this, "Settings") } }
-        for (buttons in listOf(true, false)) screen(size, "tiny-alone-${if (buttons) "touch" else "pad"}") { c -> android.widget.FrameLayout(c).apply {
-            addView(Backdrop(c, Ui.green, moves = false)); addView(TinyPanel(c, buttons, TinyPanel.HINT, "Save and quit") {}.apply { setPadding(16, 16, 16, 16); view.show(TinyStand.picture()) }) } }
-        screen(size, "tiny-opening") { c -> TinyPanel(c, true, TinyPanel.HINT, "Save and quit") {}.apply { view.say("The save of the tiny garden is still in use, or this device is full. Try again.") } }
+        // From the main menu: the garden fills the first screen, and the page the second one. On one screen both are side by side.
+        for ((part, buttons) in listOf(TinyPart.SCENE to false, TinyPart.WHOLE to true)) screen(size, "tiny-fills-${part.name.lowercase()}") { c -> TinyView(c, buttons, part).apply {
+            val s = part.size(size.width, size.height, false)
+            show(Bitmap.createScaledBitmap(TinyStand.picture(), s.w, s.h, false), TinySpot(1 shl 24 or (256 shl 8))) } }
+        screen(size, "tiny-page") { c -> TinyPage(c) {}.apply { val s = TinyPart.PAGE.size(size.width, size.height, false); view.show(Bitmap.createBitmap(s.w, s.h, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFF7EFBD.toInt()) }, TinySpot(1 shl 24 or (256 shl 8))) } }
+        screen(size, "tiny-opening") { c -> TinyView(c, true, TinyPart.WHOLE).apply { say("The save of the tiny garden is still in use, or this device is full. Try again.") } }
+    }
+
+    /** What a chao takes shows in green and dark red squares, on the bottom screen and over the game. */
+    @Test fun feeding() = sizes.forEach { size ->
+        val before = chao("a", "Momo", 1000).let { it.copy(stats = it.stats.mapValues { (_, v) -> v.copy(level = 4, progress = 42) }) }
+        val after = before.copy(stats = before.stats.mapValues { (stat, v) -> when (stat) { ChaoStat.SWIM -> v.copy(progress = 78, points = v.points + 36); ChaoStat.RUN -> v.copy(progress = 15, points = v.points - 27); else -> v } })
+        val list = { one: Chao -> ChaoList(listOf(one), "a", area = 1) }
+        screen(size, "feeding-panel") { c -> GardenPanel(c, 250, Doors()).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), list(before), "")); watch(list(after)) } }
+        screen(size, "feeding-card") { c -> HeldCards(c).run { wear(Hero.SHADOW); show(list(before), true); show(list(after), true); android.widget.FrameLayout(c).apply { addView(stats, android.widget.FrameLayout.LayoutParams(size.height * 196 / 244, size.height)) } } }
     }
 
     private fun slots() = (config.animals.take(4).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) } + Item(ItemType.ANIMAL, "peacock") + Item(ItemType.ANIMAL, "unicorn"))
@@ -610,6 +622,8 @@ class ScreensTest {
         val journal = App.journal(app)
         journal.actCleared(profile.firstAct.key, slots().map(Slot::item), 152, Item(ItemType.FRUIT, "heart fruit"))
         page("home", null) { App.prefs(app).edit().putString("disc", "content://disc").putString("discName", "game.rvz").commit() }
+        for (runner in listOf(Runner.TAILS, Runner.KNUCKLES)) page("home-${runner.id}", null) { App.runner(app, runner) }
+        App.runner(app, Runner.SONIC)
         assertEquals("the two gardens share a line, half each", 1, listOf("Chao Garden", "Tiny Chao Garden").map { t -> generateSequence(find(Robolectric.buildActivity(HomeActivity::class.java).setup().get().also { h -> h.findViewById<View>(android.R.id.content).run { measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY)); layout(0, 0, size.width, size.height) } }, t)) { it.parent as? View }.first { it.hasOnClickListeners() }.run { width / 4 to top } }.toSet().size)
         for (name in listOf("Chemical Plant Act 1", "Chemical Plant Act 2", "Casino Night Act 1", "Sky Chase")) journal.actCleared(profile.acts.first { it.name == name }.key, emptyList(), 0, null)
         val levels = page("home-levels", "Level select") {}

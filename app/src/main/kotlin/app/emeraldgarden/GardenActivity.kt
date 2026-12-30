@@ -197,6 +197,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 val free = guide.phase == GardenPhase.CHAO_WORLD && guide.walking
                 val shows = if (free) box.onField(ours = cards != null && chao?.known == true) else 0
                 if (shows != showing) { showing = shows; if (shows != 0) readChao(); main.post(::showHeld) }
+                else if (showing != 0 && guide.fields % LIVE_FIELDS == 0L) watchChao()
                 prompt.onField(ours = free && glass != null)
                 if (prompt.word != word) { word = prompt.word; main.post { glass?.prompt(word) } }
                 if (guide.phase != before) main.post(::arrived)
@@ -230,6 +231,14 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (!now.known && chao?.known != false) log("the chao are not where the profile says")
         if (now.held != null && showing == 0 && !heldOne) { heldOne = true; log("${guide.hero.title} holds one of the chao") }
         chao = now
+    }
+
+    /** On the game's thread. While a card shows a chao, what it takes shows at once. */
+    private fun watchChao() {
+        val news = reader.read(guide.area, clock.minutes(rules), showing)
+        if (!news.known || news.all == chao?.all && news.held == chao?.held) return
+        chao = news
+        main.post { showHeld(); panel?.watch(news) }
     }
 
     override fun rename(id: String, name: String) = newName.set(id to name)
@@ -738,6 +747,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     companion object {
         /** How many video fields lie between two looks at the chao. */
         private const val CHAO_FIELDS = 30L
+        private const val LIVE_FIELDS = 6L
         const val PROFILE = "sa2b-gamecube-usa.json"
         /** Show the picture 16:9. Without it, what fits the screen. */
         const val EXTRA_WIDE = "wide"

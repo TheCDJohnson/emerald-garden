@@ -44,7 +44,7 @@ one sparkles.
 
 ## Garden
 
-The second screen shows one chao: its name, five stats with grade, level and points, and in yellow what this visit added. It turns to the
+The second screen shows one chao: its name, five stats with grade, level and points, ten squares for the way to the next level, and in yellow what this visit added. While a chao takes something, both screens follow it ten times a second: what it wins is green and what it loses dark red, for two seconds, before it takes the character's color (`StatChange`). It turns to the
 chao Sonic picks up. The arrows turn to the others. Eggs are left out.
 
 Under the name is its life as a bar (0.35), and **Life** turns the five stats into its happiness, needs, side and form. The row below shows what the

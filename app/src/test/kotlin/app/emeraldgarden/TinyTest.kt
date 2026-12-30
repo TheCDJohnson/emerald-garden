@@ -47,6 +47,34 @@ class TinyTest {
         MotionEvent.obtain(0, 0, action, at.size, props, places, 0, 0, 1f, 1f, 0, 0, 0, 0).let { v.onTouchEvent(it); it.recycle() }
     }
 
+    /** The larger picture fills the screen without any stretching, and shows all of the garden, or all of a game. */
+    @Test fun fillsTheScreen() {
+        val header = File("../gba/tiny_scenery.h").readText()
+        assertTrue(header.contains("LAND_W = ${TinyPart.LAND_W}, LAND_H = ${TinyPart.LAND_H},"))
+        TinyPart.SCENE.size(1920, 1080, false).run { assertEquals(listOf(320, 180, 6), listOf(w, h, scale.toInt())) }
+        TinyPart.SCENE.size(1280, 960, false).run { assertEquals(listOf(214, 160, 6), listOf(w, h, scale.toInt())) }
+        for ((w, h) in listOf(1920 to 1080, 1280 to 960, 640 to 480, 1240 to 1080, 1334 to 750, 2400 to 1080, 1024 to 768, 720 to 720)) for (game in listOf(false, true)) for (part in listOf(TinyPart.WHOLE, TinyPart.SCENE, TinyPart.PAGE)) {
+            val s = part.size(w, h, game)
+            assertTrue("$part ${w}x$h fills", s.w * s.scale >= w - 1 && s.h * s.scale >= h - 1 && s.w * s.scale < w + 2 * s.scale && s.h * s.scale < h + 2 * s.scale)
+            if (part != TinyPart.PAGE) assertTrue(s.w in (if (game || part == TinyPart.WHOLE) 240 else 176)..TinyPart.LAND_W && s.h in 160..TinyPart.LAND_H)
+        }
+    }
+
+    /** A finger finds the garden wherever it lies on the larger picture, and on the land around it the hand goes to the edge. */
+    @Test fun touchingTheLargerOne() {
+        val host = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        var got = 0 to -1
+        val v = TinyView(host, false, TinyPart.SCENE).apply { onInput = { k, t -> got = k to t }; layout(0, 0, 1920, 1080) }
+        val at = { x: Int, y: Int -> x.toFloat() to y.toFloat() }
+        val picture = v.next(false)!!
+        assertEquals(320 to 180, picture.width to picture.height)
+        v.show(picture, TinySpot(1 shl 24 or (256 + 64 shl 8) or 10))
+        send(v, MotionEvent.ACTION_DOWN, at((64 + 100) * 6 + 2, (10 + 50) * 6 + 2)); assertEquals(100 shl 8 or 50, got.second)
+        send(v, MotionEvent.ACTION_MOVE, at(1900, 1079)); assertEquals(173 shl 8 or 159, got.second)
+        send(v, MotionEvent.ACTION_MOVE, at(0, 0)); assertEquals(0, got.second)
+        send(v, MotionEvent.ACTION_UP, at(0, 0)); assertEquals(-1, got.second)
+    }
+
     /** Finds the picture by its color, then touches its corners and the buttons around it. */
     @Test fun touching() {
         for ((w, h) in listOf(1240 to 950, 1920 to 980, 1280 to 850, 900 to 640)) {

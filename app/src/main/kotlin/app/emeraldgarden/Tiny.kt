@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.locks.LockSupport
+import kotlin.math.ceil
 import kotlin.concurrent.thread
 
 /** Where the Tiny Chao Garden is on the Sonic Advance cartridge, from the profile, in the order of gba/tiny_garden.h. */
@@ -54,6 +55,10 @@ object Tiny {
     @JvmStatic external fun open(rom: String, save: String, numbers: IntArray): Int
     /** One picture on. Gives how many pairs of samples it put into [sound], or -1 once the player has left through the garden's own menu. */
     @JvmStatic external fun frame(keys: Int, touch: Int, picture: Bitmap?, sound: ShortArray?): Int
+    /** Whether the garden itself is on, and not one of its games. */
+    @JvmStatic external fun inGarden(): Boolean
+    /** Draws a [TinyPart] by its number, as wide and high as [picture] is. Gives what [TinySpot] reads, or 0 when there was nothing to draw. */
+    @JvmStatic external fun look(part: Int, picture: Bitmap): Int
     @JvmStatic external fun rate(): Int
     @JvmStatic external fun save(): Boolean
     @JvmStatic external fun close()
@@ -73,6 +78,41 @@ object Tiny {
         KeyEvent.KEYCODE_DPAD_RIGHT -> RIGHT
         else -> 0
     }
+}
+
+/** What a view shows of the garden. The first is the console's own picture, and the others are as large as the screen: gba/tiny_view.h. */
+enum class TinyPart(val number: Int, private val gardenWide: Int, private val gardenHigh: Int) {
+    CONSOLE(-1, Tiny.WIDTH, Tiny.HEIGHT), WHOLE(0, Tiny.WIDTH, Tiny.HEIGHT), SCENE(1, 176, Tiny.HEIGHT), PAGE(2, 136, 116);
+
+    /**
+     * How large the picture is for a view of [w] x [h], so that it fills the view and stays as it is, never stretched. Each of its
+     * dots takes a whole number of the screen's where the land that we have drawn reaches that far. In a [game] all of the
+     * console's picture has to be there.
+     */
+    fun size(w: Int, h: Int, game: Boolean): Size {
+        val wide = if (game && this != PAGE) Tiny.WIDTH else gardenWide
+        val most = minOf(w.toFloat() / wide, h.toFloat() / gardenHigh)
+        val least = if (this == PAGE) 0f else maxOf(w.toFloat() / LAND_W, h.toFloat() / LAND_H)
+        val whole = most.toInt().toFloat()
+        val scale = if (whole >= 1 && whole >= least) whole else minOf(most, maxOf(least, 0.1f))
+        val room = if (this == PAGE) 4096 else LAND_W
+        return Size(ceil(w / scale - 0.01f).toInt().coerceIn(wide, room), ceil(h / scale - 0.01f).toInt().coerceIn(gardenHigh, if (this == PAGE) 4096 else LAND_H), scale)
+    }
+
+    class Size(val w: Int, val h: Int, val scale: Float)
+
+    companion object {
+        /** What gba/tiny_scenery.h draws, with the garden in it. */
+        const val LAND_W = 384
+        const val LAND_H = 240
+    }
+}
+
+/** Where the console's own corner lies on a picture, from [Tiny.look]. */
+class TinySpot(how: Int) {
+    val garden = how shr 24 == 1
+    val x = (how shr 8 and 0xFFFF) - 256
+    val y = how and 0xFF
 }
 
 /** How the Chao Garden lets the player into the tiny one. */
@@ -123,7 +163,16 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
             val picture = pictures[n++ % 3]
             val got = Tiny.frame(glass or pad, touched, picture, samples)
             if (got < 0) { left = true; break }
-            main.post { views.forEach { it.show(picture) } }
+            val plain = views.filter { it.part == TinyPart.CONSOLE }
+            if (plain.isNotEmpty()) main.post { plain.forEach { it.show(picture) } }
+            if (plain.size < views.size) {
+                val game = !Tiny.inGarden()
+                for (v in views) if (v.part != TinyPart.CONSOLE) {
+                    val page = v.next(game) ?: continue
+                    val how = Tiny.look(v.part.number, page)
+                    if (how != 0) main.post { v.show(page, TinySpot(how)) }
+                }
+            }
             // The speaker keeps the time when there is one.
             if (track != null) track.write(samples, 0, got * 2) else {
                 next += FRAME_NS

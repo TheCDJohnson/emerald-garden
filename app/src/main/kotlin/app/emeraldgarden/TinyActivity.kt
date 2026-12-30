@@ -9,13 +9,11 @@ import android.os.Process
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
 
 /**
- * The Tiny Chao Garden from the main menu. With two screens it is large on the first one, for the controller, and with
- * buttons on the second one, for the fingers. It is saved whenever it leaves the screen.
+ * The Tiny Chao Garden from the main menu. With two screens the garden fills the first one and the page with the numbers the
+ * second one. On one screen both are side by side and fill it. It is saved whenever it leaves the screen.
  */
 class TinyActivity : Activity(), DisplayManager.DisplayListener {
     private val player by lazy { TinyPlayer(TinyCartridge.of(this), sound = true, onLeft = ::finish) }
@@ -36,25 +34,17 @@ class TinyActivity : Activity(), DisplayManager.DisplayListener {
         second?.dismiss()
         second = null
         val other = SecondScreen.wanted(this)
-        fun around(c: Context, inside: View) = FrameLayout(c).apply {
-            addView(Backdrop(c, Ui.green, moves = false))
-            val pad = Ui.dp(c, 8)
-            addView(inside.apply { setPadding(pad, pad, pad, pad) })
-        }
-        fun panel(c: Context, buttons: Boolean) = TinyPanel(c, buttons, TinyPanel.HINT + if (buttons) "" else " L or Y opens the shop.", "Save and quit", ::finish)
         views = if (other == null) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            val one = panel(this, App.touch(this))
-            setContentView(around(this, one))
-            listOf(one.view)
+            listOf(TinyView(this, App.touch(this), TinyPart.WHOLE).also(::setContentView))
         } else {
-            val large = TinyView(this, false)
-            setContentView(around(this, large))
-            var small: TinyPanel? = null
-            second = SecondScreen(this, other) { c -> panel(c, true).also { small = it }.let { around(c, it) } }.also {
+            val garden = TinyView(this, App.touch(this), TinyPart.SCENE)
+            setContentView(garden)
+            var page: TinyView? = null
+            second = SecondScreen(this, other) { c -> TinyPage(c, ::finish).also { page = it.view } }.also {
                 try { it.show() } catch (_: WindowManager.InvalidDisplayException) { second = null }
             }
-            listOfNotNull(large, small?.view)
+            listOfNotNull(garden, page)
         }
         SecondScreen.fullScreen(window)
         views.forEach { it.say(player.closed ?: "") }

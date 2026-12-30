@@ -13,17 +13,20 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.emeraldgarden.Ui.below
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
  * The picture of the Tiny Chao Garden. A finger on it is the garden's hand. With [buttons] there are also a D-pad, A, B,
- * the shop and the menu, beside the picture or below it.
+ * the shop and the menu, beside the picture or below it. Every [part] but the console's own picture fills the view, with the
+ * buttons on it.
  */
 @SuppressLint("ViewConstructor")
-class TinyView(context: Context, private val buttons: Boolean) : View(context) {
+class TinyView(context: Context, private val buttons: Boolean, val part: TinyPart = TinyPart.CONSOLE) : View(context) {
     private class Key(val bit: Int, val label: String, val color: Int, val box: RectF, val round: Boolean)
     private enum class Role { HAND, PAD, KEYS }
 
@@ -32,6 +35,12 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
     private val d = resources.displayMetrics.density
     private var picture: Bitmap? = null
     private var says: String? = null
+    private val fills = part != TinyPart.CONSOLE
+    private var spot: TinySpot? = null
+    /** Three pictures for the garden and three for its games, each made when it is needed for the size of the view. */
+    private val pages = arrayOfNulls<Bitmap>(6)
+    private var turn = 0
+    private val to = RectF()
     private val at = RectF()
     private var keys = emptyList<Key>()
     private var padX = 0f
@@ -53,12 +62,26 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
 
     fun show(picture: Bitmap) { this.picture = picture; says = null; invalidate() }
 
+    /** The picture to draw on next, on the thread of the garden, or null while the view has no size. */
+    fun next(game: Boolean): Bitmap? {
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0) return null
+        val size = part.size(w, h, game)
+        turn = (turn + 1) % 3
+        val i = turn + if (game) 3 else 0
+        return pages[i]?.takeIf { it.width == size.w && it.height == size.h } ?: Bitmap.createBitmap(size.w, size.h, Bitmap.Config.ARGB_8888).also { pages[i] = it }
+    }
+
+    fun show(picture: Bitmap, spot: TinySpot) { this.spot = spot; show(picture) }
+
     /** Words in place of the picture. */
     fun say(text: String) { says = text; picture = null; invalidate() }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = lay(w.toFloat(), h.toFloat())
 
     private fun lay(w: Float, h: Float) {
+        if (fills) return fill(w, h)
         val gap = 6 * d
         val edge = 3 * d
         // The picture is as large as it can be, and the buttons take the side that costs it less.
@@ -74,8 +97,6 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
         val top = if (buttons && !beside) edge + (roomH - ph) / 2 else (h - ph) / 2
         at.set(left, top.toInt().toFloat(), left + pw, top.toInt() + ph)
         if (!buttons) return
-        val pill = { x: Float, y: Float, wide: Float -> RectF(x - wide / 2, y - 20 * d, x + wide / 2, y + 20 * d) }
-        val dot = { x: Float, y: Float, r: Float -> RectF(x - r, y - r, x + r, y + r) }
         if (beside) {
             val side = left - gap
             padR = minOf(side / 2 - gap, 62 * d)
@@ -95,6 +116,29 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
             keys = listOf(Key(Tiny.A, "A", Ui.safe, dot(x + r * 1.1f, y - r * 0.55f, r), true), Key(Tiny.B, "B", Ui.red, dot(x - r * 1.05f, y + r * 0.6f, r * 0.85f), true),
                 Key(Tiny.L, "Shop", Ui.accent, pill(w / 2, y - 26 * d, 92 * d), false), Key(Tiny.START, "Menu", Color.WHITE, pill(w / 2, y + 24 * d, 92 * d), false))
         }
+        finish()
+    }
+
+    private fun pill(x: Float, y: Float, wide: Float) = RectF(x - wide / 2, y - 20 * d, x + wide / 2, y + 20 * d)
+    private fun dot(x: Float, y: Float, r: Float) = RectF(x - r, y - r, x + r, y + r)
+
+    /** All of the view for the picture, with the buttons on it, away from the page. */
+    private fun fill(w: Float, h: Float) {
+        at.set(0f, 0f, w, h)
+        if (!buttons) return
+        val right = if (part == TinyPart.WHOLE) w - PAGE_W * part.size(w.toInt(), h.toInt(), false).scale else w
+        val gap = 12 * d
+        padR = minOf(58 * d, h * 0.2f)
+        padX = gap + padR
+        padY = h - gap - padR
+        val r = padR * 0.5f
+        val x = right - gap - r
+        keys = listOf(Key(Tiny.A, "A", Ui.safe, dot(x, padY - r * 0.4f, r), true), Key(Tiny.B, "B", Ui.red, dot(x - r * 1.9f, padY + r * 0.95f, r * 0.85f), true),
+            Key(Tiny.L, "Shop", Ui.accent, pill(gap + 38 * d, gap + 20 * d, 76 * d), false), Key(Tiny.START, "Menu", Color.WHITE, pill(right - gap - 38 * d, gap + 20 * d, 76 * d), false))
+        finish()
+    }
+
+    private fun finish() {
         val arm = padR * 0.34f
         cross.reset()
         cross.addRoundRect(padX - padR, padY - arm, padX + padR, padY + arm, arm / 2, arm / 2, Path.Direction.CW)
@@ -115,6 +159,8 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
                 val x = event.getX(i)
                 val y = event.getY(i)
                 roles[event.getPointerId(i)] = when {
+                    fills && buttons && hypot(x - padX, y - padY) < padR * 1.1f -> Role.PAD
+                    fills && key(x, y) != null -> Role.KEYS
                     at.contains(x, y) && Role.HAND !in roles.values -> Role.HAND
                     buttons && key(x, y) == null && hypot(x - padX, y - padY) < padR * 1.4f -> Role.PAD
                     else -> Role.KEYS
@@ -141,9 +187,27 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
 
     /** A place on the view as one on the garden's own picture. */
     private fun place(x: Float, y: Float): Int {
+        if (fills) {
+            val on = spot ?: return Tiny.NO_TOUCH
+            val shown = picture ?: return Tiny.NO_TOUCH
+            whole(shown)
+            if (part == TinyPart.PAGE) return Tiny.NO_TOUCH
+            val gx = floor((x - to.left) / to.width() * shown.width).toInt() - on.x
+            val gy = floor((y - to.top) / to.height() * shown.height).toInt() - on.y
+            // On the land around the garden the hand goes as far as it can.
+            return gx.coerceIn(0, (if (on.garden) GARDEN_W else Tiny.WIDTH) - 1) shl 8 or gy.coerceIn(0, Tiny.HEIGHT - 1)
+        }
         val px = ((x - at.left) / at.width() * Tiny.WIDTH).toInt().coerceIn(0, Tiny.WIDTH - 1)
         val py = ((y - at.top) / at.height() * Tiny.HEIGHT).toInt().coerceIn(0, Tiny.HEIGHT - 1)
         return px shl 8 or py
+    }
+
+    /** The picture covers the view, as large in one way as in the other. What is left of its last dots lies outside. */
+    private fun whole(shown: Bitmap) {
+        val scale = part.size(width, height, spot?.garden == false).scale
+        val left = ((width - shown.width * scale) / 2).toInt().toFloat()
+        val top = ((height - shown.height * scale) / 2).toInt().toFloat()
+        to.set(left, top, left + shown.width * scale, top + shown.height * scale)
     }
 
     private fun way(x: Float, y: Float): Int {
@@ -165,7 +229,7 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
         paint.style = Paint.Style.FILL
         paint.color = Ui.background
         c.drawRect(at.left - edge, at.top - edge, at.right + edge, at.bottom + edge, paint)
-        picture?.let { c.drawBitmap(it, null, at, sharp) }
+        picture?.let { if (fills) whole(it); c.drawBitmap(it, null, if (fills) to else at, sharp) }
         says?.let { words(c, it) }
         if (!buttons) return
         paint.color = shade(Ui.background, 190)
@@ -208,6 +272,9 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
         /** How much room the buttons take at each side of the picture, or below it, in dp. */
         const val SIDE = 104
         const val BELOW = 124
+        /** The page with the numbers, and the part of the console's picture beside it, in its dots. */
+        const val PAGE_W = 66
+        const val GARDEN_W = 174
     }
 }
 
@@ -259,5 +326,18 @@ class TinyPanel(context: Context, buttons: Boolean, hint: String, out: String, o
             contentDescription = "Tiny garden"
             maxLines = 1
         }
+    }
+}
+
+/** The page with the numbers on a screen of its own, and the way out in the corner that it leaves empty. */
+@SuppressLint("ViewConstructor")
+class TinyPage(context: Context, onOut: () -> Unit) : FrameLayout(context) {
+    val view = TinyView(context, false, TinyPart.PAGE)
+
+    init {
+        setBackgroundColor(Ui.background)
+        addView(view)
+        val side = Ui.dp(context, 28)
+        addView(Ui.button(context, "Save and quit", true, onOut), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(side, 0, 0, Ui.dp(context, 14)) })
     }
 }

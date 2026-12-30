@@ -194,6 +194,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         return true
     }
 
+    /** The chao as they are now. While one takes something this comes many times a second. */
+    fun watch(news: ChaoList) { chao.hero = actions.hero; chao.show(news) }
+
     private fun choose(hero: Hero) {
         actions.choose(hero)
         backdrop.turnTo(hero.color)
@@ -223,7 +226,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         if (s.saving) { quit.isEnabled = false; quit.alpha = 0.4f }
         problem.text = s.problem
         problem.visibility = if (s.problem != null) VISIBLE else GONE
-        s.chao?.let(chao::show)
+        s.chao?.let(::watch)
         row.show(s.food)
         rowSays.text = if (s.bringing) "Bringing" else "Not used yet"
         items.text = s.items

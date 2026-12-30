@@ -23,12 +23,30 @@ on two screens the panel then turns to the tiny garden, on one screen its pictur
 
 After a transfer the tiny garden saves by itself. No BIOS of the Game Boy Advance is in the app or needed.
 
+## As large as the screen
+
+The console's picture is 240 x 160: 174 x 160 of garden and a page with the numbers beside it. From the main menu the app draws it again from the console's own memory (`gba/tiny_view.c`),
+in dots of whole screen pixels wherever that fits, and never stretched. `tiny_in_garden` tells the garden from its two games.
+
+| Screen | What it shows |
+| --- | --- |
+| Two screens | The garden alone fills the first one, 16:9 or 4:3. The second one has the page alone, in two columns, and "Save and quit" |
+| One screen | Garden and page side by side, 16:9 or 4:3 |
+
+The garden has nothing beyond its edges. The land around it is our own drawing, made by `tools/tiny/scenery.py` out of circles and waves. It only names places in the garden's palette, so it always has the garden's colors.
+It ends in `gba/tiny_scenery.h`. The shop slides in from the edge of the screen, so the garden moves over while it is open, and the menu stands in the middle.
+Around the two games their own background goes on: the plain yellow of one, and the squares of the other.
+
+Beside the big garden the tiny one still shows the console's own picture.
+
 ## Touch
 
 The garden has a hand and no touch screen. The app finds the hand in the program's list of tasks, by its function, puts it under the finger and presses A.
 A drag carries or strokes, and a tap also works on the menu, the shop and the icons of the two small games.
 
 ## Checked on a computer
+
+The larger picture is the same as the console's own wherever both show the garden, compared dot by dot over about 1000 pictures.
 
 Opening, saving from the garden and from inside a small game, loading again, both small games, leaving through the menu, buying fruit by touch, and a whole exchange both ways
 with a stand-in for the GameCube: reading, sending a made-up chao and rings, its arrival, the save and the next start with it.

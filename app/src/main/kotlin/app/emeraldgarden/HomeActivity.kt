@@ -118,6 +118,8 @@ class HomeActivity : Activity() {
     private lateinit var settings: Tile
     private lateinit var heading: View
     private lateinit var backdrop: Backdrop
+    /** The large emblem beside the tiles, in the color of the chosen character like the background. */
+    private val emblem by lazy { Emblem(this, App.runner(this).color) }
     private lateinit var wipe: Wipe
     private val music by lazy { MenuMusic(this) }
     private var here = false
@@ -247,7 +249,7 @@ class HomeActivity : Activity() {
                 if (across) addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.END
-                    addView(ImageView(context).apply { setImageResource(R.drawable.sign) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    addView(emblem, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.6f).apply { marginStart = Ui.dp(context, 24) })
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 3) })
             // The characters and the links stand in one line, the characters as wide as the tiles above them where there is room.
@@ -356,7 +358,7 @@ class HomeActivity : Activity() {
                 below(licenseText, 6)
             }, 8)
         }
-        backdrop = Backdrop(this, Page.HOME.color)
+        backdrop = Backdrop(this, App.runner(this).color)
         wipe = Wipe(this)
         pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(levels, 1100), Page.SETTINGS to sheet(overview, 1100),
             *listOf(Page.GAMES to gamesPage, Page.GENERAL to generalPage, Page.GRAPHICS to graphicsPage, Page.INPUT to inputPage, Page.HELP to helpPage, Page.ABOUT to aboutPage).map { (to, view) -> to to sheet(view, if (Ui.wide(this) || to != Page.GRAPHICS) 1100 else 560) }.toTypedArray(),
@@ -568,7 +570,7 @@ class HomeActivity : Activity() {
 
     private fun show(to: Page) {
         page = to
-        backdrop.turnTo(to.color)
+        backdrop.turnTo(if (to == Page.HOME) App.runner(this).color else to.color)
         pages.forEach { (p, view) -> view.visibility = if (p == to) View.VISIBLE else View.GONE }
         // For players who use the pad here. A touch screen shows no selection.
         if (to in buckets) bucket = to
@@ -865,11 +867,13 @@ class HomeActivity : Activity() {
         for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music and cheats",
             Page.GRAPHICS to "Screens, picture, FPS",
             Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
+        if (page == Page.HOME) backdrop.turnTo(runner.color)
+        emblem.turnTo(runner.color)
         runners.forEach { (who, view) ->
-            // Each in the character's own color, bright for the chosen one.
-            // A small screen has no room for the check mark, so a yellow edge takes its place.
+            // Each in the character's own color. The chosen one has the color of the background, so a yellow edge shows it too.
+            // A small screen has no room for the check mark.
             val room = resources.displayMetrics.run { widthPixels / density } >= 600
-            Ui.paint(view, if (who == runner) who.color else Ui.mix(who.color, Ui.background, 0.28f), if (who == runner && !room) Ui.accent else 0)
+            Ui.paint(view, if (who == runner) who.color else Ui.mix(who.color, Ui.background, 0.28f), if (who == runner) Ui.accent else 0)
             if (!room) { view.textSize = 12f; view.setPadding(Ui.dp(this, 7), view.paddingTop, Ui.dp(this, 5), view.paddingBottom) }
             view.text = who.label + if (who == runner && room) " \u2713" else ""
             view.alpha = if (games.isEmpty() || has(who)) 1f else 0.45f

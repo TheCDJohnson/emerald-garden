@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
@@ -18,6 +19,10 @@ import app.emeraldgarden.haul.Item
 class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic holds. */ private val onName: (Chao) -> Unit) : SlantLayout(context) {
     private val focus = ChaoFocus()
     private var news: ChaoList? = null
+    /** The squares of the stats take its color. */
+    var hero: Hero
+        get() = stats.hero
+        set(value) { stats.hero = value }
     private val name = Ui.text(context, "", 20f, Ui.ink, true).apply { maxLines = 1 }
     private val where = Ui.text(context, "", 14f, Ui.dim).apply { maxLines = 1 }
     private val face = ImageView(context).apply { setImageResource(R.drawable.sprout) }
@@ -97,7 +102,7 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
     private companion object { val GARDENS = listOf("Neutral garden", "Hero garden", "Dark garden") }
 }
 
-/** Five lines: a stat's sign and name, its grade, its level as a bar, and its points with what this visit added. */
+/** Five lines: a stat's sign and name, its grade, its level, ten squares for the way to the next one, and its points with what this visit added. */
 @SuppressLint("ViewConstructor")
 class StatsView(context: Context) : View(context), Leaning {
     private val d = resources.displayMetrics.density
@@ -105,9 +110,13 @@ class StatsView(context: Context) : View(context), Leaning {
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private var chao: Chao? = null
     private var gained = emptyMap<ChaoStat, Int>()
+    private val change = StatChange()
+    var hero = Hero.SONIC
+        set(value) { if (field != value) { field = value; invalidate() } }
 
     fun show(chao: Chao, gained: Map<ChaoStat, Int>) {
         if (chao == this.chao && gained == this.gained) return
+        change.update(chao, SystemClock.uptimeMillis())
         this.chao = chao; this.gained = gained
         contentDescription = chao.stats.entries.joinToString { (stat, v) -> "${stat.label} level ${v.level}, ${v.points} points, grade ${v.letter}" }
         invalidate()
@@ -115,6 +124,7 @@ class StatsView(context: Context) : View(context), Leaning {
 
     override fun onDraw(c: Canvas) {
         val now = chao ?: return
+        val time = SystemClock.uptimeMillis()
         val row = height / 5f
         val size = minOf(row * 0.62f, 18 * d)
         text.textSize = size
@@ -141,19 +151,16 @@ class StatsView(context: Context) : View(context), Leaning {
             say(stat.label, names, y, Ui.ink, true, Paint.Align.LEFT)
             say(v.letter, grade, y, Ui.dim, true, Paint.Align.CENTER)
             say("${v.level}", level, y, Ui.ink, true, Paint.Align.RIGHT)
-            val h = size * 0.27f
-            bar.color = Ui.card
-            c.drawRoundRect(left, y - h, right, y + h, h, h, bar)
-            // Each level is one part of 99, and the way to the next one a part of that.
-            val part = ((v.level + v.progress / 100f) / 99f).coerceIn(0f, 1f)
-            bar.color = ItemArt.color(stat)
-            if (part > 0) c.drawRoundRect(left, y - h, left + maxOf(2 * h, (right - left) * part), y + h, h, h, bar)
-            val more = gained[stat] ?: 0
+            change.squares(c, bar, stat, time, left, right, y, size * 0.3f, size * 0.12f, Ui.mix(hero.color, Color.WHITE, 0.25f))
+            val just = change.points(stat, time)
+            val more = if (just != 0) just else maxOf(0, gained[stat] ?: 0)
             val points = "%,d".format(v.points)
-            if (more > 0) say("+$more", pointsEnd, y, Ui.accent, true, Paint.Align.RIGHT)
-            say(points, if (more > 0) pointsEnd - text.measureText("+$more ") else pointsEnd, y, Ui.dim, false, Paint.Align.RIGHT)
+            val says = StatChange.says(more)
+            if (more != 0) say(says, pointsEnd, y, if (just > 0) StatChange.MORE else if (just < 0) StatChange.LESS_TEXT else Ui.accent, true, Paint.Align.RIGHT)
+            say(points, if (more != 0) pointsEnd - text.measureText("$says ") else pointsEnd, y, Ui.dim, false, Paint.Align.RIGHT)
             c.restore()
         }
+        if (change.busy(time)) postInvalidateDelayed(33)
     }
 }
 
