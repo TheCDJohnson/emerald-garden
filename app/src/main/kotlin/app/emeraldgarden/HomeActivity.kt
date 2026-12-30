@@ -30,14 +30,18 @@ import kotlin.concurrent.thread
 
 /** One choice of the main menu: a picture on its own color, what it is, and what happens. */
 @SuppressLint("ViewConstructor")
-private class Tile(context: Context, icon: Int, label: String, color: Int, onClick: (View) -> Unit) : LinearLayout(context) {
-    private val name = Ui.text(context, label, 21f, Ui.ink, true)
-    private val text = Ui.text(context, "", 14f, Ui.dim)
+private class Tile(context: Context, icon: Int, label: String, color: Int, half: Boolean = false, onClick: (View) -> Unit) : LinearLayout(context) {
+    // The icons have the same size and distance from the edge on every tile, so on a small screen all of them step back a little.
+    private val small = resources.displayMetrics.run { widthPixels / density } < 600
+    // The words of a half one have no room to spare.
+    private val narrow = half && resources.displayMetrics.run { widthPixels / density } * (if (Ui.wide(context)) 0.65f else 1f) < 700
+    private val name = Ui.text(context, label, if (!half) 21f else if (narrow) 13.5f else 18f, Ui.ink, true)
+    private val text = Ui.text(context, "", if (narrow) 12f else if (half) 13f else 14f, Ui.dim)
 
     init {
         gravity = Gravity.CENTER_VERTICAL
         Ui.paint(this, Ui.background, color)
-        setPadding(Ui.dp(context, 24), Ui.dp(context, 6), Ui.dp(context, 22), Ui.dp(context, 9))
+        setPadding(Ui.dp(context, if (small) 10 else 18), Ui.dp(context, 6), Ui.dp(context, if (narrow) 6 else if (half) 10 else 22), Ui.dp(context, 9))
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick(this) }
@@ -46,14 +50,14 @@ private class Tile(context: Context, icon: Int, label: String, color: Int, onCli
             background = Slab(context, color, shadow = false)
             val pad = Ui.dp(context, 9)
             setPadding(pad + Ui.dp(context, 4), pad, pad + Ui.dp(context, 4), pad)
-        }, LayoutParams(Ui.dp(context, 62), Ui.dp(context, 50)))
+        }, LayoutParams(Ui.dp(context, if (small) 54 else 62), Ui.dp(context, if (small) 46 else 50)))
         addView(LinearLayout(context).apply { orientation = VERTICAL; below(name, 0); below(text, 0) },
-            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 14) })
+            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, if (narrow) 8 else if (half) 10 else 14) })
         // What a gamepad selects takes a step forward and shows its color.
         setOnFocusChangeListener { _, on ->
             Ui.paint(this, if (on) color else Ui.background, if (on) Ui.accent else color)
             text.setTextColor(if (on) Ui.ink else Ui.dim)
-            animate().translationX(if (on) Ui.dp(context, 14).toFloat() else 0f).setStartDelay(0).setDuration(if (Ui.moving) 120 else 0).start()
+            animate().translationX(if (on && !half) Ui.dp(context, 14).toFloat() else 0f).setStartDelay(0).setDuration(if (Ui.moving) 120 else 0).start()
         }
     }
 
@@ -110,6 +114,7 @@ class HomeActivity : Activity() {
     private lateinit var play: Tile
     private lateinit var pick: Tile
     private lateinit var visit: Tile
+    private lateinit var tiny: Tile
     private lateinit var settings: Tile
     private lateinit var heading: View
     private lateinit var backdrop: Backdrop
@@ -169,7 +174,8 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else setUp(it) }
         pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { if (games.isNotEmpty()) go(Page.LEVELS, it) else setUp(it) }
-        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
+        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green, half = true) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
+        tiny = Tile(this, R.drawable.tiny, "Tiny Chao Garden", TEAL, half = true) { if (hasTiny()) leave(it) { App.tiny(this) } else setUp(it) }
         settings = Tile(this, R.drawable.settings, "Settings", Ui.purple) { bucket = if (newer != null) Page.ABOUT else Page.GAMES; go(Page.SETTINGS, it) }
         tally = Tally(this)
         levels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -217,7 +223,12 @@ class HomeActivity : Activity() {
                 // The same room above, between and below them, whatever the screen's height.
                 fun room() = addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
                 room()
-                listOf(play, pick, visit, settings).forEachIndexed { i, tile -> below(tile, if (i == 0) 0 else 3); room() }
+                // The two gardens share a line, each with half of it.
+                val gardens = LinearLayout(context).apply {
+                    clipChildren = false
+                    listOf(visit, tiny).forEachIndexed { i, tile -> addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = Ui.dp(context, 6) }) }
+                }
+                listOf(play, pick, gardens, settings).forEachIndexed { i, line -> below(line, if (i == 0) 0 else 3); room() }
             }
             clipChildren = false
             val links = links()
@@ -445,7 +456,7 @@ class HomeActivity : Activity() {
     /** The main menu comes flying in. */
     private fun enter() {
         Fly.into(listOf(heading), fromRight = true)
-        Fly.into(listOf(play, pick, visit, settings), after = 90)
+        Fly.into(listOf(play, pick, visit, tiny, settings), after = 90)
     }
 
     /** The chosen tile blinks, the bands close over the screen, and [start] opens a game. The screen opens again when the player is back. */
@@ -559,6 +570,8 @@ class HomeActivity : Activity() {
         refresh()
     }
 
+    private fun hasTiny() = games.any { it.profile.tiny != null }
+
     /** Whether [runner] is in one of the added games. */
     private fun has(runner: Runner) = games.any { g -> g.profile.acts.any { runner in g.profile.runners(it) } }
 
@@ -639,7 +652,7 @@ class HomeActivity : Activity() {
     } catch (_: ActivityNotFoundException) { say("This device has no file picker.") }
 
     /** Neither a level nor a visit may write to the files while they are copied. */
-    private fun atRest() = require(!App.levelRuns(this) && !App.gardenRuns(this)) { "A level or the garden is still open. Leave it and try again." }
+    private fun atRest() = require(!App.levelRuns(this) && !App.gardenRuns(this) && !App.tinyRuns(this)) { "A level or the garden is still open. Leave it and try again." }
 
     /** True once the player knows that a restored backup takes the place of what they have. */
     private fun mayReplace(): Boolean {
@@ -757,8 +770,9 @@ class HomeActivity : Activity() {
         visit.show("Chao Garden", when {
             disc == null -> "Add your SA2B disc to visit."
             waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
-            else -> "${runner.label} has ${App.haul(waiting, rings, special)} to bring."
+            else -> "${App.haul(waiting, rings, special)}."
         }, disc != null)
+        tiny.show("Tiny Chao Garden", if (hasTiny()) "The one on Sonic Advance." else "Add Sonic Advance to visit.", hasTiny())
         val out = journal.knockedOut
         val show = listOf(games, cleared, out, App.allLevels(this), runner)
         if (listed != show) { listed = show; listLevels(cleared, out) }

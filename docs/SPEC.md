@@ -13,7 +13,7 @@ An Android app for dual-screen handhelds that plays the user’s own 2D Sonic ga
 
 “Crystals” are SA2B’s Chaos Drives. This spec uses “crystal” in the interface and `drive` in code.
 
-**In scope for version 1:** three games, Sonic 1, 2 and 3 on Genesis, with SA2B on GameCube as the garden. More Sonic games follow once version 1 is out and people are testing it. Sonic & Knuckles, alone and with Sonic 2 or 3 on it, came with version 0.60 of the app, Sonic CD with 0.62, and Sonic Advance 1, 2 and 3 on Game Boy Advance with 0.65.
+**In scope for version 1:** three games, Sonic 1, 2 and 3 on Genesis, with SA2B on GameCube as the garden. More Sonic games follow once version 1 is out and people are testing it. Sonic & Knuckles, alone and with Sonic 2 or 3 on it, came with version 0.60 of the app, Sonic CD with 0.62, and Sonic Advance 1, 2 and 3 on Game Boy Advance with 0.65. The Tiny Chao Garden on Sonic Advance came with 0.66.
 
 **Out of scope for version 1:** every other Sonic game (including the ones above that follow later, Spinball, Mean Bean Machine, 3D Blast, Sonic Battle and Pinball Party), Sega CD except Sonic CD, 32X, Game Gear, playing SA2B’s own stages, online features and phones without a gamepad.
 
@@ -74,7 +74,7 @@ Start from a fork of [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which 
 
 ### Game Boy Advance core
 
-Use mGBA (MPL 2.0, which fits a GPLv3 app). `gba/advance.c` puts it behind the same interface as BlastEm and gathers what the app reads in one small block of memory. See [the notes](phase3/sonicadvance.md).
+Use mGBA (MPL 2.0, which fits a GPLv3 app). `gba/advance.c` puts it behind the same interface as BlastEm and gathers what the app reads in one small block of memory. See [the notes](phase3/sonicadvance.md). It also runs the Tiny Chao Garden, alone, beside a level and linked to SA2B: [notes](phase3/tinychaogarden.md).
 
 ### Genesis core
 
@@ -359,7 +359,7 @@ Finish and demonstrate each phase before starting the next. Phase 0 can stop or 
 | 2. Companion screen | Home screen (level select, random, Chao Garden), final layout, menu music, naming a chao, animations, swapping, chao stats | Works on the AYN Thor, in 4:3 and wide layouts |
 | 3. Full Sonic 1, Sonic 2 and Sonic 3 | Every normal act profiled, boss acts included, without bonus stages or special stages | Every stage on the list can be cleared with no missed or false drops in a recorded run |
 | 4. Release of version 1 (the app stays private and the name open until the owner decides) | Setup flow, error messages, credits, licenses, source release | A new user can reach the garden using only the in-app instructions |
-| 5. More games | Sonic 3 & Knuckles, Sonic & Knuckles and Knuckles in Sonic 2 (0.60), Sonic CD (0.62), Sonic Advance 1, 2 and 3 (0.65) | Each game ships only with a complete, tested profile |
+| 5. More games | Sonic 3 & Knuckles, Sonic & Knuckles and Knuckles in Sonic 2 (0.60), Sonic CD (0.62), Sonic Advance 1, 2 and 3 (0.65), the Tiny Chao Garden (0.66) | Each game ships only with a complete, tested profile |
 
 A native garden to replace Dolphin is a separate later project. Consider it only if garden start time or performance is still a problem after phase 3.
 

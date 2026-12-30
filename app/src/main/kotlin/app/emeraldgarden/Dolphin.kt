@@ -39,6 +39,17 @@ object Dolphin {
     /** Fills in frames per second, fields per second and percent of the console's speed, and the loudest sound since the last call. */
     @JvmStatic external fun speed(out: FloatArray)
 
+    /** Plugs a Game Boy Advance with the Tiny Chao Garden into the second controller port, while the game runs. */
+    @JvmStatic external fun tinyStart(rom: String, save: String, numbers: IntArray)
+    /** The buttons of [Tiny], and the place of a finger on its picture as x * 256 + y or -1. */
+    @JvmStatic external fun tinyKeys(keys: Int, touch: Int)
+    /** Lets it save, a moment later. It also does that by itself when the game stops. */
+    @JvmStatic external fun tinySave()
+    /** The game and the tiny garden are talking to each other. */
+    @JvmStatic external fun tinyLinked(): Boolean
+    /** Copies its picture and gives the number of that, or 0 when there is none. */
+    @JvmStatic external fun tinyPicture(picture: android.graphics.Bitmap): Int
+
     @JvmStatic private external fun read32(address: Int): Int
     @JvmStatic private external fun read16(address: Int): Int
     @JvmStatic private external fun read8(address: Int): Int

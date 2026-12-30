@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <aaudio/AAudio.h>
+#include <android/bitmap.h>
 #include <android/log.h>
 #include <android/native_window_jni.h>
 
@@ -17,6 +18,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 
@@ -55,6 +57,10 @@
 #include "VideoCommon/Present.h"
 #include "VideoCommon/VideoEvents.h"
 #include "VideoCommon/VideoConfig.h"
+
+#include <mgba/core/core.h>
+
+#include "tiny_garden.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "emerald-garden", __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "emerald-garden", __VA_ARGS__)
@@ -205,7 +211,84 @@ void StopAudio()
     AAudioStream_close(s_audio);
   s_audio = nullptr;
 }
+
+// The Tiny Chao Garden, on a Game Boy Advance in the second controller port.
+constexpr int TINY_PORT = 1;
+struct Tiny
+{
+  tiny_numbers numbers{};
+  std::string save;
+  int hold = -1;
+  tiny_finger finger{};
+  std::atomic<unsigned> keys{0};
+  std::atomic<int> touch{TINY_NO_TOUCH};
+  std::atomic<unsigned> finger_keys{0};
+  std::atomic<bool> linked{false};
+  std::atomic<bool> save_now{false};
+  std::mutex picture_lock;
+  u32 picture[TINY_WIDTH * TINY_HEIGHT]{};
+  std::atomic<int> pictures{0};
+} s_tiny;
+
+class TinyHost final : public GBAHostInterface
+{
+public:
+  // Dolphin has closed the save by now.
+  ~TinyHost() override
+  {
+    tiny_release(s_tiny.hold);
+    s_tiny.hold = -1;
+    s_tiny.linked = false;
+    s_tiny.pictures = 0;
+  }
+  void GameChanged() override {}
+  void FrameEnded(std::span<const u32> picture) override
+  {
+    if (picture.size() != std::size(s_tiny.picture))
+      return;
+    std::lock_guard guard(s_tiny.picture_lock);
+    std::copy(picture.begin(), picture.end(), s_tiny.picture);
+    ++s_tiny.pictures;
+  }
+};
 }  // namespace
+
+// What dolphin.patch asks for, all of it on the thread that runs the Game Boy Advance.
+extern "C" const char* EmeraldGarden_TinySave()
+{
+  // A level that just ended may still be closing it.
+  s_tiny.hold = tiny_hold(s_tiny.save.c_str(), 2000);
+  return s_tiny.hold < 0 ? "" : s_tiny.save.c_str();
+}
+extern "C" bool EmeraldGarden_TinyStart(mCore* core)
+{
+  if (s_tiny.hold >= 0 && tiny_enter(core, &s_tiny.numbers))
+    return true;
+  LOGW("no Tiny Chao Garden");
+  return false;
+}
+extern "C" unsigned EmeraldGarden_TinyKeys()
+{
+  return s_tiny.keys | s_tiny.finger_keys;
+}
+extern "C" void EmeraldGarden_TinyTurn(mCore* core)
+{
+  s_tiny.finger_keys = tiny_touch(core, &s_tiny.numbers, &s_tiny.finger, s_tiny.touch);
+  s_tiny.linked = tiny_linked(core, &s_tiny.numbers);
+  if (s_tiny.save_now.exchange(false))
+    tiny_save(core, &s_tiny.numbers);
+  // "Save & Exit" would lead to the cartridge's own menu. Here the garden stays on.
+  if (tiny_left(core, &s_tiny.numbers))
+  {
+    core->reset(core);
+    tiny_enter(core, &s_tiny.numbers);
+  }
+}
+// The Game Boy Advance is about to be switched off.
+extern "C" void EmeraldGarden_TinyStop(mCore* core)
+{
+  tiny_save(core, &s_tiny.numbers);
+}
 
 extern "C" int EmeraldGarden_DiscFd() { return s_disc_fd; }
 
@@ -237,7 +320,7 @@ bool Host_UpdateDiscordPresenceRaw(const std::string&, const std::string&, const
 {
   return false;
 }
-std::unique_ptr<GBAHostInterface> Host_CreateGBAHost(std::weak_ptr<HW::GBA::Core>) { return nullptr; }
+std::unique_ptr<GBAHostInterface> Host_CreateGBAHost(std::weak_ptr<HW::GBA::Core>) { return std::make_unique<TinyHost>(); }
 
 extern "C" {
 
@@ -417,6 +500,53 @@ JNIEXPORT void JNICALL FN(setFast)(JNIEnv*, jclass, jboolean fast)
 {
   s_muted = fast;
   Config::SetCurrent(Config::MAIN_EMULATION_SPEED, fast ? 0.0f : 1.0f);
+}
+
+// Plugs the Tiny Chao Garden in while the game runs. The numbers are those of tiny_garden.h.
+JNIEXPORT void JNICALL FN(tinyStart)(JNIEnv* env, jclass, jstring rom, jstring save, jintArray numbers)
+{
+  static_assert(sizeof(tiny_numbers) == TINY_NUMBERS * sizeof(jint));
+  if (env->GetArrayLength(numbers) != TINY_NUMBERS)
+    return;
+  env->GetIntArrayRegion(numbers, 0, TINY_NUMBERS, reinterpret_cast<jint*>(&s_tiny.numbers));
+  s_tiny.save = JString(env, save);
+  Config::SetBase(Config::MAIN_GBA_ROM_PATHS[TINY_PORT], JString(env, rom));
+  // The Chao Garden has its own music.
+  if (auto* stream = Sys().GetSoundStream(); stream && stream->GetMixer())
+    stream->GetMixer()->SetGBAVolume(TINY_PORT, 0, 0);
+  Config::SetBase(Config::GetInfoForSIDevice(TINY_PORT), SerialInterface::SIDEVICE_GC_GBA_EMULATED);
+}
+
+// Buttons are the bits of the Game Boy Advance. touch is x * 256 + y on its picture, or -1.
+JNIEXPORT void JNICALL FN(tinyKeys)(JNIEnv*, jclass, jint keys, jint touch)
+{
+  s_tiny.keys = keys;
+  s_tiny.touch = touch;
+}
+
+// Its own save, soon.
+JNIEXPORT void JNICALL FN(tinySave)(JNIEnv*, jclass) { s_tiny.save_now = true; }
+
+JNIEXPORT jboolean JNICALL FN(tinyLinked)(JNIEnv*, jclass) { return s_tiny.linked; }
+
+// Copies the picture and gives its number, 0 before the first one.
+JNIEXPORT jint JNICALL FN(tinyPicture)(JNIEnv* env, jclass, jobject bitmap)
+{
+  AndroidBitmapInfo info;
+  void* pixels = nullptr;
+  if (!s_tiny.pictures || AndroidBitmap_getInfo(env, bitmap, &info) < 0 || info.width != TINY_WIDTH ||
+      info.height != TINY_HEIGHT || AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0)
+  {
+    return 0;
+  }
+  {
+    std::lock_guard guard(s_tiny.picture_lock);
+    for (int y = 0; y < TINY_HEIGHT; ++y)
+      for (int x = 0; x < TINY_WIDTH; ++x)
+        reinterpret_cast<u32*>(static_cast<u8*>(pixels) + y * info.stride)[x] = s_tiny.picture[y * TINY_WIDTH + x] | 0xFF000000;
+  }
+  AndroidBitmap_unlockPixels(env, bitmap);
+  return s_tiny.pictures;
 }
 
 // Where the game ends its scene and where it copies to around its shadows. Call before run().

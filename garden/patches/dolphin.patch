@@ -605,3 +605,65 @@ diff --git a/Source/Core/VideoCommon/TextureCacheBase.cpp b/Source/Core/VideoCom
    {
      // No upscaling
      scaled_tex_w = tex_w;
+diff --git a/Source/Core/Core/HW/GBACore.cpp b/Source/Core/Core/HW/GBACore.cpp
+--- a/Source/Core/Core/HW/GBACore.cpp
++++ b/Source/Core/Core/HW/GBACore.cpp
+@@ -40,6 +40,13 @@
+ #include "jni/AndroidCommon/AndroidCommon.h"
+ #endif
+ 
++// Emerald Garden: the Tiny Chao Garden, in garden/src/main/cpp/garden_jni.cpp.
++extern "C" const char* EmeraldGarden_TinySave();
++extern "C" bool EmeraldGarden_TinyStart(mCore* core);
++extern "C" void EmeraldGarden_TinyTurn(mCore* core);
++extern "C" unsigned EmeraldGarden_TinyKeys();
++extern "C" void EmeraldGarden_TinyStop(mCore* core);
++
+ namespace HW::GBA
+ {
+ namespace
+@@ -246,8 +253,7 @@
+     m_core->getGameInfo(m_core, &info);
+     m_game_title = info.title;
+ 
+-    m_save_path = NetPlay::IsNetPlayRunning() ? NetPlay::GetGBASavePath(m_device_number) :
+-                                                GetSavePath(m_rom_path, m_device_number);
++    m_save_path = EmeraldGarden_TinySave();
+     if (!m_save_path.empty() && !LoadSave(m_save_path.c_str()))
+       return false;
+   }
+@@ -270,6 +276,8 @@
+   m_core->setSync(m_core, &m_core_sync);
+ 
+   m_core->reset(m_core);
++  if (!EmeraldGarden_TinyStart(m_core))
++    return false;
+   m_started = true;
+   start_guard.Dismiss();
+   // Notify the host and handle a dimension change if that happened after reset()
+@@ -286,6 +294,8 @@
+ 
+   if (m_core)
+   {
++    if (m_started)
++      EmeraldGarden_TinyStop(m_core);
+     mCoreConfigDeinit(&m_core->config);
+     m_core->deinit(m_core);
+     m_core = nullptr;
+@@ -559,12 +569,15 @@
+ 
+ void Core::HandleEvent(SyncEvent event)
+ {
+-  m_keys = event.keys;
++  m_keys = static_cast<u16>(EmeraldGarden_TinyKeys());
+ 
+   RunUntil(event.run_until_ticks);
+ 
+   if (event.event_type != SyncEventType::RunCommand)
++  {
++    EmeraldGarden_TinyTurn(m_core);
+     return;
++  }
+ 
+   if (m_link_enabled && !m_force_disconnect)
+   {

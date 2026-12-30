@@ -85,6 +85,22 @@
     "lastSecond": 50,
     "backToSecond": 40
   },
+  "tiny": {
+    "comment": "The Tiny Chao Garden, a program of its own that the game unpacks at 0x02000000. Read from the user's own cartridge file and checked by running it. See docs/phase3/tinychaogarden.md.",
+    "mainLoop": "0x080008DC",
+    "enter": "0x0800E060",
+    "language": "0x03005179",
+    "gardenLoop": "0x02000114",
+    "save": "0x020003AC",
+    "screen": "0x03002760",
+    "first": "0x020014F9",
+    "garden": "0x0200196D",
+    "leaving": "0x02001A21",
+    "parts": "0x03003840",
+    "hand": "0x020032C5",
+    "menu": "0x02001DC5",
+    "linked": "0x0300382C"
+  },
   "gba": {
     "why": "what gba/advance.c needs to know about this game, in hexadecimal: where its code and its variables are, and which tiles are the numbers in the corner",
     "size": 8388608,

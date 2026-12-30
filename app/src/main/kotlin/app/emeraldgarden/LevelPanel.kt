@@ -36,6 +36,8 @@ interface LevelActions {
     val swapScreens: (() -> Unit)?
     /** Puts the panel away and goes on with the game. Null when it has its own screen. */
     val resume: (() -> Unit)? get() = null
+    /** The way into the tiny garden while the level goes on. */
+    val tiny: TinyDoor? get() = null
     fun home()
 }
 
@@ -75,6 +77,9 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val options = page()
     private val look = page()
     private val end = page()
+    private val tinyPage = page().apply { val pad = Ui.dp(context, 8); setPadding(pad, pad, pad, pad) }
+    private val tinyPanel = TinyPanel(context, true, if (actions.resume == null) "The level goes on. At its end the tiny garden saves by itself." else "The level waits. Select or this button leads back to it.", "Back to the level") { turn(level) }
+    private val tinyButton = TinyPanel.button(context, ::openTiny)
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
     private val endText = Ui.text(context, "", 14f, Ui.dim)
@@ -116,7 +121,9 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(Ui.slab(context, Ui.accent) {
                 addView(track, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(context, 28)))
                 below(Ui.spread(context, count, numbers), 0)
-                below(hint, 0)
+                Ui.paint(tinyButton, Ui.card)
+                if (actions.tiny?.closed != null) tinyButton.alpha = 0.45f
+                below(if (actions.tiny == null) hint else Ui.spread(context, hint, tinyButton), 0)
             }.also { hud = it }, 5)
             addView(slots, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
             below(levelButtons, 6)
@@ -145,6 +152,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.row(context, Ui.button(context, "Options") { turn(options) }, Ui.button(context, "Back to the level", true) { turn(level) }), 8)
         }
+        tinyPage.addView(tinyPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         end.apply {
             below(endHead, 0)
             addView(endMiddle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
@@ -162,11 +170,25 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     }
 
     private fun show(page: View) {
-        val all = listOf(level, cheats, options, look, end)
+        val all = listOf(level, cheats, options, look, end, tinyPage)
         all.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
         for (p in all) p.visibility = if (p === page) View.VISIBLE else View.GONE
+        // Leaving the page saves the tiny garden and closes it, so that the real one finds everything.
+        if (page === tinyPage) actions.tiny?.open(listOf(tinyPanel.view)) else actions.tiny?.close()
         arrive(page)
     }
+
+    private fun openTiny() {
+        val closed = actions.tiny?.closed
+        if (closed == null) return turn(tinyPage)
+        Fly.no(tinyButton)
+        android.widget.Toast.makeText(context, closed, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    val inTiny get() = tinyPage.visibility == VISIBLE
+    /** The level is over, or the app went away. */
+    fun leaveTiny() { if (inTiny) show(level) }
+
     private fun arrive(page: View) = steering.arrive(page, if (page === level) resume else if (page === end) endChoices.getChildAt(0) else null)
 
     override fun opened() {
@@ -177,11 +199,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     override fun steer() {
         steering.on = true
-        listOf(level, cheats, options, look, end).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
+        listOf(level, cheats, options, look, end, tinyPage).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
     }
 
     override fun back(): Boolean {
-        turn(if (look.visibility == VISIBLE) options else if (options.visibility == VISIBLE || cheats.visibility == VISIBLE) level else return false)
+        turn(if (look.visibility == VISIBLE) options else if (options.visibility == VISIBLE || cheats.visibility == VISIBLE || inTiny) level else return false)
         return true
     }
 

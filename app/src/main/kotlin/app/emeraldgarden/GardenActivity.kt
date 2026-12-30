@@ -11,6 +11,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.View
 import android.widget.Toast
 import app.emeraldgarden.haul.Item
 import java.util.concurrent.CopyOnWriteArrayList
@@ -59,6 +60,20 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var corner: Tally? = null
     private var cards: HeldCards? = null
     private lateinit var box: HeldBox
+    private val cartridge by lazy { TinyCartridge.of(this) }
+    private var plugged = false
+    private var tinyOut = false
+    private fun tryTiny(on: Boolean) { choices.edit().putBoolean("trying tiny", on).commit() }
+    private var linked = false
+    private var tinyView: TinyView? = null
+    /** The views that show the tiny garden now. */
+    private var tinyViews = emptyList<TinyView>()
+    private val tinyPictures by lazy { List(3) { Tiny.picture() } }
+    private var tinyShown = 0
+    private var tinyCount = 0
+    private var tinyPad = 0
+    private var tinyGlass = 0
+    private var tinyTouch = Tiny.NO_TOUCH
     /** Sonic holds a chao and the game shows its stats, but the app's cards stand in for them. */
     @Volatile private var holding = false
     private val emblems by lazy { journal.emblems }
@@ -113,6 +128,13 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             graphics = graphics.with(Preset.LOW).reset()
         }
         choices.edit().putString("graphics", graphics.save()).putBoolean("trying graphics", graphics.look != Preset.LOW.own).commit()
+        // The same for the tiny garden, which then stays out for one visit.
+        if (choices.getBoolean("trying tiny", false)) {
+            log("the garden stopped with the tiny garden in")
+            Toast.makeText(this, "The garden stopped last time with the tiny garden in it, so it stays out for this visit.", Toast.LENGTH_LONG).show()
+            tinyOut = true
+            tryTiny(false)
+        }
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { journal.ringsHandedOver(it, files.mark()) }, { count, places -> journal.itemsHandedOver(count, files.mark(), places.map(special::get)) },
             { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
@@ -173,6 +195,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             if (Dolphin.run() != 0) "Dolphin could not start the disc. ${problem.orEmpty()}" else null
         }.getOrElse { it.message ?: it.toString() }
         running = false
+        if (plugged) tryTiny(false)
         // Dolphin came back in one piece, so the character did no harm.
         choices.edit().remove("trying").remove("trying graphics").commit()
         main.post { if (reason != null) failed(reason) else closed() }
@@ -254,8 +277,60 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun changeNow() { comeBack = true; end() }
 
+    override val tiny: TinyDoor? by lazy { if (cartridge == null) null else object : TinyDoor {
+        override val closed get() = if (tinyOut) "The tiny garden stays out for this visit. It is back on the next one." else null
+        override fun open(views: List<TinyView>) {
+            for (v in views) {
+                v.say("Opening the tiny garden")
+                v.onInput = { keys, touch -> tinyGlass = keys; tinyTouch = touch; tinyInput() }
+            }
+            tinyViews = views + listOfNotNull(tinyView)
+            tinyShown = 0
+        }
+        override fun close() {
+            tinyViews = listOfNotNull(tinyView)
+            tinyPad = 0
+            tinyGlass = 0
+            tinyTouch = Tiny.NO_TOUCH
+            if (plugged) { tinyInput(); Dolphin.tinySave() }
+        }
+    } }
+    private fun tinyInput() { if (plugged) Dolphin.tinyKeys(tinyGlass or tinyPad, tinyTouch) }
+
+    /** Once the player can walk. The game looks for a Game Boy Advance all the time in the garden. */
+    private fun plugTiny() {
+        val c = cartridge ?: return
+        if (plugged || tinyOut) return
+        plugged = true
+        tryTiny(true)
+        Dolphin.tinyStart(c.rom.path, c.save.path, c.game.numbers)
+        log("tiny garden in port 2")
+        android.view.Choreographer.getInstance().postFrameCallback(::drawTiny)
+    }
+
+    /** Takes over each new picture while somebody sees it. */
+    private fun drawTiny(@Suppress("UNUSED_PARAMETER") time: Long) {
+        if (isDestroyed || !running) return
+        val seen = tinyViews.filter { it.isShown }
+        if (seen.isNotEmpty()) {
+            val picture = tinyPictures[tinyCount % 3]
+            val n = Dolphin.tinyPicture(picture)
+            if (n != 0 && n != tinyShown) { tinyShown = n; tinyCount++; seen.forEach { it.show(picture) } }
+        }
+        android.view.Choreographer.getInstance().postFrameCallback(::drawTiny)
+    }
+
+    private fun followLink() {
+        val on = plugged && running && Dolphin.tinyLinked()
+        if (on != linked) { linked = on; if (on) tryTiny(true); log(if (on) "tiny garden linked" else "tiny garden let go"); panel?.link(on) }
+        one?.showTiny = on && guide.phase == GardenPhase.CHAO_WORLD
+    }
+
+    override fun tinyCorner(context: Context): View? = if (cartridge == null) null else TinyView(context, false).also { tinyView = it; tinyViews = listOf(it) }
+
     private fun arrived() {
         if (guide.phase == GardenPhase.CHAO_WORLD) {
+            plugTiny()
             choices.edit().remove("trying").commit()
             settle()
             if (guide.hero != sent) Toast.makeText(this, "${sent.title} could not come to Chao World, so ${guide.hero.title} went. Please share the results.", Toast.LENGTH_LONG).show()
@@ -345,6 +420,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         val onDisk = guide.saved && !running && stamps != before
         if (onDisk && status?.onDisk != true) log("the save is on disk")
         status = GardenStatus(phase, now[0], now[2], if (guide.handedOver) leftovers.orEmpty() else items + special, !guide.handedOver, chao, listOfNotNull(itemsText(), specialText(), ringsText()).joinToString("\n"), minOf(gameRings() ?: ringsBefore, config.maxRings), guide.saving, guide.saved, onDisk, problem, events.toList(), !quitting && problem == null && guide.loading).also { panel?.show(it) }
+        followLink()
         cover?.show(coverText())
         corner?.show(emblems, status!!.rings)
         showHeld()
@@ -465,7 +541,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         camera.turn = 0f
         camera.tilt = 0f
         report()
+        // The tiny garden saves in between two of its pictures, so the game has to go on for a moment.
+        if (plugged && running) { Dolphin.tinySave(); SystemClock.sleep(60) }
         Dolphin.setPaused(true)
+        // Android may end the app from here on, which is no crash.
+        if (plugged) tryTiny(false)
     }
 
     // ---- controls ----
@@ -507,6 +587,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) back(); return true }
             else -> return super.dispatchKeyEvent(event)
         }
+        val tinyKey = if (menuOpen && panel?.inTiny == true) Tiny.key(event.keyCode) else 0
+        if (tinyKey != 0) { tinyPad = if (event.action == KeyEvent.ACTION_DOWN) tinyPad or tinyKey else tinyPad and tinyKey.inv(); tinyInput(); return true }
         if (menuOpen) return menuKey(event)
         // Letting go always gets through, so no button stays down.
         if (event.repeatCount == 0 && (!guide.locked || event.action != KeyEvent.ACTION_DOWN)) Dolphin.setControl(control, if (event.action == KeyEvent.ACTION_DOWN) 1f else 0f)
@@ -515,6 +597,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
+        if (menuOpen && panel?.inTiny == true) { tinyStick(event)?.let { tinyPad = tinyPad and (Tiny.LEFT or Tiny.RIGHT or Tiny.UP or Tiny.DOWN).inv() or it; tinyInput() }; return true }
         if (menuOpen) return super.dispatchGenericMotionEvent(event)
         val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))

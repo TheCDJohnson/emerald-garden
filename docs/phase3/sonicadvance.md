@@ -29,7 +29,7 @@ and that is all the app sees. The addresses inside each game are in `gba` in the
 - **16:9:** 284 by 160 pixels in place of 240 by 160. Without 16:9 the picture is 3:2, the shape of the Game Boy Advance.
 - **Buttons:** the lower button jumps, as in the other games. The right one is B (attack), and the shoulder buttons are L and R (tricks, and the partner in Sonic Advance 3).
 - **Characters:** Sonic, Tails and Knuckles. Amy and Cream cannot be chosen in the app. Three final levels are only for Sonic: Moon Zone, True Area 53 and Nonaggression.
-- **Boss acts** (Act 3 in Sonic Advance 2, Act 4 in Sonic Advance 3, and the final ones) never come up at random. The hub worlds, special stages and Chao gardens of the games are left out.
+- **Boss acts** (Act 3 in Sonic Advance 2, Act 4 in Sonic Advance 3, and the final ones) never come up at random. The hub worlds, special stages and Chao gardens of the games are left out of the levels. The Tiny Chao Garden of the first game has [its own way in](tinychaogarden.md).
 
 ## Checked on a computer
 

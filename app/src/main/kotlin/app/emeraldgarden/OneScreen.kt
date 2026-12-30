@@ -13,7 +13,7 @@ import android.widget.FrameLayout
  * panel that a second screen would show, which covers the game.
  */
 @SuppressLint("ViewConstructor")
-class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val held: HeldCards? = null, private val onOpen: () -> Unit) : FrameLayout(context) {
+class OneScreen(context: Context, game: View, corner: View?, private val bar: View?, private val panel: View, private val held: HeldCards? = null, private val tiny: View? = null, private val onOpen: () -> Unit) : FrameLayout(context) {
     private val button = Ui.button(context, "Options") { onOpen() }.apply {
         textSize = 13f
         minHeight = Ui.dp(context, 48)
@@ -22,6 +22,9 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         isFocusable = false
     }
     private val corner = corner
+    /** The tiny garden is linked to this one, so its picture lies in the corner. */
+    var showTiny = false
+        set(value) { field = value; refresh() }
     /** Buttons lie on the glass in the corners, so this one goes between them. */
     var between = false
         set(value) {
@@ -52,6 +55,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         }
         if (corner != null) addView(corner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(gap, gap, gap, gap) })
         if (bar != null) addView(bar, LayoutParams(0, 0, Gravity.BOTTOM or Gravity.START))
+        if (tiny != null) addView(tiny, LayoutParams(0, 0, Gravity.TOP or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
         addView(button, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(gap, gap, gap, gap) })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         close()
@@ -75,6 +79,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
         button.visibility = if (ready && !isOpen) VISIBLE else GONE
         bar?.visibility = if (ready && !isOpen) VISIBLE else GONE
         corner?.visibility = if (showCorner) VISIBLE else GONE
+        tiny?.visibility = if (showTiny && !isOpen) VISIBLE else GONE
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -93,6 +98,7 @@ class OneScreen(context: Context, game: View, corner: View?, private val bar: Vi
             bottomMargin = if (one >= Ui.dp(context, 26)) (foot + Ui.dp(context, 25) - height / 2).coerceAtLeast(0) else maxOf(foot, Ui.dp(context, 10))
             if (!between) (button.layoutParams as LayoutParams).bottomMargin = foot
         }
+        tiny?.layoutParams?.run { width = (w * 0.3f).toInt(); height = width * 2 / 3 }
         if (held != null) {
             // Between the rings and the button, where the game has its own box, and clear of Sonic in the middle and of the touch controls.
             val scale = minOf(w * 0.365f / HeldCard.WIDE, h * (if (between) 0.42f else 0.55f) / HeldCard.HIGH)

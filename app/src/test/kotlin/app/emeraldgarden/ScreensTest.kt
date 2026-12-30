@@ -93,6 +93,34 @@ class ScreensTest {
         override var stage = Stage(on = true)
         override val swapScreens = {}
         override fun home() = Unit
+        override val tiny = TinyStand()
+    }
+
+    /** Stands in for the player's cartridge. The colors are made up. */
+    private class TinyStand(override val closed: String? = null) : TinyDoor {
+        override fun open(views: List<TinyView>) = views.forEach { it.show(picture()) }
+        override fun close() = Unit
+        companion object {
+            fun picture(): Bitmap = Bitmap.createBitmap(240, 160, Bitmap.Config.ARGB_8888).also { b ->
+                for (y in 0 until 160) for (x in 0 until 240) b.setPixel(x, y, if ((x / 16 + y / 16) % 2 == 0) 0xFF70C848.toInt() else 0xFF88D860.toInt())
+            }
+        }
+    }
+
+    @Test fun tinyGarden() = sizes.forEach { size ->
+        screen(size, "tiny-level") { c -> LevelPanel(c, config.slots, actions).apply { show(level(slots())); press(this, "Tiny garden") } }
+        screen(size, "tiny-level-missing") { c -> LevelPanel(c, config.slots, object : LevelActions by actions { override val tiny = TinyStand(TinyPlayer.MISSING) }).apply { tally(250, 99_999); show(level(slots())) } }
+        val inside = { c: Activity, one: Boolean -> GardenPanel(c, 250, object : GardenActions by Doors() { override val tiny = TinyStand(); override val resume: (() -> Unit)? = if (one) { {} } else null }).apply {
+            show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), "")) } }
+        screen(size, "tiny-garden-button") { c -> inside(c, false) }
+        screen(size, "tiny-garden") { c -> inside(c, false).apply { press(this, "Tiny garden") } }
+        screen(size, "tiny-garden-linked") { c -> inside(c, false).apply {
+            link(true); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); assertTrue("turns to it by itself", inTiny)
+            link(false); link(true); assertTrue(inTiny) } }
+        screen(size, "tiny-garden-one") { c -> inside(c, true).apply { link(true); assertFalse(inTiny); press(this, "Settings") } }
+        for (buttons in listOf(true, false)) screen(size, "tiny-alone-${if (buttons) "touch" else "pad"}") { c -> android.widget.FrameLayout(c).apply {
+            addView(Backdrop(c, Ui.green, moves = false)); addView(TinyPanel(c, buttons, TinyPanel.HINT, "Save and quit") {}.apply { setPadding(16, 16, 16, 16); view.show(TinyStand.picture()) }) } }
+        screen(size, "tiny-opening") { c -> TinyPanel(c, true, TinyPanel.HINT, "Save and quit") {}.apply { view.say("The save of the tiny garden is still in use, or this device is full. Try again.") } }
     }
 
     private fun slots() = (config.animals.take(4).map { Item(ItemType.ANIMAL, it) } + config.crystals.map { Item(ItemType.CRYSTAL, it) } + Item(ItemType.ANIMAL, "peacock") + Item(ItemType.ANIMAL, "unicorn"))
@@ -371,7 +399,7 @@ class ScreensTest {
     @Test fun touchControls() = (sizes + single).forEach { size ->
         for ((inside, three) in listOf(false to false, false to true, true to false)) screen(size, if (inside) "touch-garden" else if (three) "touch-advance" else "touch-level") { c ->
             val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside, three) {}) }
-            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), if (inside) HeldCards(c).apply { show(ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), true) } else null, {}).apply { between = true; ready = true }
+            OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), if (inside) HeldCards(c).apply { show(ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), true) } else null) {}.apply { between = true; ready = true }
         }
     }
 
@@ -563,6 +591,7 @@ class ScreensTest {
         val journal = App.journal(app)
         journal.actCleared(profile.firstAct.key, slots().map(Slot::item), 152, Item(ItemType.FRUIT, "heart fruit"))
         page("home", null) { App.prefs(app).edit().putString("disc", "content://disc").putString("discName", "game.rvz").commit() }
+        assertEquals("the two gardens share a line, half each", 1, listOf("Chao Garden", "Tiny Chao Garden").map { t -> generateSequence(find(Robolectric.buildActivity(HomeActivity::class.java).setup().get().also { h -> h.findViewById<View>(android.R.id.content).run { measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY)); layout(0, 0, size.width, size.height) } }, t)) { it.parent as? View }.first { it.hasOnClickListeners() }.run { width / 4 to top } }.toSet().size)
         for (name in listOf("Chemical Plant Act 1", "Chemical Plant Act 2", "Casino Night Act 1", "Sky Chase")) journal.actCleared(profile.acts.first { it.name == name }.key, emptyList(), 0, null)
         val levels = page("home-levels", "Level select") {}
         assertTrue(find(levels, "Death Egg") != null)

@@ -163,6 +163,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     val wide: WidePicture? = root.optJSONObject("wide")?.let(::WidePicture)
     /** Null for a game that is not for the Game Boy Advance. These need nothing more for 16:9. */
     val advance: AdvanceGame? = root.optJSONObject("gba")?.let(::AdvanceGame)
+    /** For the game that has the Tiny Chao Garden on it. */
+    val tiny: TinyGame? = root.optJSONObject("tiny")?.let(::TinyGame)
     /** Null for a game on a cartridge. */
     val disc: DiscChanges? = root.optJSONObject("disc")?.let(::DiscChanges)
     /** Where everyone's very first playthrough begins. */

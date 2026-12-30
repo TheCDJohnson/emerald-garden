@@ -15,7 +15,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Everything the player made, in one ZIP file: their progress, the garden save and the settings. It brings them to another
+ * Everything the player made, in one ZIP file: their progress, the saves of both gardens and the settings. It brings them to another
  * device, or to a copy of the app with another id, which Android treats as another app.
  *
  * It holds no game: neither the Sonic games nor the disc, only the note that they have to be added again.
@@ -28,6 +28,13 @@ class Backup private constructor(private val files: Map<String, ByteArray>) {
     fun restore(c: Context) {
         val settings = SETTINGS.associateWith { name -> files["$PREFS$name.json"]?.let { JSONObject(String(it)) } }
         if (card.isNotEmpty()) GardenFiles(c).replaceCard(card)
+        files[TinyCartridge.SAVE]?.let { bytes ->
+            val at = TinyCartridge.save(c)
+            if (at.exists()) at.copyTo(File(c.filesDir, "tiny-garden-before-restore.sav"), overwrite = true)
+            val whole = File(c.filesDir, "${TinyCartridge.SAVE}.restored")
+            FileOutputStream(whole).use { it.write(bytes); it.fd.sync() }
+            check(whole.renameTo(at)) { "Could not store the tiny garden." }
+        }
         val now = File(c.filesDir, JOURNAL)
         if (now.exists()) now.copyTo(File(c.filesDir, "journal-before-restore.json"), overwrite = true)
         val fresh = File(c.filesDir, "$JOURNAL.restored")
@@ -78,6 +85,7 @@ class Backup private constructor(private val files: Map<String, ByteArray>) {
             files[ABOUT] = JSONObject().put("format", FORMAT).put("app", version).toString().toByteArray()
             files[JOURNAL] = File(c.filesDir, JOURNAL).takeIf { it.exists() }?.readBytes() ?: """{"pending":[],"attempts":{}}""".toByteArray()
             GardenFiles(c).cardFiles().forEach { files[CARD + it.name] = it.readBytes() }
+            TinyCartridge.save(c).takeIf { it.length() > 0 }?.let { files[TinyCartridge.SAVE] = it.readBytes() }
             for (name in SETTINGS) files["$PREFS$name.json"] = JSONObject().apply {
                 prefs(c, name).all.forEach { (key, value) ->
                     if (key in HERE_ONLY) return@forEach
@@ -97,7 +105,7 @@ class Backup private constructor(private val files: Map<String, ByteArray>) {
                     while (true) {
                         val entry = zip.nextEntry ?: break
                         val name = entry.name
-                        val known = name == ABOUT || name == JOURNAL || SETTINGS.any { name == "$PREFS$it.json" } || (name.startsWith(CARD) && CARD_FILE.matches(name.removePrefix(CARD)))
+                        val known = name == ABOUT || name == JOURNAL || name == TinyCartridge.SAVE || SETTINGS.any { name == "$PREFS$it.json" } || (name.startsWith(CARD) && CARD_FILE.matches(name.removePrefix(CARD)))
                         val out = ByteArrayOutputStream()
                         val chunk = ByteArray(65536)
                         while (true) {

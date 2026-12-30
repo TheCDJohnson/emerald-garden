@@ -171,6 +171,7 @@ object App {
     /** True while a garden visit may still be running in its own process. */
     fun gardenRuns(c: Context) = runs(c, ":garden")
     fun levelRuns(c: Context) = runs(c, ":game")
+    fun tinyRuns(c: Context) = runs(c, ":tiny")
     private fun runs(c: Context, process: String) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(process) }
 
     /** Starts [act], or a random one. */
@@ -187,6 +188,9 @@ object App {
         open(from, Intent(from, GardenActivity::class.java).setData(disc(from) ?: return)
             .shape(from, GardenActivity.EXTRA_WIDE))
     }
+
+    /** Opens the Tiny Chao Garden by itself. */
+    fun tiny(from: Activity) = open(from, Intent(from, TinyActivity::class.java))
 
     /** Only a game itself knows which screen it will be on, so it gets no word when the player leaves the shape to the app. */
     private fun Intent.shape(c: Context, extra: String) = apply { wide(c)?.let { putExtra(extra, it) } }

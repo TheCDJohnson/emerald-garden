@@ -12,7 +12,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 
 ## Play
 
-- The home screen has **Random level**, **Level select** and **Chao Garden**. Your files are under **Settings**.
+- The home screen has **Random level**, **Level select**, **Chao Garden** and **Tiny Chao Garden** (with Sonic Advance). Your files are under **Settings**.
 - The first level ever is Green Hill Act 1, or Emerald Hill Act 1 without Sonic 1. After that, random levels are a knockout: each one you clear is off the list,
   and none comes back until you have done them all. The level select marks them with a ✓.
 - **Level select** shows all 51 acts once all three games are added. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it

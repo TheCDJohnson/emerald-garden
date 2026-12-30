@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tiny Chao Garden: a small handheld with the emblem's chao on its screen. Own drawing. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="46dp" android:height="31dp" android:viewportWidth="46" android:viewportHeight="31">
+    <group android:translateX="-1" android:translateY="-8">
+    <path android:fillColor="#4A3C9E" android:pathData="M7,10 H41 C45,10 47,13 47,17 V31 C47,36 45,39 41,39 H7 C3,39 1,36 1,31 V17 C1,13 3,10 7,10 Z" />
+    <path android:fillColor="#7C6BE0" android:pathData="M7,8 H41 C45,8 47,11 47,15 V29 C47,34 45,37 41,37 H7 C3,37 1,34 1,29 V15 C1,11 3,8 7,8 Z" />
+    <path android:fillColor="#11111C" android:pathData="M12,11 H36 V34 H12 Z" />
+    <path android:fillColor="#2FA65F" android:pathData="M13.5,12.5 H34.5 V32.5 H13.5 Z" />
+    <path android:fillColor="#F5E41A" android:pathData="M24,13.2 A1.9,1.9 0 1 1 24,17 A1.9,1.9 0 1 1 24,13.2 Z" />
+    <path android:fillColor="#88BCF7" android:pathData="M24,17.6 C24.5,19 25.4,19.5 26.7,20 C30,21.1 32,23.6 32,26.6 C32,30.4 28.7,32.5 24,32.5 C19.3,32.5 16,30.4 16,26.6 C16,23.6 18,21.1 21.3,20 C22.6,19.5 23.5,19 24,17.6 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M5.2,18 H7.6 V20.4 H10 V22.8 H7.6 V25.2 H5.2 V22.8 H2.8 V20.4 H5.2 Z" />
+    <path android:fillColor="#FFCE00" android:pathData="M42.6,17.6 A2.1,2.1 0 1 1 42.6,21.8 A2.1,2.1 0 1 1 42.6,17.6 Z M39.6,22.6 A2.1,2.1 0 1 1 39.6,26.8 A2.1,2.1 0 1 1 39.6,22.6 Z" />
+    </group>
+</vector>

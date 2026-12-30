@@ -137,7 +137,7 @@
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, **Sonic 3**, or **Sonic & Knuckles**, alone or as one file with Sonic 2 or 3 on it. With separate Sonic 3 and Sonic & Knuckles files the app puts them together into Sonic 3 & Knuckles itself. Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
 - **Sonic CD** also counts: the USA disc for the Sega CD, as a `.chd` file. No BIOS needed
-- So do **Sonic Advance**, **Sonic Advance 2** and **Sonic Advance 3**: the original USA versions for the Game Boy Advance, as `.gba` files. These are new in 0.65
+- So do **Sonic Advance**, **Sonic Advance 2** and **Sonic Advance 3**: the original USA versions for the Game Boy Advance, as `.gba` files. These are new in 0.65. The first one also opens the **Tiny Chao Garden**
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
 
 **No game files are included. Please do not ask for or share them, here or on Discord.**
@@ -157,6 +157,8 @@ More in [how to play](app/README.md).
 **Does it work on one screen?** Yes. The game gets the whole screen, and an **Options** button in the corner opens what the second screen would show. The app finds out by itself how many screens there are.
 
 **Can I play as Tails or Knuckles?** Yes, pick them on the main menu. Tails is in Sonic 2, Sonic 3, Sonic 3 & Knuckles and the three Sonic Advance games. Knuckles is in Sonic & Knuckles, Sonic 3 & Knuckles, Knuckles in Sonic 2 and the three Sonic Advance games. A game without your pick, such as Sonic CD, uses its own character.
+
+**How does the Tiny Chao Garden work?** Add Sonic Advance (USA) and it opens from the main menu, or on the bottom screen during a level. To move a chao, stand on the Chao machine in the lobby of the big garden and pick the Game Boy Advance. The app plugs yours into controller port 2. New in 0.66, so tell us how it goes.
 
 **I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, mGBA, Dolphin or PokeDaisy projects.
 

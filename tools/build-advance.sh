@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the core for the Sonic Advance games, mGBA with the files in gba/, for Android into app/src/main/jniLibs (ignored by Git).
+# Builds the core for the Sonic Advance games and the player for the Tiny Chao Garden, both mGBA with the files in gba/, for Android into app/src/main/jniLibs (ignored by Git).
 # Usage: ANDROID_HOME=/path/to/sdk tools/build-advance.sh [ABI]
 #   ABI: arm64-v8a (default, the handhelds) or x86_64 (the Android emulator).
 # Needs NDK 28.2.13676358, CMake and Ninja. Takes about a minute.
@@ -25,4 +25,10 @@ lib=$b/libmgba.a; [ -f "$lib" ] || { echo "mGBA did not build" >&2; exit 1; }
   gba/advance.c gba/picture.c "$lib" -lm -Wl,-z,defs,--version-script=gba/exports.txt -o "$b/advance_core.so"
 "$llvm/bin/llvm-strip" -o "$out/libadvance_core.so" "$b/advance_core.so"
 [ "$("$llvm/bin/llvm-nm" -D "$out/libadvance_core.so" | grep -cE ' T (wide_(setup|frame|size)|smooth_(setup|frame|counts)|layers_(setup|frame)|drive_setup)$')" = 9 ] || { echo "The core does not offer all it should" >&2; exit 1; }
+# The Tiny Chao Garden runs beside a level, so it is a library with a console of its own.
+"$cc" -O3 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare "${with[@]}" -fPIC -shared -fvisibility=hidden \
+  -Ithird_party/mgba/include -I"$b/include" -Ithird_party/mgba/src \
+  gba/tiny.c gba/tiny_garden.c "$lib" -lm -ljnigraphics -Wl,-z,defs,--exclude-libs,ALL -o "$b/tiny.so"
+"$llvm/bin/llvm-strip" -o "$out/libtiny.so" "$b/tiny.so"
+[ "$("$llvm/bin/llvm-nm" -D "$out/libtiny.so" | grep -c ' T ')" = 5 ] || { echo "The tiny garden does not offer what it should" >&2; exit 1; }
 ls -l "$out"

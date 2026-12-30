@@ -51,6 +51,8 @@ interface GardenActions {
     fun choose(hero: Hero)
     /** Saves, and comes back as [chosenHero]. */
     fun changeNow()
+    /** The way to the tiny garden that runs beside this one, or null without Sonic Advance. */
+    val tiny: TinyDoor? get() = null
 }
 
 /** The second screen during a garden visit: a chao's stats, what the player brings, and the ways out. */
@@ -67,6 +69,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val items = Ui.text(context, "", 14f, Ui.ink)
     private val quit = Ui.button(context, "Quit", actions.resume == null) { actions.quit() }
     private val more = Ui.button(context, "Settings") { turn(settings) }
+    private val tiny = actions.tiny?.let { door -> TinyPanel.button(context) { door.closed?.let { tell -> android.widget.Toast.makeText(context, tell, android.widget.Toast.LENGTH_LONG).show() } ?: turn(tinyPage) }.apply { textSize = 12f; setPadding(Ui.dp(context, 7), paddingTop, Ui.dp(context, 7), paddingBottom) } }
+    private val tinyPanel = TinyPanel(context, true, TINY, "Back") { turn(visit) }
     private val touch = Ui.button(context, "") { actions.touch = !actions.touch; showTouch() }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
@@ -81,6 +85,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val jukebox: JukeboxPage = JukeboxPage(context, actions::play) { turn(settings) }.also(::fit)
     private val heroes: HeroPage = HeroPage(context, ::choose, actions::changeNow) { turn(settings) }.also(::fit)
     private val graphics: GraphicsPage = GraphicsPage(context, actions::draw) { turn(settings) }.also(::fit)
+    private val tinyPage = page().apply { val pad = Ui.dp(context, 8); setPadding(pad, pad, pad, pad); addView(tinyPanel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) }
+    private var linked = false
     private val wipe = Wipe(context).also { addView(it) }
     private val head = Ui.slab(context, Ui.red) { below(Ui.spread(context, phase, tally), 0); below(problem, 2) }
 
@@ -104,7 +110,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
-                val buttons = listOfNotNull(quit to 1.45f, more to 1.2f, resume?.let { it to 1.2f })
+                val buttons = listOfNotNull(quit to 1.45f, if (resume == null) tiny?.let { it to 1.35f } else null, more to 1.2f, resume?.let { it to 1.2f })
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
@@ -113,7 +119,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         settings.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Settings", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, 14)
+            below(Ui.row(context, *listOfNotNull(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, if (resume != null) tiny else null).toTypedArray()), 14)
             below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
                 Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
             below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, touch), 10)
@@ -140,7 +146,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
 
     private fun lock(on: Boolean) {
         locked = on
-        for (button in listOf(quit, more)) { button.isEnabled = !on; button.alpha = if (on) 0.4f else 1f }
+        for (button in listOfNotNull(quit, more, tiny)) { button.isEnabled = !on; button.alpha = if (on) 0.4f else 1f }
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent) = locked || super.onInterceptTouchEvent(event)
@@ -160,10 +166,11 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     /** Changes the page behind the bands. */
     private fun turn(page: View): Unit = wipe.over { show(page); if (page === visit) Fly.into(listOf(head, chao, news)) }
 
-    private val pages get() = listOf(visit, details, naming, settings, chaoPage, jukebox, heroes, graphics)
+    private val pages get() = listOf(visit, details, naming, settings, chaoPage, jukebox, heroes, graphics, tinyPage)
     private fun show(page: View) {
         pages.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
         for (p in pages) p.visibility = if (p === page) View.VISIBLE else View.GONE
+        if (page === tinyPage) actions.tiny?.open(listOf(tinyPanel.view)) else actions.tiny?.close()
         arrive(page)
     }
     private fun arrive(page: View) = steering.arrive(page, if (page === visit) resume else null)
@@ -181,13 +188,22 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
 
     override fun back(): Boolean {
         if (visit.visibility == VISIBLE) return false
-        turn(if (settings.visibility == VISIBLE || naming.visibility == VISIBLE) visit else settings)
+        turn(if (settings.visibility == VISIBLE || naming.visibility == VISIBLE || inTiny) visit else settings)
         return true
     }
 
     private fun choose(hero: Hero) {
         actions.choose(hero)
         backdrop.turnTo(hero.color)
+    }
+
+    val inTiny get() = tinyPage.visibility == VISIBLE
+    /** The garden's machine reaches the tiny garden, or lets go of it. On its own screen the panel turns to it by itself. */
+    fun link(on: Boolean) {
+        if (on == linked) return
+        linked = on
+        tinyPanel.tell(if (on) "Connected. Choose what to send or take in the big garden." else null)
+        if (on && resume == null && !locked && visit.visibility == VISIBLE) turn(tinyPage)
     }
 
     /** What came of [GardenActions.care]. */
@@ -219,5 +235,9 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             else -> ""
         }
         events.text = s.events.takeLast(60).reversed().joinToString("\n")
+    }
+
+    private companion object {
+        const val TINY = "Stand on the big garden's Chao machine to send a chao here or to take one back. It uses controller port 2."
     }
 }

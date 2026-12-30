@@ -56,6 +56,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected open fun bar(context: Context): View? = null
     /** What shows over the game on a device with one screen while Sonic holds a chao, or null. */
     protected open fun held(context: Context): HeldCards? = null
+    /** The picture of the tiny garden, for a corner of the game on a device with one screen, or null. */
+    protected open fun tinyCorner(context: Context): View? = null
     /** The touch controls are those of the garden, not of a level. */
     protected abstract val inGarden: Boolean
     /** The level needs more buttons than the one to jump. */
@@ -104,7 +106,7 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         val other = SecondScreen.wanted(this)
         if (other == null) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            one = OneScreen(this, game(this), corner(this), bar(this), panel(OneScreen.panelContext(this), false), held(this), ::openMenu)
+            one = OneScreen(this, game(this), corner(this), bar(this), panel(OneScreen.panelContext(this), false), held(this), tinyCorner(this), ::openMenu)
             setContentView(one)
         } else {
             val onOther: (Context) -> View = { if (swapped) game(it) else panel(it, true) }
