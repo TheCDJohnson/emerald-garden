@@ -12,10 +12,11 @@ import app.emeraldgarden.Rom.Companion.plus
 import app.emeraldgarden.Rom.Companion.start
 import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Journal
-import org.json.JSONObject
+import app.emeraldgarden.haul.moveTo
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import org.json.JSONObject
 
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
@@ -127,7 +128,7 @@ object App {
                 throw e
             }
             val profile = look(fresh)
-            check(fresh.renameTo(File(c.noBackupFilesDir, "game-${profile.game}$ending"))) { "Could not save the game." }
+            check(fresh.moveTo(File(c.noBackupFilesDir, "game-${profile.game}$ending"))) { "Could not save the game." }
             return listOf(profile)
         } finally { fresh.delete() }
     }
@@ -157,7 +158,7 @@ object App {
     private fun replace(file: File, bytes: ByteArray) {
         val fresh = File(file.path + ".new")
         fresh.writeBytes(bytes)
-        check(fresh.renameTo(file)) { "Could not save the game." }
+        check(fresh.moveTo(file)) { "Could not save the game." }
     }
 
     /** For example "3 items and 1 ring". Leaves out what there is none of. */

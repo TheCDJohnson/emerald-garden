@@ -3,6 +3,7 @@ package app.emeraldgarden
 import android.content.Context
 import android.content.SharedPreferences
 import app.emeraldgarden.haul.Journal
+import app.emeraldgarden.haul.moveTo
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -33,13 +34,13 @@ class Backup private constructor(private val files: Map<String, ByteArray>) {
             if (at.exists()) at.copyTo(File(c.filesDir, "tiny-garden-before-restore.sav"), overwrite = true)
             val whole = File(c.filesDir, "${TinyCartridge.SAVE}.restored")
             FileOutputStream(whole).use { it.write(bytes); it.fd.sync() }
-            check(whole.renameTo(at)) { "Could not store the tiny garden." }
+            check(whole.moveTo(at)) { "Could not store the tiny garden." }
         }
         val now = File(c.filesDir, JOURNAL)
         if (now.exists()) now.copyTo(File(c.filesDir, "journal-before-restore.json"), overwrite = true)
         val fresh = File(c.filesDir, "$JOURNAL.restored")
         FileOutputStream(fresh).use { it.write(journal); it.fd.sync() }
-        check(fresh.renameTo(now)) { "Could not store the progress." }
+        check(fresh.moveTo(now)) { "Could not store the progress." }
         settings.forEach { (name, json) -> if (json != null) put(prefs(c, name), json) }
     }
 

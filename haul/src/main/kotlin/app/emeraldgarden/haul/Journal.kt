@@ -147,7 +147,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         s.lastCleared?.let { root.put("lastCleared", it) }
         val fresh = File(file.path + ".new")
         FileOutputStream(fresh).use { it.write(root.toString().toByteArray()); it.fd.sync() }
-        check(fresh.renameTo(file)) { "Could not save the journal." }
+        check(fresh.moveTo(file)) { "Could not save the journal." }
     }
 
     private companion object {

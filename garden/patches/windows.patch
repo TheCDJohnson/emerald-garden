@@ -1,0 +1,678 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5ea7f8e1..5023f71e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -652,8 +652,8 @@ if(NOT (WIN32 AND _M_ARM_64))
+   add_definitions(-DHAS_OPENGL)
+ endif()
+ 
+-if(NOT WIN32)
+-  if(ANDROID)
++if(NOT MSVC)
++  if(ANDROID OR WIN32)
+     set(USE_SYSTEM_Iconv OFF)
+   endif()
+   dolphin_find_optional_system_library(Iconv Externals/libiconv 1.14)
+@@ -701,7 +701,7 @@ if(ENABLE_CUBEB)
+   add_definitions(-DHAVE_CUBEB)
+ endif()
+ 
+-if(NOT ANDROID)
++if(NOT ANDROID AND NOT EMERALD_GARDEN)
+   dolphin_find_optional_system_library(LibUSB Externals/libusb)
+   add_definitions(-D__LIBUSB__)
+ endif()
+@@ -722,7 +722,7 @@ dolphin_find_optional_system_library(MBEDTLS Externals/mbedtls 2.28)
+ 
+ dolphin_find_optional_system_library(CURL Externals/curl)
+ 
+-if(NOT ANDROID)
++if(NOT ANDROID AND NOT EMERALD_GARDEN)
+   dolphin_find_optional_system_library(HIDAPI Externals/hidapi)
+ endif()
+ 
+@@ -762,7 +762,7 @@ endif()
+ add_subdirectory(Externals/watcher)
+ 
+ # Any other platform or BSD is currently unsupported by cpp-ipc
+-if(WIN32 OR LINUX OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
++if(LINUX OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
+   add_subdirectory(Externals/cpp-ipc)
+   add_definitions(-DHAVE_CPPIPC)
+ endif()
+diff --git a/Externals/liblzma/config.h b/Externals/liblzma/config.h
+index 91d44101..82f427f4 100644
+--- a/Externals/liblzma/config.h
++++ b/Externals/liblzma/config.h
+@@ -286,7 +286,9 @@
+ #define HAVE_VISIBILITY 1
+ 
+ /* Define to 1 if you have the `wcwidth' function. */
++#ifndef _WIN32
+ #define HAVE_WCWIDTH 1
++#endif
+ 
+ /* Define to 1 if the system has the type `_Bool'. */
+ #define HAVE__BOOL 1
+diff --git a/Externals/wil/include/wil/common.h b/Externals/wil/include/wil/common.h
+index 65aeaac8..0d89988c 100644
+--- a/Externals/wil/include/wil/common.h
++++ b/Externals/wil/include/wil/common.h
+@@ -89,6 +89,13 @@ using __wchar_t = wchar_t;
+ #endif
+ /// @endcond
+ 
++#if defined(__MINGW32__) && !defined(InterlockedIncrementNoFence)
++// MinGW's headers have none without a fence.
++#include <windows.h>
++#define InterlockedIncrementNoFence InterlockedIncrement
++#define InterlockedDecrementNoFence InterlockedDecrement
++#define InterlockedExchangeNoFence InterlockedExchange
++#endif
+ #include <sal.h>
+ 
+ #ifdef __MINGW32__
+@@ -128,22 +135,6 @@ using __wchar_t = wchar_t;
+ #endif
+ extern "C"
+ {
+-    inline void WriteRelease(long* p, long v)
+-    {
+-        __atomic_store_n(p, v, __ATOMIC_RELEASE);
+-    }
+-    inline long ReadAcquire(const long* p)
+-    {
+-        return __atomic_load_n(p, __ATOMIC_ACQUIRE);
+-    }
+-    inline long InterlockedIncrementNoFence(volatile long* ptr)
+-    {
+-        return __atomic_add_fetch(ptr, 1, __ATOMIC_RELAXED);
+-    }
+-    inline long InterlockedDecrementNoFence(volatile long* ptr)
+-    {
+-        return __atomic_sub_fetch(ptr, 1, __ATOMIC_RELAXED);
+-    }
+ #if !__has_builtin(_ReturnAddress)
+     inline void* _ReturnAddress(void)
+     {
+diff --git a/Source/Core/AudioCommon/CMakeLists.txt b/Source/Core/AudioCommon/CMakeLists.txt
+index 04ad9672..1f3eb6b1 100644
+--- a/Source/Core/AudioCommon/CMakeLists.txt
++++ b/Source/Core/AudioCommon/CMakeLists.txt
+@@ -72,7 +72,7 @@ else()
+   message(STATUS "PulseAudio explicitly disabled, disabling PulseAudio sound backend")
+ endif()
+ 
+-if(WIN32)
++if(MSVC)
+   target_sources(audiocommon PRIVATE
+     # Dolphin loads openal32.dll at runtime
+     OpenALStream.cpp
+diff --git a/Source/Core/AudioCommon/OpenALStream.h b/Source/Core/AudioCommon/OpenALStream.h
+index 1630c039..ed592855 100644
+--- a/Source/Core/AudioCommon/OpenALStream.h
++++ b/Source/Core/AudioCommon/OpenALStream.h
+@@ -5,7 +5,7 @@
+ 
+ #include "AudioCommon/SoundStream.h"
+ 
+-#ifdef _WIN32
++#ifdef _MSC_VER
+ #include <al.h>
+ #include <alc.h>
+ #include <alext.h>
+@@ -48,7 +48,7 @@
+ 
+ class OpenALStream final : public SoundStream
+ {
+-#ifdef _WIN32
++#ifdef _MSC_VER
+ public:
+   OpenALStream() = default;
+   ~OpenALStream() override;
+diff --git a/Source/Core/AudioCommon/WASAPIStream.h b/Source/Core/AudioCommon/WASAPIStream.h
+index ba058c78..ce8cb815 100644
+--- a/Source/Core/AudioCommon/WASAPIStream.h
++++ b/Source/Core/AudioCommon/WASAPIStream.h
+@@ -3,7 +3,7 @@
+ 
+ #pragma once
+ 
+-#ifdef _WIN32
++#ifdef _MSC_VER
+ 
+ // clang-format off
+ #include <windows.h>
+@@ -29,7 +29,7 @@ struct IMMDeviceEnumerator;
+ 
+ class WASAPIStream final : public SoundStream
+ {
+-#ifdef _WIN32
++#ifdef _MSC_VER
+ public:
+   explicit WASAPIStream();
+   ~WASAPIStream() override;
+diff --git a/Source/Core/CMakeLists.txt b/Source/Core/CMakeLists.txt
+index b1c5a3ab..2c446e35 100644
+--- a/Source/Core/CMakeLists.txt
++++ b/Source/Core/CMakeLists.txt
+@@ -19,7 +19,7 @@ if(ENABLE_QT)
+   add_subdirectory(DolphinQt)
+ endif()
+ 
+-if (APPLE OR WIN32)
++if (APPLE OR MSVC)
+   add_subdirectory(UpdaterCommon)
+ endif()
+ 
+diff --git a/Source/Core/Common/CMakeLists.txt b/Source/Core/Common/CMakeLists.txt
+index 97d8ad8f..9683ae6c 100644
+--- a/Source/Core/Common/CMakeLists.txt
++++ b/Source/Core/Common/CMakeLists.txt
+@@ -210,12 +210,12 @@ if (APPLE)
+ elseif(WIN32)
+   target_link_libraries(common
+   PRIVATE
+-    kernel32.lib
+-    shlwapi.lib
+-    winmm.lib
++    kernel32
++    shlwapi
++    winmm
+   )
+   if (_M_X86_64)
+-    target_link_libraries(common PRIVATE opengl32.lib)
++    target_link_libraries(common PRIVATE opengl32)
+   endif()
+ elseif (ANDROID)
+   target_link_libraries(common
+@@ -233,8 +233,6 @@ if(ANDROID)
+   )
+ elseif(WIN32)
+   target_sources(common PRIVATE
+-    LdrWatcher.cpp
+-    LdrWatcher.h
+     Logging/ConsoleListenerWin.cpp
+     MemArenaWin.cpp
+   )
+@@ -310,7 +308,6 @@ endif()
+ 
+ if(WIN32)
+   target_sources(common PRIVATE
+-    CompatPatches.cpp
+     GL/GLInterface/WGL.cpp
+     GL/GLInterface/WGL.h
+     WindowsDevice.cpp
+@@ -339,7 +336,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+ endif()
+ 
+ if(WIN32)
+-  target_sources(common PRIVATE HRWrap.h HRWrap.cpp)
++  if(MSVC)
++    target_sources(common PRIVATE HRWrap.h HRWrap.cpp)
++  endif()
+ else()
+   target_link_libraries(common PRIVATE Iconv::Iconv)
+ endif()
+@@ -377,7 +376,7 @@ if(UNIX)
+   if(SYSTEMD_FOUND)
+     target_link_libraries(traversal_server PRIVATE ${SYSTEMD_LIBRARIES})
+   endif()
+-elseif(WIN32)
++elseif(MSVC)
+   find_package(PowerShell REQUIRED)
+   execute_process(
+     COMMAND ${POWERSHELL_EXE} -Command "[System.Diagnostics.FileVersionInfo]::GetVersionInfo('$ENV{VCToolsRedistDir}vc_redist.x64.exe').ProductVersion"
+diff --git a/Source/Core/Common/FileUtil.cpp b/Source/Core/Common/FileUtil.cpp
+index 053614f3..8fe096d1 100644
+--- a/Source/Core/Common/FileUtil.cpp
++++ b/Source/Core/Common/FileUtil.cpp
+@@ -3,6 +3,9 @@
+ 
+ #include "Common/FileUtil.h"
+ 
++#ifdef _WIN32
++#include <share.h>
++#endif
+ #include <cstddef>
+ #include <cstdint>
+ #include <cstdio>
+@@ -25,6 +28,7 @@
+ #include "Common/DynamicLibrary.h"
+ #endif
+ #include "Common/IOFile.h"
++#include "Common/Assert.h"
+ #include "Common/Logging/Log.h"
+ #include "Common/StringUtil.h"
+ 
+@@ -62,8 +66,10 @@ namespace fs = std::filesystem;
+ 
+ namespace File
+ {
+-#ifdef ANDROID
++#if defined(ANDROID) || defined(EMERALD_GARDEN)
+ static std::string s_android_sys_directory;
++#endif
++#ifdef ANDROID
+ static std::string s_android_driver_directory;
+ static std::string s_android_lib_directory;
+ #endif
+@@ -770,7 +776,7 @@ static std::string CreateSysDirectoryPath()
+ 
+ #if defined(__APPLE__)
+   sys_directory = GetBundleDirectory() + DIR_SEP SYSDATA_DIR DIR_SEP;
+-#elif defined ANDROID
++#elif defined(ANDROID) || defined(EMERALD_GARDEN)
+   sys_directory = s_android_sys_directory + DIR_SEP;
+   ASSERT_MSG(COMMON, !s_android_sys_directory.empty(), "Sys directory has not been set");
+ #else
+@@ -792,7 +798,7 @@ const std::string& GetSysDirectory()
+   return sys_directory;
+ }
+ 
+-#ifdef ANDROID
++#if defined(ANDROID) || defined(EMERALD_GARDEN)
+ void SetSysDirectory(const std::string& path)
+ {
+   INFO_LOG_FMT(COMMON, "Setting Sys directory to {}", path);
+@@ -800,6 +806,9 @@ void SetSysDirectory(const std::string& path)
+              s_android_sys_directory);
+   s_android_sys_directory = path;
+ }
++#endif
++
++#ifdef ANDROID
+ 
+ void SetGpuDriverDirectories(const std::string& path, const std::string& lib_path)
+ {
+diff --git a/Source/Core/Common/FileUtil.h b/Source/Core/Common/FileUtil.h
+index d5c82853..4f8ddadf 100644
+--- a/Source/Core/Common/FileUtil.h
++++ b/Source/Core/Common/FileUtil.h
+@@ -236,8 +236,10 @@ std::string GetThemeDir(const std::string& theme_name);
+ // Returns the path to where the sys file are
+ const std::string& GetSysDirectory();
+ 
+-#ifdef ANDROID
++#if defined(ANDROID) || defined(EMERALD_GARDEN)
+ void SetSysDirectory(const std::string& path);
++#endif
++#ifdef ANDROID
+ void SetGpuDriverDirectories(const std::string& path, const std::string& lib_path);
+ const std::string GetGpuDriverDirectory(unsigned int dir_index);
+ #endif
+diff --git a/Source/Core/Common/GL/GLContext.cpp b/Source/Core/Common/GL/GLContext.cpp
+index eef68961..8fd8262a 100644
+--- a/Source/Core/Common/GL/GLContext.cpp
++++ b/Source/Core/Common/GL/GLContext.cpp
+@@ -24,6 +24,10 @@
+ #endif
+ #endif
+ 
++#ifdef EMERALD_GARDEN_WINDOW
++std::unique_ptr<GLContext> EmeraldGarden_CreateContext();  // garden/src/main/cpp/window.cpp
++#endif
++
+ const std::array<std::pair<int, int>, 9> GLContext::s_desktop_opengl_versions = {
+     {{4, 6}, {4, 5}, {4, 4}, {4, 3}, {4, 2}, {4, 1}, {4, 0}, {3, 3}, {3, 2}}};
+ 
+@@ -104,6 +108,10 @@ std::unique_ptr<GLContext> GLContext::Create(const WindowSystemInfo& wsi, bool s
+     context = std::make_unique<GLContextEGL>();
+ #endif
+ 
++#ifdef EMERALD_GARDEN_WINDOW
++  context = EmeraldGarden_CreateContext();
++#endif
++
+   if (!context)
+     return nullptr;
+ 
+diff --git a/Source/Core/Common/GL/GLContext.h b/Source/Core/Common/GL/GLContext.h
+index b1619a64..33de0b0f 100644
+--- a/Source/Core/Common/GL/GLContext.h
++++ b/Source/Core/Common/GL/GLContext.h
+@@ -30,6 +30,8 @@ public:
+   u32 GetBackBufferHeight() const { return m_backbuffer_height; }
+ 
+   virtual bool IsHeadless() const;
++  // Where the finished picture goes. 0 is the window.
++  virtual unsigned GetFramebuffer() const { return 0; }
+ 
+   virtual std::unique_ptr<GLContext> CreateSharedContext();
+ 
+diff --git a/Source/Core/Common/IOFile.cpp b/Source/Core/Common/IOFile.cpp
+index 9402da1a..fb711ba8 100644
+--- a/Source/Core/Common/IOFile.cpp
++++ b/Source/Core/Common/IOFile.cpp
+@@ -3,6 +3,9 @@
+ 
+ #include "Common/IOFile.h"
+ 
++#ifdef _WIN32
++#include <share.h>
++#endif
+ #include <cstdio>
+ #include <string>
+ 
+diff --git a/Source/Core/Common/StringUtil.cpp b/Source/Core/Common/StringUtil.cpp
+index 6a498474..434e48e2 100644
+--- a/Source/Core/Common/StringUtil.cpp
++++ b/Source/Core/Common/StringUtil.cpp
+@@ -849,7 +849,7 @@ std::u16string UTF8ToUTF16(std::string_view input)
+ // This is a replacement for path::u8path, which is deprecated starting with C++20.
+ std::filesystem::path StringToPath(std::string_view path)
+ {
+-#ifdef _MSC_VER
++#ifdef _WIN32
+   return std::filesystem::path(UTF8ToWString(path));
+ #else
+   return std::filesystem::path(path);
+@@ -860,7 +860,7 @@ std::filesystem::path StringToPath(std::string_view path)
+ // path::u8string returns std::u8string starting with C++20, which is annoying to convert.
+ std::string PathToString(const std::filesystem::path& path)
+ {
+-#ifdef _MSC_VER
++#ifdef _WIN32
+   return WStringToUTF8(path.native());
+ #else
+   return path.native();
+diff --git a/Source/Core/Common/StringUtil.h b/Source/Core/Common/StringUtil.h
+index 61404376..9afa3d28 100644
+--- a/Source/Core/Common/StringUtil.h
++++ b/Source/Core/Common/StringUtil.h
+@@ -258,12 +258,12 @@ inline std::wstring UTF8ToTStr(std::string_view str)
+ #else
+ inline std::string TStrToUTF8(std::string_view str)
+ {
+-  return str;
++  return std::string(str);
+ }
+ 
+ inline std::string UTF8ToTStr(std::string_view str)
+ {
+-  return str;
++  return std::string(str);
+ }
+ #endif
+ 
+diff --git a/Source/Core/Common/Thread.cpp b/Source/Core/Common/Thread.cpp
+index d9a40fc6..10220edf 100644
+--- a/Source/Core/Common/Thread.cpp
++++ b/Source/Core/Common/Thread.cpp
+@@ -72,6 +72,7 @@ void SwitchCurrentThread()
+ // https://docs.microsoft.com/en-us/visualstudio/debugger/how-to-set-a-thread-name-in-native-code
+ static void SetCurrentThreadNameViaException(const char* name)
+ {
++#ifdef _MSC_VER
+   static const DWORD MS_VC_EXCEPTION = 0x406D1388;
+ 
+ #pragma pack(push, 8)
+@@ -96,6 +97,7 @@ static void SetCurrentThreadNameViaException(const char* name)
+   __except (EXCEPTION_CONTINUE_EXECUTION)
+   {
+   }
++#endif
+ }
+ 
+ static void SetCurrentThreadNameViaApi(const char* name)
+diff --git a/Source/Core/Common/TimeUtil.cpp b/Source/Core/Common/TimeUtil.cpp
+index fa47e235..20ca798e 100644
+--- a/Source/Core/Common/TimeUtil.cpp
++++ b/Source/Core/Common/TimeUtil.cpp
+@@ -14,7 +14,7 @@ namespace Common
+ std::optional<std::tm> LocalTime(std::time_t time)
+ {
+   std::tm local_time;
+-#ifdef _MSC_VER
++#ifdef _WIN32
+   if (localtime_s(&local_time, &time) != 0)
+ #else
+   if (localtime_r(&time, &local_time) == nullptr)
+diff --git a/Source/Core/Common/WindowsDevice.cpp b/Source/Core/Common/WindowsDevice.cpp
+index dc7d4ad6..56a2eaa7 100644
+--- a/Source/Core/Common/WindowsDevice.cpp
++++ b/Source/Core/Common/WindowsDevice.cpp
+@@ -90,7 +90,7 @@ NullTerminatedStringList<WCHAR> GetDeviceInterfaceList(LPGUID iface_class_guid,
+   }
+ }
+ 
+-static __callback DWORD OnDevicesChanged(_In_ HCMNOTIFICATION notify_handle, _In_opt_ PVOID context,
++static DWORD WINAPI OnDevicesChanged(_In_ HCMNOTIFICATION notify_handle, _In_opt_ PVOID context,
+                                          _In_ CM_NOTIFY_ACTION action,
+                                          _In_reads_bytes_(event_data_size)
+                                              PCM_NOTIFY_EVENT_DATA event_data,
+diff --git a/Source/Core/Common/x64CPUDetect.cpp b/Source/Core/Common/x64CPUDetect.cpp
+index d1e9d532..a12d88e6 100644
+--- a/Source/Core/Common/x64CPUDetect.cpp
++++ b/Source/Core/Common/x64CPUDetect.cpp
+@@ -56,11 +56,20 @@ static u64 xgetbv(u32 index)
+ 
+ #else
+ 
++#ifndef _XCR_XFEATURE_ENABLED_MASK
++#define _XCR_XFEATURE_ENABLED_MASK 0
++#endif
+ constexpr u32 XCR_XFEATURE_ENABLED_MASK = _XCR_XFEATURE_ENABLED_MASK;
+ 
+ static u64 xgetbv(u32 index)
+ {
++#ifdef _MSC_VER
+   return _xgetbv(index);
++#else
++  u32 eax, edx;
++  __asm__ __volatile__("xgetbv" : "=a"(eax), "=d"(edx) : "c"(index));
++  return ((u64)edx << 32) | eax;
++#endif
+ }
+ 
+ static void WarnIfRunningUnderEmulation()
+@@ -97,7 +106,13 @@ static_assert(sizeof(CPUIDResult) == sizeof(u32) * 4);
+ static inline CPUIDResult cpuid(int function_id, int subfunction_id = 0)
+ {
+   CPUIDResult info;
++#if defined(_WIN32) && !defined(_MSC_VER)
++  __asm__("cpuid"
++          : "=a"(info.eax), "=b"(info.ebx), "=c"(info.ecx), "=d"(info.edx)
++          : "a"(function_id), "c"(subfunction_id));
++#else
+   __cpuidex((int*)&info, function_id, subfunction_id);
++#endif
+   return info;
+ }
+ 
+diff --git a/Source/Core/Core/CMakeLists.txt b/Source/Core/Core/CMakeLists.txt
+index 56c8dba3..535407e2 100644
+--- a/Source/Core/Core/CMakeLists.txt
++++ b/Source/Core/Core/CMakeLists.txt
+@@ -773,10 +773,11 @@ if(WIN32)
+     HW/WiimoteReal/IOWin.h
+   )
+   target_link_libraries(core PUBLIC
+-    videod3d
+-    videod3d12
+-    setupapi.lib
+-    iphlpapi.lib
++    setupapi
++    iphlpapi
++    ws2_32
++    bthprops
++    hid
+   )
+   target_compile_definitions(core PRIVATE "-D_WINSOCK_DEPRECATED_NO_WARNINGS")
+ elseif(APPLE)
+diff --git a/Source/Core/Core/HW/EXI/BBA/BuiltIn.cpp b/Source/Core/Core/HW/EXI/BBA/BuiltIn.cpp
+index 9a96c2bd..19bfea31 100644
+--- a/Source/Core/Core/HW/EXI/BBA/BuiltIn.cpp
++++ b/Source/Core/Core/HW/EXI/BBA/BuiltIn.cpp
+@@ -9,7 +9,8 @@
+ #include "SFML/Network/Socket.hpp"
+ 
+ #ifdef _WIN32
+-#include <ws2ipdef.h>
++#include <winsock2.h>
++#include <ws2tcpip.h>
+ #else
+ #include <sys/select.h>
+ #include <sys/socket.h>
+diff --git a/Source/Core/Core/IOS/Network/Socket.cpp b/Source/Core/Core/IOS/Network/Socket.cpp
+index feb2579a..2fb85e0d 100644
+--- a/Source/Core/Core/IOS/Network/Socket.cpp
++++ b/Source/Core/Core/IOS/Network/Socket.cpp
+@@ -754,7 +754,7 @@ WiiSocket::ConnectingState WiiSocket::GetConnectingState() const
+   Common::ScopeGuard guard([&state] { Common::RestoreNetworkErrorState(state); });
+ 
+ #ifdef _WIN32
+-  constexpr int (*get_errno)() = &WSAGetLastError;
++  const auto get_errno = [] { return WSAGetLastError(); };
+ #else
+   constexpr int (*get_errno)() = []() { return errno; };
+ #endif
+diff --git a/Source/Core/Core/USBUtils.cpp b/Source/Core/Core/USBUtils.cpp
+index 29fe3f86..f9d5048f 100644
+--- a/Source/Core/Core/USBUtils.cpp
++++ b/Source/Core/Core/USBUtils.cpp
+@@ -21,6 +21,8 @@
+ #include <libusb.h>
+ #endif
+ #ifdef _WIN32
++#include <windows.h>
++
+ #include <cfgmgr32.h>
+ #include <devpkey.h>
+ #include <initguid.h>
+diff --git a/Source/Core/InputCommon/CMakeLists.txt b/Source/Core/InputCommon/CMakeLists.txt
+index 956d1414..7b1aa305 100644
+--- a/Source/Core/InputCommon/CMakeLists.txt
++++ b/Source/Core/InputCommon/CMakeLists.txt
+@@ -87,7 +87,13 @@ PRIVATE
+   spng::spng
+ )
+ 
+-if(WIN32)
++if(EMERALD_GARDEN AND NOT ANDROID)
++  # Emerald Garden reads the controllers itself.
++  target_sources(inputcommon PRIVATE
++    ControllerInterface/Touch/InputOverrider.cpp
++    ControllerInterface/Touch/InputOverrider.h
++  )
++elseif(WIN32)
+   target_sources(inputcommon PRIVATE
+     ControllerInterface/DInput/DInput.cpp
+     ControllerInterface/DInput/DInput.h
+@@ -154,7 +160,7 @@ elseif(ANDROID)
+   )
+ endif()
+ 
+-if(NOT ANDROID)
++if(TARGET LibUSB::LibUSB)
+   target_link_libraries(inputcommon PUBLIC LibUSB::LibUSB)
+ endif()
+ 
+diff --git a/Source/Core/InputCommon/ControllerInterface/ControllerInterface.h b/Source/Core/InputCommon/ControllerInterface/ControllerInterface.h
+index 8f7f4baf..c7ae5f4a 100644
+--- a/Source/Core/InputCommon/ControllerInterface/ControllerInterface.h
++++ b/Source/Core/InputCommon/ControllerInterface/ControllerInterface.h
+@@ -16,7 +16,7 @@
+ #include "InputCommon/ControllerInterface/InputBackend.h"
+ 
+ // enable disable sources
+-#ifdef _WIN32
++#if defined(_WIN32) && !defined(EMERALD_GARDEN)
+ #define CIFACE_USE_WIN32
+ #endif
+ #ifdef HAVE_X11
+diff --git a/Source/Core/InputCommon/GCAdapter.cpp b/Source/Core/InputCommon/GCAdapter.cpp
+index dbffc4d8..675540fe 100644
+--- a/Source/Core/InputCommon/GCAdapter.cpp
++++ b/Source/Core/InputCommon/GCAdapter.cpp
+@@ -1,6 +1,24 @@
+ // Copyright 2014 Dolphin Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++// Emerald Garden reads the controllers itself, so its desktop build goes without the adapter and libusb.
++#if defined(EMERALD_GARDEN) && !defined(ANDROID)
++#include "InputCommon/GCAdapter.h"
++#include "InputCommon/GCPadStatus.h"
++namespace GCAdapter
++{
++void Init() {}
++void ResetRumble() {}
++void Shutdown() {}
++void SetAdapterCallback(std::function<void(void)>) {}
++GCPadStatus Input(int) { return {}; }
++void Output(int, u8) {}
++bool IsDetected(const char**) { return false; }
++bool DeviceConnected(int) { return false; }
++void ResetDeviceType(int) {}
++double GetCurrentPollRate() { return 0; }
++}  // namespace GCAdapter
++#else
+ #include "InputCommon/GCAdapter.h"
+ 
+ #ifndef ANDROID
+@@ -1079,3 +1097,4 @@ double GetCurrentPollRate()
+ }
+ 
+ }  // namespace GCAdapter
++#endif  // EMERALD_GARDEN
+diff --git a/Source/Core/VideoBackends/CMakeLists.txt b/Source/Core/VideoBackends/CMakeLists.txt
+index 9d20d6d2..3e4e92a1 100644
+--- a/Source/Core/VideoBackends/CMakeLists.txt
++++ b/Source/Core/VideoBackends/CMakeLists.txt
+@@ -2,7 +2,7 @@ add_subdirectory(OGL)
+ add_subdirectory(Null)
+ add_subdirectory(Software)
+ 
+-if(WIN32)
++if(MSVC)
+   add_subdirectory(D3DCommon)
+   add_subdirectory(D3D)
+   add_subdirectory(D3D12)
+diff --git a/Source/Core/VideoBackends/OGL/OGLGfx.cpp b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+index ff5402ba..02dac9db 100644
+--- a/Source/Core/VideoBackends/OGL/OGLGfx.cpp
++++ b/Source/Core/VideoBackends/OGL/OGLGfx.cpp
+@@ -129,7 +129,8 @@ OGLGfx::OGLGfx(std::unique_ptr<GLContext> main_gl_context, float backbuffer_scal
+     m_system_framebuffer = std::make_unique<OGLFramebuffer>(
+         nullptr, nullptr, std::vector<AbstractTexture*>{}, AbstractTextureFormat::RGBA8,
+         AbstractTextureFormat::Undefined, std::max(m_main_gl_context->GetBackBufferWidth(), 1u),
+-        std::max(m_main_gl_context->GetBackBufferHeight(), 1u), 1, 1, 0);
++        std::max(m_main_gl_context->GetBackBufferHeight(), 1u), 1, 1,
++        m_main_gl_context->GetFramebuffer());
+     m_current_framebuffer = m_system_framebuffer.get();
+   }
+ 
+diff --git a/Source/Core/VideoCommon/Assets/CustomTextureData.h b/Source/Core/VideoCommon/Assets/CustomTextureData.h
+index 048ee959..4aecd74c 100644
+--- a/Source/Core/VideoCommon/Assets/CustomTextureData.h
++++ b/Source/Core/VideoCommon/Assets/CustomTextureData.h
+@@ -5,6 +5,7 @@
+ 
+ #include <span>
+ #include <string>
++#include <vector>
+ 
+ #include "Common/Buffer.h"
+ #include "Common/CommonTypes.h"
+diff --git a/Source/Core/VideoCommon/VideoBackendBase.cpp b/Source/Core/VideoCommon/VideoBackendBase.cpp
+index 7eeefb71..816ed8a5 100644
+--- a/Source/Core/VideoCommon/VideoBackendBase.cpp
++++ b/Source/Core/VideoCommon/VideoBackendBase.cpp
+@@ -26,7 +26,7 @@
+ #include "Core/System.h"
+ 
+ // TODO: ugly
+-#ifdef _WIN32
++#if defined(_WIN32) && !defined(EMERALD_GARDEN)
+ #include "VideoBackends/D3D/VideoBackend.h"
+ #include "VideoBackends/D3D12/VideoBackend.h"
+ #endif
+@@ -204,7 +204,7 @@ const std::vector<std::unique_ptr<VideoBackendBase>>& VideoBackendBase::GetAvail
+   static auto s_available_backends = [] {
+     std::vector<std::unique_ptr<VideoBackendBase>> backends;
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) && !defined(EMERALD_GARDEN)
+     backends.push_back(std::make_unique<DX11::VideoBackend>());
+     backends.push_back(std::make_unique<DX12::VideoBackend>());
+ #endif

@@ -1,0 +1,1 @@
+JSON in Java, version 20240303, is in the public domain.

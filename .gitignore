@@ -31,3 +31,7 @@ build/
 *.keystore
 signing.properties
 __pycache__/
+
+# Built by tools/build-windows.sh
+/emerald-garden-*-windows.zip
+hs_err_pid*

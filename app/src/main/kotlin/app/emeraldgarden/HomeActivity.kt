@@ -299,7 +299,7 @@ class HomeActivity : Activity() {
         fun small(text: String) = Ui.text(this, text, 13f, Ui.dim)
         fun <T> line(name: String, all: List<Pair<T, TextView>>) = Ui.setting(this, name, all.map { it.second })
         screensText = small("")
-        val graphicsLists = listOf(list("All games", screensText, line("Screens", screens), line("Aspect ratio", pictures), line("Frame rate", rates)),
+        val graphicsLists = listOf(list("All games", screensText, *listOfNotNull(if (Platform.COMPUTER) null else line("Screens", screens), line("Aspect ratio", pictures), line("Frame rate", rates)).toTypedArray()),
             list("Sonic games", small("The 2.5D look is an experiment and changes only the picture. The Chao Garden has its own graphics, under Settings in the garden."), line("Picture", pixels), stage))
         // The choices need the width, so on a small screen the two stand one below the other, each as tall as it needs.
         val graphicsPage = if (Ui.wide(this)) group("Graphics", *graphicsLists.toTypedArray()) else LinearLayout(this).apply {
@@ -308,11 +308,11 @@ class HomeActivity : Activity() {
             graphicsLists.forEach { below(it, 8) }
         }
         val inputPage = group("Input",
-            box("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches)),
-            box("Controller", says("Works by itself, built in or connected. Select opens the options in a level and in the garden. With one screen, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null))
+            if (Platform.COMPUTER) box("Keyboard", says(Platform.KEYS), null) else box("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches)),
+            box("Controller", says("Works by itself, ${if (Platform.COMPUTER) "as soon as you connect it" else "built in or connected"}. Select opens the options in a level and in the garden. ${if (Platform.COMPUTER) "There" else "With one screen"}, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null))
         shareBox = box("Share results", says("Sends the report of your last level or garden visit to another app, for example a chat."), gray(shareSonic, shareGarden))
         val helpPage = group("Help",
-            box("Setup guide", says("Goes through your screen, the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) })),
+            box("Setup guide", says("Goes through ${if (Platform.COMPUTER) "" else "your screen, "}the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) })),
             box("Bug report", says("Opens a new issue on GitHub with your last report. You see it before you send it. No account there? Copy the report and paste it into the Discord."), gray(Ui.button(this, "Report a bug", onClick = ::reportBug), Ui.button(this, "Copy report", onClick = ::copyReport))),
             shareBox)
         updateText = says("You have version ${Updates.installed(this)}. The app looks for a new one on GitHub each time it starts.")
@@ -415,6 +415,7 @@ class HomeActivity : Activity() {
 
     private fun takeUpdate() {
         val release = newer ?: return
+        if (Platform.COMPUTER) { visit(release.page); return }
         if (updating) return
         updating = true
         update.say("Downloading", busy = true)
@@ -424,8 +425,8 @@ class HomeActivity : Activity() {
                 val apk = release.download(cacheDir) { runOnUiThread { update.say("Downloading: $it%", busy = true) } }
                 // An update ends every part of the app, and a level or the garden would lose what is not saved yet.
                 atRest()
-                runOnUiThread { update.say("Waiting for Android", busy = true) }
-                Updates.install(this, apk) { done(it) }
+                runOnUiThread { update.say(Platform.WAIT, busy = true) }
+                Platform.install(this, apk) { done(it) }
             } catch (e: IllegalArgumentException) { done(e.message ?: "Could not install it.") }
             catch (e: Exception) { done("That did not work. ${e.message?.takeIf { it.endsWith(".") } ?: "Check your internet connection and try again."}") }
         }
@@ -839,7 +840,7 @@ class HomeActivity : Activity() {
             Part.GAMES to state(Part.GAMES, ready, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
             Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC)) else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()?.lines()?.let { (if (it.size == 1) it[0] else "${it.size} save files") + " \u2713" }
-            ?: "None yet. In the file picker, open Dolphin Emulator, then GC, USA, Card A, and hold to select every SONIC2B file. The app works on copies."),
+            ?: "None yet. ${Platform.SAVES} The app works on copies."),
             Part.BACKUP to state(Part.BACKUP, backupSays != null, backupSays ?: "Your chao, progress and settings in one file, for a new device or a new version of the app. Your games and disc are not in it."),
         )
         for ((part, view) in listOf(Part.GAMES to sonicList.note, Part.DISC to discText, Part.SAVE to saveText, Part.BACKUP to backupText)) states.getValue(part).let {
@@ -856,7 +857,7 @@ class HomeActivity : Activity() {
         pictures.forEach { (wide, view) -> Ui.pick(view, wide == App.wide(this)) }
         screens.forEach { (how, view) -> Ui.pick(view, how == App.screens(this)) }
         val two = SecondScreen.find(this) != null
-        screensText.text = "This device has ${if (two) "two screens" else "one screen"}." + (if (App.screens(this) == "dual" && !two) " The app uses a second one as soon as there is one." else "") +
+        screensText.text = if (Platform.COMPUTER) "Automatic follows the shape of the window. F11 switches to full screen. 120 is for the Sonic games. The Chao Garden stays at 60." else "This device has ${if (two) "two screens" else "one screen"}." + (if (App.screens(this) == "dual" && !two) " The app uses a second one as soon as there is one." else "") +
             " 120 is for the Sonic games. The Chao Garden stays at 60."
         rates.forEach { (rate, view) -> Ui.pick(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
@@ -865,8 +866,8 @@ class HomeActivity : Activity() {
         val files = listOfNotNull(if (ready) "${here().size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
         val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
         for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music and cheats",
-            Page.GRAPHICS to "Screens, picture, FPS",
-            Page.INPUT to "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
+            Page.GRAPHICS to if (Platform.COMPUTER) "Picture, FPS" else "Screens, picture, FPS",
+            Page.INPUT to if (Platform.COMPUTER) "Keyboard, controller" else "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         if (page == Page.HOME) backdrop.turnTo(runner.color)
         emblem.turnTo(runner.color)
         runners.forEach { (who, view) ->

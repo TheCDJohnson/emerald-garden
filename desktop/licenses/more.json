@@ -1,0 +1,86 @@
+[
+ {
+  "name": "OpenJDK",
+  "says": "By Oracle and others, built by Eclipse Temurin. Runs the menus.",
+  "license": "GNU GPL, version 2, with the Classpath Exception",
+  "file": "openjdk.txt"
+ },
+ {
+  "name": "Skija",
+  "says": "By Humble UI and JetBrains. Skia for the menus.",
+  "license": "Apache License 2.0",
+  "file": "skija.txt"
+ },
+ {
+  "name": "Skia",
+  "says": "By Google. Draws the menus.",
+  "license": "BSD 3-Clause",
+  "file": "skia.txt"
+ },
+ {
+  "name": "ICU",
+  "says": "By the Unicode Consortium. In Skia.",
+  "license": "Unicode License",
+  "file": "icu.txt"
+ },
+ {
+  "name": "LWJGL",
+  "says": "Opens the window.",
+  "license": "BSD 3-Clause",
+  "file": "lwjgl.txt"
+ },
+ {
+  "name": "GLFW",
+  "says": "In LWJGL.",
+  "license": "zlib License",
+  "file": "glfw.txt"
+ },
+ {
+  "name": "Native File Dialog Extended",
+  "says": "In LWJGL.",
+  "license": "zlib License",
+  "file": "nfd.txt"
+ },
+ {
+  "name": "miniaudio",
+  "says": "By David Reid. Plays the sound.",
+  "license": "Public domain or MIT No Attribution",
+  "file": "miniaudio.txt"
+ },
+ {
+  "name": "stb_vorbis",
+  "says": "By Sean Barrett. Reads the menu music.",
+  "license": "Public domain or MIT",
+  "file": "stb-vorbis.txt"
+ },
+ {
+  "name": "JSON in Java",
+  "says": "By Sean Leary. Reads the settings.",
+  "license": "Public domain",
+  "file": "json-java.txt"
+ },
+ {
+  "name": "MinGW-w64",
+  "says": "Part of the compiler for Windows.",
+  "license": "Zope Public License and others",
+  "file": "mingw-w64.txt"
+ },
+ {
+  "name": "WIL",
+  "says": "By Microsoft. In Dolphin.",
+  "license": "MIT License",
+  "file": "wil.txt"
+ },
+ {
+  "name": "Roboto",
+  "says": "By Google. The letters of the menus.",
+  "license": "Apache License 2.0",
+  "file": "roboto.txt"
+ },
+ {
+  "name": "Noto Sans Symbols",
+  "says": "By Google. The check mark. The star and arrows beside it are our own.",
+  "license": "SIL Open Font License 1.1",
+  "file": "noto-symbols.txt"
+ }
+]

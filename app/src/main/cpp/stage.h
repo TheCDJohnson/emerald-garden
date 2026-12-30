@@ -22,6 +22,6 @@ struct stage_picture { const uint32_t *back, *front, *sprites, *flat; int w, h; 
 
 // All with an OpenGL ES 3 context current, on one thread. Returns NULL, or why it cannot draw.
 const char *stage_open(void);
-// Fills the first out_w x out_h pixels of the current framebuffer.
-void stage_draw(const struct stage_picture *p, const struct stage_look *look, int out_w, int out_h);
+// Fills out_w x out_h pixels of the current framebuffer, from x and y on.
+void stage_draw(const struct stage_picture *p, const struct stage_look *look, int out_w, int out_h, int x, int y);
 #endif

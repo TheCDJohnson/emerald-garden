@@ -20,10 +20,11 @@ class ShapeState(val fits: Boolean, val chosen: Boolean)
 @SuppressLint("ViewConstructor")
 class SetupPage(context: Context, private val choose: (Part) -> Unit, private val shape: (Boolean) -> Unit, private val touch: (Boolean) -> Unit, private val oneScreen: () -> Boolean, private val play: () -> Unit, private val close: () -> Unit) : LinearLayout(context) {
     private class Step(val title: String, val part: Part?, val says: String, val button: String = "", val shape: Boolean = false, val touch: Boolean = false)
-    private val steps = listOf(
+    private val steps = listOfNotNull(
         Step("Welcome", Part.BACKUP, "$TWO Then take it all to the Chao Garden.\n\nThe app comes without any games. You add your own copies, and they never leave this device.", "Restore a backup"),
-        Step("Your screen", null, "", shape = true),
-        Step("Controls", null, "How do you want to play? Touch controls put a D-pad and buttons on the game itself. Most handhelds do not need them.\n\nYou can switch at any time, also in the middle of a level or in the garden.", touch = true),
+        // A window has any shape, and Automatic follows it.
+        if (Platform.COMPUTER) null else Step("Your screen", null, "", shape = true),
+        if (Platform.COMPUTER) Step("Controls", null, "A controller works as soon as you connect it. With a keyboard:\n\n" + Platform.KEYS) else Step("Controls", null, "How do you want to play? Touch controls put a D-pad and buttons on the game itself. Most handhelds do not need them.\n\nYou can switch at any time, also in the middle of a level or in the garden.", touch = true),
         Step("Sonic games", Part.GAMES, "Choose the games you own: Genesis games as .md, .gen or .bin files, the USA versions of Sonic Advance as .gba, also in a ZIP, and Sonic CD (USA) as a .chd. One is enough to start, and you can choose several at once.", "Add game file"),
         Step("Chao Garden", Part.DISC, "Choose your copy of Sonic Adventure 2: Battle, the USA version for the GameCube. The app reads the disc where it is, so leave the file in its place.\n\nWithout it you can still play, and everything you catch waits for you.", "Choose disc file"),
         Step("Your chao", Part.SAVE, "Do you already have chao? Then bring them along in your SA2B save.\n\nNo save? Skip this. The app makes a new one for you on your first visit.", "Choose save files"),
@@ -104,7 +105,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         next.text = when {
             at == 0 -> "Start"
             last -> if (states[Part.GAMES]?.ready == true) "Play" else "Main menu"
-            step.shape || step.touch || state?.ready == true -> "Next"
+            step.part == null || state?.ready == true -> "Next"
             else -> "Skip for now"
         }
     }

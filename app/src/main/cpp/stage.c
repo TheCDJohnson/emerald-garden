@@ -15,12 +15,17 @@
 #define ADVANCE_H 160 // lines of a Sonic Advance game
 #define MOST_LINES (5 * STAGE_H) // of the picture before it goes to the window's size
 
-static const char *VERTEX =
-    "#version 300 es\n"
+#ifdef EG_DESKTOP
+#define VERSION "#version 330 core\n"
+#else
+#define VERSION "#version 300 es\n"
+#endif
+
+static const char *VERTEX = VERSION
     "out highp vec2 uv;\n"
     "void main() { uv = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0; gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0); }\n";
 
-#define HEAD "#version 300 es\nprecision highp float;\nin vec2 uv;\nout vec4 color;\n"
+#define HEAD VERSION "precision highp float;\nin vec2 uv;\nout vec4 color;\n"
 
 // A blur in one direction. way is the step between two samples, in parts of the picture.
 static const char *BLUR = HEAD
@@ -220,7 +225,7 @@ const char *stage_open(void) {
     return why[0] ? why : NULL;
 }
 
-void stage_draw(const struct stage_picture *p, const struct stage_look *look, int out_w, int out_h) {
+void stage_draw(const struct stage_picture *p, const struct stage_look *look, int out_w, int out_h, int x, int y) {
     GLint window;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &window);
     glDisable(GL_BLEND);
@@ -272,7 +277,7 @@ void stage_draw(const struct stage_picture *p, const struct stage_look *look, in
         last = given[3];
     }
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)window);
-    glViewport(0, 0, out_w, out_h);
+    glViewport(x, y, out_w, out_h);
     glUseProgram(copy);
     textures(&last, 1);
     glUniform2f(glGetUniformLocation(copy, "turn"), 0, 1);

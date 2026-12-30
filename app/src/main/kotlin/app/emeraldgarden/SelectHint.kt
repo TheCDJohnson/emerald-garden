@@ -26,7 +26,7 @@ class SelectHint(context: Context) : TextView(context) {
     }
 
     private fun look() {
-        val says = if (controller()) "Press Select to open or close this menu" else ""
+        val says = if (controller()) Platform.SELECT else ""
         if (text.toString() != says) text = says
     }
 

@@ -11,7 +11,7 @@ Emerald Garden contains and builds on other people's work, which stays under its
 - [BlastEm](https://github.com/libretro/blastem) by Michael Pavone
 - [mGBA](https://github.com/mgba-emu/mgba) by Jeffrey Pfau, under the Mozilla Public License 2.0, unchanged in `third_party/mgba`
 - [Dolphin](https://github.com/dolphin-emu/dolphin) by the Dolphin Emulator Project
-- the libraries listed in the app under **Credits and licenses**, with their texts in `app/src/main/assets/licenses`
+- the libraries listed in the app under **Credits and licenses**, with their texts in `app/src/main/assets/licenses`, and for the Windows version also in `desktop/licenses`
 
 ## Additional terms
 

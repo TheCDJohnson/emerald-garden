@@ -25,7 +25,7 @@ object Report {
         }
         val heat = context.getSystemService(PowerManager::class.java).currentThermalStatus
         appendLine("Emerald Garden ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}")
-        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, $soc, Android ${Build.VERSION.RELEASE}")
+        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, $soc, ${Platform.SYSTEM}")
         appendLine("Screens: $screens")
         appendLine("Heat status: $heat (0 is none)")
     }

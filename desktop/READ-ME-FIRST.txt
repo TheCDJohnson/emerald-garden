@@ -1,0 +1,27 @@
+EMERALD GARDEN FOR WINDOWS
+
+1. Unpack this whole folder somewhere of your own, for example into Documents. It does not run from inside the ZIP.
+2. Open "Emerald Garden.exe".
+3. Windows may say "Windows protected your PC", because the program is new and has no paid signature.
+   Click "More info", then "Run anyway".
+
+You need Windows 10 or 11 (64-bit) and a graphics card with OpenGL 3.3 or newer. The Chao Garden wants OpenGL 4 and a
+reasonably fast computer. No games are included: you add your own copies.
+
+KEYS
+Arrows or WASD: move          Z or Space: A, jump and choose
+X: B   C: X   V: Y            Enter: Start
+Tab: options                  Esc: back
+I, J, K, L: turn the camera in the garden
+F11: full screen
+A controller works as soon as you connect it.
+
+UPDATING
+Close Emerald Garden and unpack the new version over the old one. Your games, chao and progress are kept apart, in
+%LOCALAPPDATA%\Emerald Garden. To remove everything, delete that folder and this one.
+
+Something wrong? The app has "Report a bug" under Settings, Help. Notes that help are in log.txt, log-child.txt and any crash file in the
+folder above.
+
+An unofficial fan project, not made or approved by SEGA. Free software under the GNU GPL, version 3.
+https://github.com/TheCDJohnson/emerald-garden

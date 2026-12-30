@@ -7,6 +7,7 @@
 #include <mgba-util/image.h>
 
 #include <string.h>
+#undef IN // Windows has one of its own
 
 enum {
     PAGE_X = 174, PAGE_W = TINY_WIDTH - PAGE_X,      // where the page begins in the console's picture

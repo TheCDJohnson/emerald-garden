@@ -1,10 +1,13 @@
-// Smallest libretro frontend that can run a Genesis core on Android and time it.
+// Smallest libretro frontend that can run a Genesis core and time it, on Android and, with EG_DESKTOP, in the window of
+// desktop/ (what it includes from android/ is then a small stand-in from desktop/native/include).
 // One core per process: neither core promises to start twice, so the game has its own process.
-#include <EGL/egl.h>
 #include <aaudio/AAudio.h>
-#include <android/choreographer.h>
 #include <android/log.h>
+#ifndef EG_DESKTOP
+#include <EGL/egl.h>
+#include <android/choreographer.h>
 #include <android/looper.h>
+#endif
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <jni.h>
@@ -51,11 +54,10 @@ struct picture {
     int layers; // their width, or 0 without them
 };
 static struct picture frame, between; // between is the picture halfway to frame, with the same size
-static unsigned win_w, win_h;
 static struct wide_config numbers;
 static struct stage_look looks;       // under window_lock
 static volatile bool staged;          // the player wants the 2.5D look
-static bool frame_new, between_new, silent, fast;
+static bool frame_new, between_new, silent, fast, chip_failed;
 static volatile int shown; // pictures that went to the screen
 static int16_t audio[AUDIO_FRAMES * 2];
 static size_t audio_n;
@@ -239,12 +241,13 @@ static bool audio_flush(void) {
 
 // ---- the graphics chip, for the 2.5D look and for sharp pixels ----
 
+#ifndef EG_DESKTOP
+static unsigned win_w, win_h;
 static enum { FRESH, BY_HAND, BY_CHIP } window_use; // a window belongs to whoever draws in it first, until there is a new one
 static EGLDisplay chip = EGL_NO_DISPLAY;
 static EGLContext context = EGL_NO_CONTEXT;
 static EGLSurface chip_window = EGL_NO_SURFACE;
 static EGLConfig chip_config;
-static bool chip_failed;
 static char chip_said[200] = "";
 
 static bool chip_no(const char *what) {
@@ -286,7 +289,12 @@ static bool chip_start(void) {
     return problem ? chip_no(problem) : true;
 }
 
-static bool chip_show(const struct picture *p) {
+#else
+static char chip_said[200] = "";
+#endif
+
+// Draws it into w x h pixels of the current framebuffer.
+static void chip_draw(const struct picture *p, int w, int h, int x, int y) {
     // The stage builds up as a level begins, over half a second.
     static float much;
     static int64_t last;
@@ -296,12 +304,17 @@ static bool chip_show(const struct picture *p) {
     const bool on = p->layers && staged;
     much = on ? fminf(1, much + step) : fmaxf(0, much - step);
     looks.much = much;
+    struct stage_picture s = {.flat = p->flat, .w = (int)p->w, .h = (int)p->h};
+    if (on) { s.back = p->layer[0]; s.front = p->layer[1]; s.sprites = p->layer[2]; }
+    stage_draw(&s, &looks, w, h, x, y);
+}
+
+#ifndef EG_DESKTOP
+static bool chip_show(const struct picture *p) {
     EGLint w = 0, h = 0;
     eglQuerySurface(chip, chip_window, EGL_WIDTH, &w);
     eglQuerySurface(chip, chip_window, EGL_HEIGHT, &h);
-    struct stage_picture s = {.flat = p->flat, .w = (int)p->w, .h = (int)p->h};
-    if (on) { s.back = p->layer[0]; s.front = p->layer[1]; s.sprites = p->layer[2]; }
-    stage_draw(&s, &looks, w, h);
+    chip_draw(p, w, h, 0, 0);
     return eglSwapBuffers(chip, chip_window);
 }
 
@@ -332,6 +345,7 @@ static void show(const struct picture *p) {
     }
     pthread_mutex_unlock(&window_lock);
 }
+#endif
 
 // ---- 120 fps ----
 //
@@ -345,7 +359,6 @@ static unsigned line_first, line_n, showing_shown, showing_late, showing_dropped
 static float screen_hz;
 static pthread_mutex_t line_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t line_more = PTHREAD_COND_INITIALIZER;
-static AChoreographer *screen;
 static int quiet_turns;
 
 static unsigned line_length(void) {
@@ -373,16 +386,9 @@ static void line_add(const struct picture *picture, unsigned times) {
     pthread_mutex_unlock(&line_lock);
 }
 
-static void screen_turn(int64_t time, void *data) {
-    static int64_t last;
-    static struct picture *out; // the picture on its way to the window, which must not hold up the game
+// Takes what is due after so many places in the line. False when nothing new is.
+static bool line_take(struct picture *out, int turns) {
     static bool holding;
-    if (!out && !(out = malloc(sizeof *out))) return;
-    int64_t since = time - last;
-    last = time;
-    if (since > 4000000 && since < 40000000) screen_hz = screen_hz ? screen_hz * 0.95f + 1e9f / since * 0.05f : 1e9f / since;
-    // A 60 Hz screen has no time for the pictures in between: it passes over every other place in the line.
-    int turns = since > 12500000 && since < 40000000 ? 2 : 1;
     bool some = false;
     pthread_mutex_lock(&line_lock);
     if (!line_n) { if (!quiet_turns++ && holding) showing_late++; }
@@ -397,7 +403,56 @@ static void screen_turn(int64_t time, void *data) {
     }
     pthread_mutex_unlock(&line_lock);
     holding = some;
-    if (some) { show(out); showing_shown++; }
+    if (some) showing_shown++;
+    return some;
+}
+
+#ifdef EG_DESKTOP
+// The window draws a picture for every turn of the screen, whatever its speed, and asks for the game's while it does.
+static bool screen_ready, stage_ready;
+static struct picture *on_screen;
+
+JNIEXPORT void JNICALL Java_desktop_Screen_gameOpen(JNIEnv *e, jclass c, jlong find) {
+    bool eg_gl_open(void *(*)(const char *));
+    const char *problem = eg_gl_open((void *(*)(const char *))(intptr_t)find) ? stage_open() : "not all of OpenGL 3.3";
+    if (problem) { snprintf(chip_said, sizeof chip_said, "%s", problem); LOGE("%s", problem); chip_failed = true; }
+    stage_ready = !problem;
+}
+
+JNIEXPORT jboolean JNICALL Java_desktop_Screen_game(JNIEnv *e, jclass c, jint x, jint y, jint w, jint h, jlong time) {
+    static int64_t last;
+    static double owed; // places in the line
+    if (!stage_ready || (!on_screen && !(on_screen = calloc(1, sizeof *on_screen)))) return false;
+    const int64_t since = time - last;
+    last = time;
+    if (since > 2000000 && since < 50000000) screen_hz = screen_hz ? screen_hz * 0.97f + 1e9f / since * 0.03f : 1e9f / since;
+    // Counted by the screen's own even beat, which the clock only measures. One of 60, 120 or 240 Hz takes the same each time.
+    double step = 120 / (screen_hz > 20 ? screen_hz : 60), even = step >= 0.95 ? round(step) : 1 / round(1 / step);
+    if (fabs(step - even) < 0.04 * even) step = even;
+    if (since > 50000000) step = since / 1e9 * 120;
+    owed += step;
+    int turns = (int)(owed + 1e-6);
+    owed -= turns;
+    if (turns) line_take(on_screen, turns > LINE_MOST ? LINE_MOST : turns);
+    if (!on_screen->w) return false;
+    pthread_mutex_lock(&window_lock);
+    chip_draw(on_screen, w, h, x, y);
+    shown++;
+    pthread_mutex_unlock(&window_lock);
+    return true;
+}
+#else
+static AChoreographer *screen;
+
+static void screen_turn(int64_t time, void *data) {
+    static int64_t last;
+    static struct picture *out; // the picture on its way to the window, which must not hold up the game
+    if (!out && !(out = malloc(sizeof *out))) return;
+    int64_t since = time - last;
+    last = time;
+    if (since > 4000000 && since < 40000000) screen_hz = screen_hz ? screen_hz * 0.95f + 1e9f / since * 0.05f : 1e9f / since;
+    // A 60 Hz screen has no time for the pictures in between: it passes over every other place in the line.
+    if (line_take(out, since > 12500000 && since < 40000000 ? 2 : 1)) show(out);
     if (quiet_turns < 30) AChoreographer_postFrameCallback64(screen, screen_turn, NULL);
 }
 
@@ -414,17 +469,26 @@ static void *screen_loop(void *arg) {
     }
     return NULL;
 }
+#endif
 
 static bool screen_start(void) {
     for (int i = 0; i < LINE; i++) if (!(waiting[i].picture = malloc(sizeof(struct picture)))) return false;
+#ifdef EG_DESKTOP
+    return screen_ready = true;
+#else
     pthread_t t;
     return pthread_create(&t, NULL, screen_loop, NULL) == 0;
+#endif
 }
 
 static void present(void) {
     if (!frame_new) return;
     frame_new = false;
+#ifdef EG_DESKTOP
+    if (!screen_ready && !screen_start()) return;
+#else
     if (!core.smooth_frame) { show(&frame); return; }
+#endif
     if (between_new) line_add(&between, 1);
     line_add(&frame, between_new ? 1 : 2);
 }
@@ -573,8 +637,10 @@ JNI(void, surface)(JNIEnv *e, jobject o, jobject surface) {
     pthread_mutex_lock(&window_lock);
     if (window) ANativeWindow_release(window);
     window = surface ? ANativeWindow_fromSurface(e, surface) : NULL;
+#ifndef EG_DESKTOP
     win_w = win_h = 0;
     window_use = FRESH;
+#endif
     pthread_mutex_unlock(&window_lock);
 }
 
@@ -583,7 +649,11 @@ JNI(jboolean, effects)(JNIEnv *e, jobject o, jboolean sharp, jboolean on, jint b
     pthread_mutex_lock(&window_lock);
     looks = (struct stage_look){blur, depth, shadows, light, sharp};
     staged = on && !chip_failed;
+#ifdef EG_DESKTOP
+    bool wrong = false;
+#else
     bool wrong = window && (staged || sharp) && !chip_failed && window_use == BY_HAND;
+#endif
     pthread_mutex_unlock(&window_lock);
     return wrong;
 }

@@ -124,7 +124,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             below(Ui.row(context, *listOfNotNull(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, if (resume != null) tiny else null).toTypedArray()), 14)
             below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
                 Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
-            below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, touch), 10)
+            below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, *listOfNotNull(if (Platform.COMPUTER) null else touch).toTypedArray()), 10)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 10)

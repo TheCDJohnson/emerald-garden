@@ -65,13 +65,19 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "emerald-garden", __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "emerald-garden", __VA_ARGS__)
 
+#ifndef EG_DESKTOP
 extern "C" void EmeraldGarden_IDCacheSetJavaVM(JavaVM* vm);  // dolphin.patch
+#endif
 
 namespace
 {
 namespace Touch = ciface::Touch;
 
+#ifdef EG_DESKTOP
+std::string DISC;
+#else
 constexpr const char* DISC = "content://emerald-garden/disc";
+#endif
 
 JavaVM* s_vm = nullptr;
 jclass s_class = nullptr;
@@ -100,7 +106,11 @@ struct ThreadEnv
   JNIEnv* Get()
   {
     if (!env && s_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+#ifdef EG_DESKTOP
+      attached = s_vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env), nullptr) == JNI_OK;
+#else
       attached = s_vm->AttachCurrentThread(&env, nullptr) == JNI_OK;
+#endif
     return env;
   }
   ~ThreadEnv()
@@ -339,7 +349,9 @@ extern "C" {
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 {
   s_vm = vm;
+#ifndef EG_DESKTOP
   EmeraldGarden_IDCacheSetJavaVM(vm);
+#endif
   JNIEnv* env = nullptr;
   if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
     return JNI_ERR;
@@ -363,7 +375,9 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   UICommon::SetUserDirectory(JString(env, user_dir));
   UICommon::CreateDirectories();
   Common::RegisterMsgAlertHandler(&OnAlert);
+#ifndef EG_DESKTOP
   DolphinAnalytics::AndroidSetGetValFunc([](std::string) { return std::string(); });
+#endif
   UICommon::Init();
 
   // Sound leaves through OnAudio.
@@ -381,6 +395,10 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
   Config::SetBase(Config::MAIN_ENABLE_CHEATS, static_cast<bool>(wide));
   // Dolphin's own default. Its big "uber" shaders would hide short hitches, but are heavy work for a handheld.
   Config::SetBase(Config::GFX_SHADER_COMPILATION_MODE, ShaderCompilationMode::Synchronous);
+#ifdef EG_DESKTOP
+  // As many as window.cpp has contexts for.
+  Config::SetBase(Config::GFX_SHADER_PRECOMPILER_THREADS, 3);
+#endif
   Config::SetBase(Config::GetInfoForSIDevice(0), SerialInterface::SIDEVICE_GC_CONTROLLER);
 
   // Only ever the app's own copy of the memory card.
@@ -414,6 +432,11 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
 JNIEXPORT jstring JNICALL FN(setDisc)(JNIEnv* env, jclass, jint fd)
 {
   s_disc_fd = fd;
+#ifdef EG_DESKTOP
+  // There the number stands for a path.
+  jclass files = env->FindClass("android/os/ParcelFileDescriptor");
+  DISC = JString(env, static_cast<jstring>(env->CallStaticObjectMethod(files, env->GetStaticMethodID(files, "path", "(I)Ljava/lang/String;"), fd)));
+#endif
   const auto volume = DiscIO::CreateVolume(DISC);
   if (!volume)
     return nullptr;

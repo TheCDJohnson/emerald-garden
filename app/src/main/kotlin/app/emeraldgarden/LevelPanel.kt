@@ -133,7 +133,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
             below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 7)
             below(Ui.row(context, sharp, showRate), 7)
-            below(Ui.row(context, touch, fast), 7)
+            below(Ui.row(context, *listOfNotNull(if (Platform.COMPUTER) null else touch, fast).toTypedArray()), 7)
             below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 7)

@@ -2,6 +2,7 @@ package app.emeraldgarden
 
 import android.content.Context
 import app.emeraldgarden.haul.CardMark
+import app.emeraldgarden.haul.moveTo
 import java.io.File
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -72,7 +73,7 @@ class GardenFiles(private val context: Context) {
         val dir = File(root, "backups")
         val fresh = File(dir, "new").apply { deleteRecursively(); mkdirs() }
         saves().forEach { it.copyTo(File(fresh, it.name)) }
-        check(fresh.renameTo(File(dir, now()))) { "Could not back up the garden save." }
+        check(fresh.moveTo(File(dir, now()))) { "Could not back up the garden save." }
         dir.listFiles().orEmpty().filter { it.name.matches(DATED) }.sortedBy { it.name }.dropLast(BACKUPS).forEach { it.deleteRecursively() }
     }
 
@@ -88,9 +89,9 @@ class GardenFiles(private val context: Context) {
         if (saves().isNotEmpty()) {
             val name = "card-" + now()
             val aside = generateSequence(1) { it + 1 }.map { File(root, if (it == 1) name else "$name-$it") }.first { !it.exists() }
-            check(cardDir.renameTo(aside)) { "Could not set the old save aside." }
+            check(cardDir.moveTo(aside)) { "Could not set the old save aside." }
         } else cardDir.deleteRecursively()
-        check(fresh.renameTo(cardDir)) { "Could not store the save." }
+        check(fresh.moveTo(cardDir)) { "Could not store the save." }
     }
 
     /** Gives Dolphin its settings for one game, or takes them away. */
