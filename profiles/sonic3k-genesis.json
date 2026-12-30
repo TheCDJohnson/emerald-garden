@@ -2,6 +2,7 @@
   "id": "sonic3k-genesis",
   "game": "sonic3k",
   "title": "Sonic 3 & Knuckles",
+  "holds": "Sonic & Knuckles",
   "system": "genesis",
   "headerVersion": "GM MK-1563 -00",
   "lockedOn": "GM MK-1079 -00",

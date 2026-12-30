@@ -631,7 +631,7 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
-            assertTrue(find(home, "1 of 9 games, SA2B") != null)
+            assertTrue(find(home, "1 of 10 games, SA2B") != null)
             val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             assertFalse("all groups fit", sheet.canScrollVertically(1))
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
@@ -782,7 +782,16 @@ class ScreensTest {
         assertEquals("alone it does not take the place of both", listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
         page("home-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals(Runner.KNUCKLES, App.runner(app)); check(home, size, "home-knuckles", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
         page("home-levels-knuckles", "Level select") {}.let { home -> generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000); check(home, size, "home-levels-knuckles-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
-        page("settings-games-knuckles", "Settings > Games") {}
+        page("settings-games-knuckles", "Settings > Games") {}.let { home ->
+            for (title in listOf("Sonic 3", "Sonic & Knuckles", "Sonic 3 & Knuckles")) assertTrue(title, find(home, "$title \u2713") != null)
+        }
+        // Alone it has its own line too.
+        App.games(app).forEach { it.file.delete() }
+        page("settings-games-none", "Settings > Games") {}.let { home -> assertTrue(find(home, "Sonic & Knuckles") != null) }
+        assertEquals(listOf("Sonic & Knuckles"), App.add(app, Rom(KnucklesTest.fakeRom())).map { it.title })
+        page("settings-games-knuckles-alone", "Settings > Games") {}.let { home ->
+            assertTrue(find(home, "Sonic & Knuckles \u2713") != null && find(home, "Sonic 3 & Knuckles") != null)
+        }
         App.games(app).forEach { it.file.delete() }
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()

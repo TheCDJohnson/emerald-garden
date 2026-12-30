@@ -24,7 +24,7 @@ object App {
     private const val LITTLE = 16L shl 20
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
     private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "soniccd-segacd-usa.json", "sonic3-genesis.json",
-        "sonic3k-genesis.json", "sonicknuckles-genesis.json", "knuckles2-genesis.json",
+        "sonicknuckles-genesis.json", "sonic3k-genesis.json", "knuckles2-genesis.json",
         "sonicadvance-gba-usa.json", "sonicadvance2-gba-usa.json", "sonicadvance3-gba-usa.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
@@ -76,8 +76,8 @@ object App {
     /** Every game the app can play, by its short name. */
     fun titles(assets: AssetManager): List<String> = PROFILES.map { JSONObject(asset(assets, it)).getString("title") }.distinct()
 
-    /** The titles of each game. Some of them come as a part or as the whole. */
-    fun lineup(assets: AssetManager): List<List<String>> = PROFILES.map { JSONObject(asset(assets, it)) }.groupBy({ it.getString("game") }, { it.getString("title") }).values.map { it.distinct() }
+    /** The game that another one has in it, by their titles: whole to part. */
+    fun parts(assets: AssetManager): Map<String, String> = PROFILES.map { JSONObject(asset(assets, it)) }.filter { it.has("holds") }.associate { it.getString("title") to it.getString("holds") }
 
     /** The profile for this game, and the game as the app plays it. Null when the app does not know the game. */
     private fun recognize(assets: AssetManager, rom: Rom): Pair<Profile, Rom>? {

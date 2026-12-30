@@ -141,7 +141,8 @@ class HomeActivity : Activity() {
     private lateinit var shareBox: View
     private var games: List<Game> = emptyList()
     private val acts get() = games.flatMap { it.profile.acts }
-    private val lineup by lazy { App.lineup(assets) }
+    private val lineup by lazy { App.titles(assets) }
+    private val parts by lazy { App.parts(assets) }
     /** Who runs, on the main menu. */
     private lateinit var runners: List<Pair<Runner, TextView>>
     private var listed: List<Any>? = null
@@ -707,7 +708,7 @@ class HomeActivity : Activity() {
         val discId by lazy { GardenProfile(App.asset(assets, GardenActivity.PROFILE)).discId }
         when (part) {
             Part.GAMES -> work(part, "Could not read that file.") {
-                val before = games.map { it.profile.title }
+                val before = here()
                 val added = HashSet<String>()
                 // One wrong file must not keep the others out.
                 val wrong = uris.mapNotNull { file -> runCatching { contentResolver.openInputStream(file)!!.use { input -> App.add(this, input).mapTo(added) { it.title } } }.exceptionOrNull()?.let {
@@ -715,8 +716,7 @@ class HomeActivity : Activity() {
                 } }
                 games = App.games(this)
                 // Two cartridges can make a third game.
-                added += games.map { it.profile.title } - before.toSet()
-                val fresh = lineup.filter { titles -> titles.any(added::contains) && games.any { it.profile.title in titles } }.map { it[0] }
+                val fresh = here().let { now -> lineup.filter { it in now && (it in added || it !in before) } }
                 runOnUiThread { shine(fresh) }
                 require(wrong.isEmpty()) { wrong.joinToString("\n") }
             }
@@ -848,7 +848,7 @@ class HomeActivity : Activity() {
             // Yellow asks for files, green has them.
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else Ui.accent, shadow = false)
         }
-        sonicList.show(lineup.map { titles -> here(titles).let { GameLine(if (it == null) titles[0] else android.text.TextUtils.concat(it, mark(titles[0])), it != null) } }, MISSING)
+        sonicList.show(here().let { now -> lineup.map { GameLine(if (it in now) android.text.TextUtils.concat(it, mark(it)) else it, it in now) } }, MISSING)
         setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this))
         pixels.forEach { (on, view) -> Ui.pick(view, on == App.sharp(this)) }
         touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
@@ -862,7 +862,7 @@ class HomeActivity : Activity() {
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         val fresh = newer?.let { "Version ${it.version} is out." }
         settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
-        val files = listOfNotNull(if (ready) "${games.size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
+        val files = listOfNotNull(if (ready) "${here().size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
         val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
         for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music and cheats",
             Page.GRAPHICS to "Screens, picture, FPS",
@@ -886,27 +886,28 @@ class HomeActivity : Activity() {
     }
 
     /** The games the app can play that are not here, by their full names. */
-    private fun missingGames() = lineup.filter { titles -> games.none { it.profile.title in titles } }.map { it[0] }
+    private fun missingGames() = lineup - here()
 
-    /** The title of the game with one of these [titles] that is here. */
-    private fun here(titles: List<String>) = games.firstOrNull { it.profile.title in titles }?.profile?.title
+    /** The titles that are here, with the game that another one has in it. */
+    private fun here() = games.flatMap { listOfNotNull(it.profile.title, parts[it.profile.title]) }.toSet()
+
+    /** The whole that is still missing something, when only its part is here. */
+    private fun unfinished() = here().let { now -> parts.entries.firstOrNull { (whole, part) -> part in now && whole !in now }?.key }
 
     /** What to know about the list of games. */
-    private fun gamesNote() = listOfNotNull(
-        lineup.firstOrNull { here(it).let { title -> title != null && title != it[0] } }?.let { "Add Sonic 3 for the rest of ${it[0]}." },
-        if (missingGames().isEmpty()) null else "Use your own copies: .md, .gen, .bin, .gba or ZIP, and Sonic CD as .chd. Sonic Advance and Sonic CD: the USA versions.",
-    ).joinToString(" ")
+    private fun gamesNote() = unfinished()?.let { "Add Sonic 3 to get $it." }
+        ?: if (missingGames().isEmpty()) "" else "Use your own copies. Sonic Advance and Sonic CD: USA only."
 
     /** Every game the app can play. The ones that are not here yet are gray. */
     private fun gameList(): CharSequence = android.text.SpannableStringBuilder().apply {
-        for (titles in lineup) {
-            val title = here(titles)
-            append(title ?: titles[0], ForegroundColorSpan(if (title != null) Ui.ink else MISSING), 0)
-            if (title != null) append(mark(titles[0]))
-            if (title != null && title != titles[0]) append("  Add Sonic 3 for the rest of ${titles[0]}.")
+        val now = here()
+        for (title in lineup) {
+            append(title, ForegroundColorSpan(if (title in now) Ui.ink else MISSING), 0)
+            if (title in now) append(mark(title))
+            if (title in now && unfinished()?.let(parts::get) == title) append("  Add Sonic 3 to get ${unfinished()}.")
             append("\n")
         }
-        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin, .gba or a ZIP. Sonic Advance: the USA versions. Sonic CD: the USA disc as a .chd. It takes a moment to copy.")
+        delete(length - 1, length)
     }
 
     private fun state(part: Part, ready: Boolean, text: CharSequence, said: String? = null) = when {

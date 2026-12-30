@@ -13,7 +13,7 @@ Read from the [skdisasm](https://github.com/sonicretro/skdisasm) source. Every a
 | Virtual Console, all in one (5.25 MB) | Sonic 3 & Knuckles, Knuckles in Sonic 2, Sonic 2 |
 
 - `Rom.games` takes a file apart. A profile says with `lockedOn` which game must be on top.
-- Once Sonic 3 and Sonic & Knuckles are both added, `App.add` puts them together. Both share the id `sonic3k`, so progress carries over.
+- Once Sonic 3 and Sonic & Knuckles are both added, `App.add` puts them together. Both share the id `sonic3k`, so progress carries over. The list of games has a line for each, and Sonic & Knuckles keeps its check mark then (`holds` in the profile).
 - The copy in Sonic Classic Collection has 14 of Sega's emulator codes. The app turns them back (`emulatorCodes`).
 
 ## What differs from Sonic 3

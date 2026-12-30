@@ -66,9 +66,9 @@ class GameList(context: Context, private val across: Int) : LinearLayout(context
         if (names.size != lines.size) {
             grid.removeAllViews()
             names.clear()
-            val tall = (lines.size + across - 1) / across
-            // Down first, as in a list.
-            for (part in lines.chunked(tall)) grid.addView(LinearLayout(context).apply {
+            // Down first, as in a list. The first columns are one longer when it does not come out even.
+            val left = lines.toMutableList()
+            for (part in (0 until across).map { i -> List(lines.size / across + if (i < lines.size % across) 1 else 0) { left.removeAt(0) } }) grid.addView(LinearLayout(context).apply {
                 orientation = VERTICAL
                 clipChildren = false
                 part.forEach { _ -> below(Ui.text(context, "", 13f).apply { setSingleLine(); setShadowLayer(Ui.dp(context, 14).toFloat(), 0f, 0f, 0x00FFFFFF); setPadding(0, Ui.dp(context, 1), 0, Ui.dp(context, 1)) }.also { names += it }, 0) }
