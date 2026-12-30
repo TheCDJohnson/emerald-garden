@@ -17,7 +17,7 @@
     "fileCount": "0x80C", "newFile": "0x816", "choice": "0x829"
   },
   "chaoWorld": {
-    "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 16, "pauseStep": 17, "pauseRows": "0x803AD838", "saveStep": 29, "leaveSteps": [8, 19, 21], "race": 4,
+    "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 16, "pauseStep": 17, "pauseRows": "0x803AD838", "pauseRow": "0x803AD837", "pauseQuit": 2, "pauseLocks": ["0x801CC17E", "0x801CC1A1", "0x801CC1AA"], "pauseLocksStatus": "UNVERIFIED: from source, like pauseRow. What RunStageGameplayFrame looks at before it pauses", "saveStep": 29, "leaveSteps": [8, 19, 21], "race": 4,
     "currentArea": "0x1C", "lobby": 7, "gardens": [1, 2, 3],
     "saveBusyInBss": "0x3DD8", "savedInBss": "0x3DDC",
     "floor": { "inBss": "0x3E80", "cardStride": "0xCA6C", "items": "0x6B8", "stride": "0x14", "count": 10, "free": -1, "maxKind": 24, "status": "UNVERIFIED: from source" }

@@ -117,3 +117,11 @@ button is smaller than 48 dp. The pictures are in `app/build/screens`. It uses R
 - [x] Picking up a chao turns the page to it, and giving it an animal shows a yellow number.
 - [x] Next level saves the garden and then starts a level.
 - [ ] Drops land smoothly, and the game keeps its speed.
+
+## Our own windows over the garden
+
+`GardenGlass` lies over the garden's picture, a little see-through and in the color of the character. The game's own windows are not drawn over, they never show:
+
+- **Stats of the chao in hand**: `HeldBox` keeps the game's box beside the picture, on one screen and on two.
+- **Pause**: when the game would open its menu (`GardenGuide.mayPause`), the app stops Dolphin instead and shows its own. In a race, "Leave the race" goes through the game's own menu under the last picture of the garden.
+- **Saving**: the last picture of the garden stays, with our window on it, until the game has written its files. If the game does not finish, the picture goes away so the player can see what it asks.

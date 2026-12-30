@@ -625,6 +625,33 @@ class GardenGuideTest {
         assertEquals(profile.playStep, game.u16(profile.stageStep))
     }
 
+    @Test fun leavesARaceThroughTheGamesOwnPauseMenu() {
+        val game = FakeGame(profile)
+        var seen = 0
+        val guide = play(game, fields = 3200) { g, n ->
+            val step = game.u16(profile.stageStep)
+            if (n == 2999) assertTrue("the game would pause", g.mayPause)
+            if (n == 3000) { game.write(game.chaoModule + profile.currentArea, profile.race, 4); seen = game.pressesOn.size; g.leaveRace() }
+            if (n > 3000) {
+                val new = game.pressesOn.drop(seen).map { it.substringAfterLast(':').toInt() }
+                seen = game.pressesOn.size
+                if (step == profile.playStep && GardenGuide.START in new) game.write(profile.stageStep, profile.pauseStep, 2)
+                if (step == profile.pauseStep && GardenGuide.A in new) { assertEquals(profile.pauseQuit, game.u8(profile.pauseRow)); game.write(profile.stageStep, 12, 2) }
+            }
+        }
+        assertEquals("on the way to the lobby", 12, game.u16(profile.stageStep))
+        assertFalse(guide.leavingRace)
+        assertNull(guide.saveProblem)
+    }
+
+    @Test fun doesNotPauseWhereTheGameWouldNot() {
+        for (lock in profile.pauseLocks) {
+            val game = FakeGame(profile)
+            val guide = play(game, fields = 3100) { _, n -> if (n == 3000) game.write(lock, 1, 1) }
+            assertFalse(guide.mayPause)
+        }
+    }
+
     @Test fun givesTheButtonsBackWhenASaveHangs() {
         val game = FakeGame(profile)
         val guide = play(game, fields = 5000) { g, n -> if (n == 3000) g.saveAndLeave() }

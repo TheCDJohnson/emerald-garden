@@ -88,6 +88,13 @@ class GardenGuide(
     @Volatile var visited = false; private set
     /** Sonic is walking in the lobby or a garden: no pause, no other game, no loading. */
     var walking = false; private set
+    /** The game would open its pause menu now if the player pressed Start. */
+    val mayPause get() = pauseField != 0L && fields - pauseField <= 1
+    @Volatile private var pauseField = 0L
+    val inRace get() = area == p.race
+    /** On the way out of a race, through the game's own pause menu, which nobody sees. */
+    @Volatile var leavingRace = false; private set
+    private var raceFields = 0
     /** The game's number of the place Sonic is in. */
     var area = -1; private set
     /** Only the way to Chao World may run faster than the console, and not for ever if something goes wrong. */
@@ -225,7 +232,7 @@ class GardenGuide(
 
     private fun chaoWorld(module: Int) {
         inChaoWorld = true
-        locked = saving
+        locked = saving || leavingRace
         val current = watch("area", memory.i32(module + p.currentArea))
         area = current
         // The game always begins in the lobby. Before that the area is -1.
@@ -246,6 +253,8 @@ class GardenGuide(
             walking = !saving && (current == p.lobby || current in p.gardens)
             phase(GardenPhase.CHAO_WORLD)
         }
+        if (leavingRace) leaveRace(step)
+        else if (ringsKnown && step == p.playStep && !saving && p.pauseLocks.all { memory.u8(it) == 0 }) pauseField = fields
         watch("items carried", stock)
         // During play for the doors, which the game's own code handles, and in the pause menu, which has the way out.
         if (ringsKnown && current in p.gardens && (step == p.pauseStep || step == p.playStep && fields % NOTE_EVERY == 0L)) floor.noteMissed(current)
@@ -378,6 +387,26 @@ class GardenGuide(
         return b.chaoCount - chao - b.gardens.count { flags and it == 0 } * b.closedGarden
     }
 
+    /** Goes back to the lobby the way the pause menu's own "quit" does in a race. Call from any thread. */
+    fun leaveRace() {
+        raceFields = 0
+        leavingRace = true
+    }
+
+    private fun leaveRace(step: Int) {
+        val n = raceFields++
+        when {
+            n >= RACE_FIELDS || step != p.playStep && step != p.pauseStep -> {
+                press(START, false)
+                press(A, false)
+                leavingRace = false
+                log(if (n >= RACE_FIELDS) "could not leave the race" else "left the race")
+            }
+            step == p.playStep -> { press(A, false); press(START, n % 20 < 4) }
+            else -> { press(START, false); memory.write(p.pauseRow, p.pauseQuit, 1); press(A, n % 20 in 8..11) }
+        }
+    }
+
     /**
      * Saves and leaves the way the pause menu's own "quit" does. Call from any thread while [visited]. It ends at
      * [GardenPhase.LEFT], or with a [saveProblem].
@@ -473,6 +502,7 @@ class GardenGuide(
         /** Five minutes of the console's time. The Thor needed under two. */
         private const val STALL_FIELDS = 1800
         private const val SAVE_FIELDS = 1200
+        private const val RACE_FIELDS = 300
         /** The game's number for animals and Chaos Drives in its list of what lies in a garden. */
         private const val ANIMALS = 2
         /** Sonic still has animals in his hands. The game drops one about every 16 frames, and forgets the rest. */

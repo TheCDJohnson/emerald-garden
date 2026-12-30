@@ -2,9 +2,13 @@ package app.emeraldgarden
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -30,6 +34,16 @@ class GameView(context: Context, private val shape: Float, private val onSurface
         val fit = minOf(w, (h * shape).roundToInt())
         surface.layoutParams = (surface.layoutParams as LayoutParams).apply { width = fit; height = (fit / shape).roundToInt() }
         super.onMeasure(widthSpec, heightSpec)
+    }
+
+    /** The picture that shows now, without what lies over it, or null when there is none. */
+    fun copy(done: (Bitmap?) -> Unit) {
+        val w = surface.width
+        val h = surface.height
+        if (w <= 0 || h <= 0 || !surface.holder.surface.isValid) return done(null)
+        // Half the size is plenty behind a window.
+        val picture = Bitmap.createBitmap((w / 2).coerceAtLeast(1), (h / 2).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        runCatching { PixelCopy.request(surface, picture, { done(if (it == PixelCopy.SUCCESS) picture else null) }, Handler(Looper.getMainLooper())) }.onFailure { done(null) }
     }
 
     /** Gets a new surface, because one belongs for good to whatever drew in it first. */

@@ -295,6 +295,23 @@ class ScreensTest {
         one("one-level-end", { null }, { c, done -> sonic(c, done).apply { end(EndPage("Chemical Plant Act 1 cleared", "You got 10 items and 152 rings, and an emblem for clearing it.",
             listOf("Go to the Chao Garden" to {}, "Next level" to {}, "Home screen" to {}), countdown = true, reel = Reel.of(Item(ItemType.EGG, "gold egg"), config.special, 0))) } }) { it.open() }
         one("one-garden", tally, chao) {}
+        // Two screens: our own box where the game has its own, the pause menu and the saving window, all over the garden.
+        fun glass(c: Activity, hero: Hero, does: (GardenGlass, HeldCards, Bitmap) -> Unit): View {
+            val lawn = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888).also { b -> Canvas(b).run {
+                drawColor(0xFF58B040.toInt()); val p = android.graphics.Paint()
+                p.color = 0xFF78A8F0.toInt(); drawRect(0f, 0f, 960f, 150f, p); p.color = 0xFF70C850.toInt(); for (i in 0 until 12 step 2) drawRect(i * 80f, 150f, i * 80f + 80, 540f, p)
+            } }
+            val cards = HeldCards(c)
+            val g = GardenGlass(c, 16f / 9, cards.stats) {}
+            g.wear(hero); cards.wear(hero)
+            does(g, cards, lawn)
+            return android.widget.FrameLayout(c).apply { setBackgroundColor(android.graphics.Color.BLACK); addView(android.widget.ImageView(c).apply { setImageBitmap(lawn) }); addView(g) }
+        }
+        val holds = ChaoList(listOf(chao("a", "Lichi", 1000)), "a", area = 1)
+        for (hero in listOf(Hero.SHADOW, Hero.TAILS)) screen(size, "glass-held-${hero.id}") { c -> glass(c, hero) { _, cards, _ -> cards.show(holds, true); assertEquals(View.VISIBLE, cards.stats.visibility) } }
+        screen(size, "glass-pause") { c -> glass(c, Hero.SHADOW) { g, _, lawn -> g.menu(lawn, false); g.move(true); assertEquals(GardenGlass.Choice.LEAVE, g.at); g.menu(lawn, false); assertEquals("stays there", GardenGlass.Choice.LEAVE, g.at); g.move(true) } }
+        screen(size, "glass-race") { c -> glass(c, Hero.SONIC) { g, _, lawn -> g.menu(lawn, true) } }
+        screen(size, "glass-saving") { c -> glass(c, Hero.SHADOW) { g, _, lawn -> g.busy(lawn, "Saving your garden", "Keep the app open for a moment.", true) } }
         screen(size, "one-garden-held") { c ->
             val cards = HeldCards(c)
             val list = { points: Int -> ChaoList(listOf(chao("a", "Momo", points), chao("b", "Bo", 90)), "a", area = 1) }

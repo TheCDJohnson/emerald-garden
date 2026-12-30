@@ -65,6 +65,11 @@ class GardenProfile(json: String) {
     val pauseStep = chao.getInt("pauseStep")
     /** How many rows the pause menu has. The game sets it as a player opens the menu. */
     val pauseRows = chao.hex("pauseRows")
+    /** The row the player is on, and which of them quits. */
+    val pauseRow = chao.hex("pauseRow")
+    val pauseQuit = chao.getInt("pauseQuit")
+    /** While one of these bytes is not 0, the game does not pause. */
+    val pauseLocks = chao.getJSONArray("pauseLocks").let { a -> (0 until a.length()).map { java.lang.Long.decode(a.getString(it)).toInt() } }
     /** What the pause menu sets when the player quits Chao World there. */
     val saveStep = chao.getInt("saveStep")
     val race = chao.getInt("race")

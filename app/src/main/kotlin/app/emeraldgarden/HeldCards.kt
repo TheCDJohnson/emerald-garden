@@ -8,13 +8,16 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.View
 
-/** What shows over the game on a device with one screen while Sonic holds a chao: its stats at the left, its life at the right. */
+/** What shows over the game while Sonic holds a chao, in place of the game's own box: its stats at the left, and on a device with one screen its life at the right. */
 class HeldCards(context: Context) {
     private val focus = ChaoFocus()
     val stats = HeldStats(context)
     val life = HeldLife(context)
 
     init { for (v in listOf(stats, life)) v.visibility = View.GONE }
+
+    /** Takes the color of [hero]. */
+    fun wear(hero: Hero) { stats.hero = hero; life.hero = hero }
 
     /** [holding] is what the game's own box says, which comes and goes a little after the chao is picked up and put down. */
     fun show(news: ChaoList?, holding: Boolean) {
@@ -32,17 +35,21 @@ class HeldCards(context: Context) {
 
 /** A card that draws in its own units, [WIDE] by [HIGH], at whatever size it gets. */
 @SuppressLint("ViewConstructor")
-abstract class HeldCard(context: Context, private val edge: Int) : View(context), Leaning {
+abstract class HeldCard(context: Context) : View(context), Leaning {
+    var hero = Hero.SONIC
+        set(value) { if (field != value) { field = value; invalidate() } }
     protected val text = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val bar = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    init { Ui.paint(this, Ui.background, edge); isFocusable = false }
+    init { background = Slab(context, GardenGlass.GLASS, 0, shadow = false); isFocusable = false }
 
     protected abstract fun card(c: Canvas)
 
     override fun onDraw(c: Canvas) {
         c.save()
         c.scale(width / WIDE, height / HIGH)
+        bar.color = hero.color
+        c.drawRect(0f, 0f, WIDE, HEAD, bar)
         card(c)
         c.restore()
     }
@@ -77,12 +84,14 @@ abstract class HeldCard(context: Context, private val edge: Int) : View(context)
     companion object {
         const val WIDE = 196f
         const val HIGH = 244f
+        /** The colored band with the name. */
+        const val HEAD = 34f
         private const val PAD = 11f
         const val ROOM = WIDE - HIGH * Slab.SLANT - 2 * PAD - 2
     }
 }
 
-class HeldStats(context: Context) : HeldCard(context, Ui.accent) {
+class HeldStats(context: Context) : HeldCard(context) {
     private var chao: Chao? = null
     private var gained = emptyMap<ChaoStat, Int>()
 
@@ -95,27 +104,36 @@ class HeldStats(context: Context) : HeldCard(context, Ui.accent) {
 
     override fun card(c: Canvas) {
         val now = chao ?: return
-        line(c, 20f) { y -> say(c, now.name.ifEmpty { "No name yet" }, 0f, y, 18f, Ui.accent) }
+        line(c, HEAD / 2) { y -> say(c, now.name.ifEmpty { "No name yet" }, 0f, y, 20f) }
         ChaoStat.entries.forEachIndexed { i, stat ->
             val v = now.stats.getValue(stat)
-            val top = 47f + i * 40.5f
+            val top = 50f + i * 40f
             line(c, top) { y ->
                 ItemArt.stat(c, stat, 6f, y, 13f)
-                say(c, stat.label, 17f, y, 13f)
+                say(c, stat.label, 17f, y, 14f)
+                val value = say(c, "%04d".format(v.points), ROOM, y, 14f, right = true)
                 val more = gained[stat] ?: 0
-                val plus = if (more > 0) say(c, "+$more", ROOM, y, 11f, Ui.accent, right = true) + 4 else 0f
-                say(c, "%,d".format(v.points), ROOM - plus, y, 12f, Ui.dim, bold = false, right = true)
+                if (more > 0) say(c, "+$more", ROOM - value - 5, y, 11f, Ui.safe, right = true)
             }
-            line(c, top + 16) { y ->
-                say(c, "Lv ${v.level}", 0f, y, 12f, Ui.ink)
-                gauge(c, 38f, ROOM - 16, y, (v.level + v.progress / 100f) / 99f, ItemArt.color(stat))
-                say(c, v.letter, ROOM, y, 12f, Ui.dim, right = true)
+            // As in the game's own box: the level, and in ten pieces the way to the next one.
+            line(c, top + 17) { y ->
+                say(c, "Lv.%02d".format(v.level), 0f, y, 13f, Ui.accent)
+                val left = 44f
+                val wide = (ROOM - 16 - left) / 10
+                for (n in 0 until 10) {
+                    bar.color = Ui.card
+                    c.drawRect(left + n * wide, y - 4, left + (n + 1) * wide - 1.5f, y + 4, bar)
+                    val part = (v.progress / 10f - n).coerceIn(0f, 1f)
+                    bar.color = Ui.mix(hero.color, Color.WHITE, 0.25f)
+                    if (part > 0) c.drawRect(left + n * wide, y - 4, left + n * wide + (wide - 1.5f) * part, y + 4, bar)
+                }
+                say(c, v.letter, ROOM, y, 13f, right = true)
             }
         }
     }
 }
 
-class HeldLife(context: Context) : HeldCard(context, Ui.safe) {
+class HeldLife(context: Context) : HeldCard(context) {
     private var life: Life? = null
     private var time = ""
 
@@ -135,9 +153,9 @@ class HeldLife(context: Context) : HeldCard(context, Ui.safe) {
     override fun card(c: Canvas) {
         val now = life ?: return
         val child = now.stage == Stages.CHILD
-        line(c, 20f) { y -> say(c, stage(now), 0f, y, 18f, Ui.accent) }
-        line(c, 38f) { y -> gauge(c, 0f, ROOM, y, now.progress, if (child) Ui.accent else Ui.safe) }
-        line(c, 53f) { y -> say(c, if (now.stage == Stages.FOREVER) "Lives forever" else if (now.left == 0) "When it stands still" else time, 0f, y, 12f, Ui.dim, bold = false) }
+        line(c, HEAD / 2) { y -> say(c, stage(now), 0f, y, 18f) }
+        line(c, 46f) { y -> gauge(c, 0f, ROOM, y, now.progress, if (child) Ui.accent else Ui.safe) }
+        line(c, 60f) { y -> say(c, if (now.stage == Stages.FOREVER) "Lives forever" else if (now.left == 0) "When it stands still" else time, 0f, y, 12f, Ui.dim, bold = false) }
         listOf(
             Triple("Happiness", (now.happiness + 100) / 200f, Color.rgb(255, 120, 170)), Triple("Belly", now.belly, Color.rgb(255, 160, 60)),
             Triple("Energy", now.energy, Ui.accent), Triple("Health", now.health, Ui.safe),
