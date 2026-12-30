@@ -19,4 +19,8 @@ Everything for the videos is made here, from the app's own screens and an own mo
 
 The moments, the words and the order stand in `SHOTS`. `trailer/short.py` makes the upright Short from the same folder, with both screens above each other. Give it a folder of its own, because it writes the same part files.
 
+## The trailer for an update
+
+`trailer/update.py` uses the same parts for 45 seconds with straight boxes, as in the app now. `trailer/update.py music <folder>/music.wav` makes the shorter tune.
+
 No pictures, videos or game footage go into the repository.
