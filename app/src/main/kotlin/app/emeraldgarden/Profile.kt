@@ -76,6 +76,7 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** The game's short name, for lists. */
     val title: String = root.getString("title")
     val headerVersion: String = root.getString("headerVersion")
+    val sha1: String = root.optString("sha1")
 
     val gameMode = memory.hex("gameMode")
     val levelMode = memory.hex("levelMode")
@@ -160,6 +161,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     }
     /** Null when the app cannot show this game in 16:9. */
     val wide: WidePicture? = root.optJSONObject("wide")?.let(::WidePicture)
+    /** Null for a game that is not for the Game Boy Advance. These need nothing more for 16:9. */
+    val advance: AdvanceGame? = root.optJSONObject("gba")?.let(::AdvanceGame)
     /** Null for a game on a cartridge. */
     val disc: DiscChanges? = root.optJSONObject("disc")?.let(::DiscChanges)
     /** Where everyone's very first playthrough begins. */

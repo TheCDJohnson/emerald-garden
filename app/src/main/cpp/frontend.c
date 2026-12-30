@@ -39,6 +39,7 @@ static struct {
     const struct smooth_stats *(*smooth_counts)(void);
     void (*layers_setup)(const struct wide_config *);
     const struct layers *(*layers_frame)(int);
+    int wide_w, wide_h; // of wide_frame
 } core;
 
 static char dir[1024];
@@ -146,7 +147,7 @@ static void layers(struct picture *p, int which) {
     p->layers = l && (unsigned)l->width == p->w ? l->width : 0;
     if (!p->layers) return;
     const uint32_t *from[3] = {l->back, l->front, l->sprites};
-    for (int i = 0; i < 3; i++) memcpy(p->layer[i], from[i], (size_t)l->width * WIDE_H * 4);
+    for (int i = 0; i < 3; i++) memcpy(p->layer[i], from[i], (size_t)l->width * p->h * 4);
 }
 
 static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
@@ -154,12 +155,12 @@ static void video(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (w > MAX_W || h > MAX_H) return;
     const uint32_t *wide = core.wide_frame ? core.wide_frame() : NULL;
     unsigned full = w;
-    if (wide) { data = wide; full = w = WIDE_W; h = WIDE_H; pitch = WIDE_W * 4; }
-    else if (core.wide_frame && w < WIDE_W) full = WIDE_W; // not a level: black at the sides
+    if (wide) { data = wide; full = w = core.wide_w; h = core.wide_h; pitch = w * 4; }
+    else if (core.wide_frame && w < (unsigned)core.wide_w) full = core.wide_w; // not a level: black at the sides
     put(frame.flat, full, data, w, h, pitch);
     int mid_w;
     const uint32_t *mid = core.smooth_frame ? core.smooth_frame(&mid_w) : NULL;
-    between_new = mid && (unsigned)mid_w == w && h == WIDE_H;
+    between_new = mid && (unsigned)mid_w == w && h == (unsigned)core.wide_h;
     if (between_new) put(between.flat, full, mid, w, h, w * 4);
     frame.w = between.w = full;
     frame.h = between.h = h;
@@ -355,7 +356,7 @@ static unsigned line_length(void) {
 
 static void copy_picture(struct picture *to, const struct picture *from) {
     memcpy(to->flat, from->flat, (size_t)from->w * from->h * 4);
-    for (int i = 0; from->layers && i < 3; i++) memcpy(to->layer[i], from->layer[i], (size_t)from->layers * WIDE_H * 4);
+    for (int i = 0; from->layers && i < 3; i++) memcpy(to->layer[i], from->layer[i], (size_t)from->layers * from->h * 4);
     to->w = from->w;
     to->h = from->h;
     to->layers = from->layers;
@@ -490,6 +491,12 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     bool ok = load_game(&game);
     (*e)->ReleaseStringUTFChars(e, jrom, s);
     if (!ok) return (*e)->NewStringUTF(e, "The core refused this game file");
+    core.wide_w = WIDE_W;
+    core.wide_h = WIDE_H;
+    void (*wide_size)(int *, int *);
+    *(void **)&wide_size = dlsym(h, "wide_size"); // only a core for another console has it
+    if (wide_size) wide_size(&core.wide_w, &core.wide_h);
+    if (core.wide_w * core.wide_h > WIDE_W * WIDE_H) return (*e)->NewStringUTF(e, "The core draws too much");
     if (jnumbers) {
         jint n[15];
         (*e)->GetIntArrayRegion(e, jnumbers, 0, 15, n);

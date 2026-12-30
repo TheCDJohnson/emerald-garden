@@ -1,16 +1,26 @@
 package app.emeraldgarden
 
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterInputStream
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
-/** The user's own game file. Of a CD it has only the start, with [disc] and [name] in place of what a cartridge says itself. */
-class Rom(val bytes: ByteArray, disc: String? = null, name: String? = null) {
+/**
+ * The user's own game file. Of a CD or a Game Boy Advance game it has only the start, with [disc] and [name] in place of what a
+ * Genesis cartridge says itself, and [whole] is where the rest is.
+ */
+class Rom(val bytes: ByteArray, disc: String? = null, name: String? = null, private val whole: File? = null) {
     val title: String = name ?: text(0x150, 48).ifEmpty { text(0x120, 48) }
     /** Serial and revision, for example "GM 00001051-01". */
     val version: String = disc ?: text(0x180, 14)
-    val sha1: String by lazy { MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } }
+    val sha1: String by lazy {
+        val sum = MessageDigest.getInstance("SHA-1")
+        if (whole == null) sum.update(bytes) else whole.inputStream().use { input -> val part = ByteArray(1 shl 16); while (true) { val n = input.read(part); if (n < 0) break; sum.update(part, 0, n) } }
+        sum.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * This game with branches in place of codes for another emulator at [places], or itself when it has none there. Sega sold
@@ -64,23 +74,43 @@ class Rom(val bytes: ByteArray, disc: String? = null, name: String? = null) {
 
         /** Reads a plain Genesis ROM, or the first one inside a ZIP. Throws [IllegalArgumentException] with a reason. */
         fun read(input: InputStream): Rom {
-            val data = input.limited()
-            if (data.size > 4 && data[0] == 'P'.code.toByte() && data[1] == 'K'.code.toByte()) {
-                ZipInputStream(data.inputStream()).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        if (entry.isDirectory) continue
-                        val inner = zip.limited()
-                        if (isGenesis(inner)) return Rom(inner)
-                    }
-                }
-                throw IllegalArgumentException("There is no Genesis game in that ZIP.")
-            }
+            val start = input.start(4)
+            if (isZip(start)) return requireNotNull(unzip(start.inputStream() + input) { _, inner -> genesis(inner) }) { "There is no Genesis game in that ZIP." }
+            val data = (start.inputStream() + input).limited()
             require(!data.starts(0, 0x37, 0x7A, 0xBC, 0xAF) && !data.starts(0, 0x52, 0x61, 0x72, 0x21)) { "That file is packed as 7z or RAR. Unpack it first, or pack it as a ZIP." }
             require(isGenesis(data) || !data.starts(8, 0xAA, 0xBB)) { "That file is an .smd copy, which has its bytes in another order. The app needs .md, .gen or .bin." }
-            require(isGenesis(data)) { "That file is not a plain Genesis game (.md, .gen or .bin)." }
+            require(isGenesis(data)) { "That file is not a game the app knows. It needs a plain copy, as .md, .gen, .bin or .gba, or a Sonic CD disc as .chd." }
             return Rom(data)
         }
+
+        fun isZip(start: ByteArray) = start.starts(0, 'P'.code, 'K'.code)
+        /** The Genesis game in [input], or null when it is something else. */
+        fun genesis(input: InputStream): Rom? {
+            val data = ByteArrayOutputStream()
+            val part = ByteArray(65536)
+            while (data.size() <= MAX) { val n = input.read(part); if (n < 0) return data.toByteArray().takeIf(::isGenesis)?.let(::Rom); data.write(part, 0, n) }
+            return null
+        }
+        /** Gives each file in the ZIP that [input] holds to [use], with its first bytes, until one gives something back. */
+        fun <T : Any> unzip(input: InputStream, use: (ByteArray, InputStream) -> T?): T? {
+            val zip = ZipInputStream(input)
+            // Reading two streams as one closes each at its end, and there is more in the ZIP.
+            val open = object : FilterInputStream(zip) { override fun close() = Unit }
+            while (true) {
+                val entry = zip.nextEntry ?: return null
+                if (entry.isDirectory) continue
+                val start = zip.start(AdvanceGame.HEADER)
+                use(start, start.inputStream() + open)?.let { return it }
+            }
+        }
+        /** Up to [most] bytes. */
+        fun InputStream.start(most: Int): ByteArray {
+            val out = ByteArray(most)
+            var n = 0
+            while (n < most) { val more = read(out, n, most - n); if (more < 0) break; n += more }
+            return out.copyOf(n)
+        }
+        operator fun InputStream.plus(rest: InputStream): InputStream = SequenceInputStream(this, rest)
 
         private fun ByteArray.starts(at: Int, vararg bytes: Int) = size >= at + bytes.size && bytes.indices.all { this[at + it] == bytes[it].toByte() }
         private fun isGenesis(b: ByteArray) =

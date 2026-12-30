@@ -43,7 +43,7 @@ class SetupTest {
         fun said(b: ByteArray) = assertThrows(IllegalArgumentException::class.java) { Rom.read(b.inputStream()) }.message!!
         assertTrue(said(bytes(0x37, 0x7A, 0xBC, 0xAF, 0, 0)).contains("7z or RAR"))
         assertTrue(said(ByteArray(0x4200).also { it[8] = 0xAA.toByte(); it[9] = 0xBB.toByte() }).contains(".smd"))
-        assertTrue(said(ByteArray(0x4200)).contains("not a plain Genesis game"))
+        assertTrue(said(ByteArray(0x4200)).contains("not a game the app knows"))
     }
 
     @Test fun keepsTheLook() {

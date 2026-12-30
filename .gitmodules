@@ -4,3 +4,6 @@
 [submodule "third_party/dolphin"]
 	path = third_party/dolphin
 	url = https://github.com/dolphin-emu/dolphin
+[submodule "third_party/mgba"]
+	path = third_party/mgba
+	url = https://github.com/mgba-emu/mgba

@@ -70,11 +70,13 @@ class WidePicture(json: JSONObject) {
         return out
     }
 
-    private companion object {
-        const val START = 0x200
-        val ORDER = listOf("gameMode", "levelMode", "zone", "cameraX", "cameraY", "backgroundX", "backgroundY", "background2X", "layout", "blocks")
-        fun String.hexNumber() = removePrefix("0x").toInt(16)
-        fun JSONArray.texts() = (0 until length()).map(::getString)
-        fun String.hex() = filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    companion object {
+        /** How many [numbers] there are. */
+        const val NUMBERS = 15
+        private const val START = 0x200
+        private val ORDER = listOf("gameMode", "levelMode", "zone", "cameraX", "cameraY", "backgroundX", "backgroundY", "background2X", "layout", "blocks")
+        private fun String.hexNumber() = removePrefix("0x").toInt(16)
+        private fun JSONArray.texts() = (0 until length()).map(::getString)
+        private fun String.hex() = filter { it != ' ' }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     }
 }

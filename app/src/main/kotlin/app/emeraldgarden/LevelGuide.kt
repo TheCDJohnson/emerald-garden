@@ -133,6 +133,7 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
     private fun ask() {
         asked = true
         if (p.request != 0) {
+            for ((address, value) in p.choose(runner)) ram.write(address, value, 2)
             ram.write(p.request, REQUEST or (act.zone shl 8) or act.act, 2)
             // A level that runs ends when it has to load again and no lives are left.
             if (mode() == p.levelMode) { ram.write(p.lives, 0, 1); ram.write(p.restart, 1, 2) }

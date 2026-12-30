@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Plays an act in BlastEm, with the items it drops on the other screen, and offers the garden after it. */
+/** Plays an act in one of the two cores for the 2D games, with the items it drops on the other screen, and offers the garden after it. */
 class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override val prefsName = "game"
     private val prefs by lazy { getSharedPreferences(prefsName, MODE_PRIVATE) }
@@ -87,8 +87,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         arrange()
         Crash.watch(this)
         val dir = Crash.coreFolder(this)
-        val library = File(applicationInfo.nativeLibraryDir, "lib${CORE}_core.so").path
-        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, p.wide?.numbers, wide, smooth, started, p.disc?.list(wide)) }, ::onStatus, ::failed).also {
+        val library = File(applicationInfo.nativeLibraryDir, "lib${core(p)}_core.so").path
+        val advance = p.advance
+        engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (advance != null) IntArray(WidePicture.NUMBERS) else p.wide?.numbers, wide, smooth, started, advance?.lines ?: p.disc?.list(wide)) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.runner = App.runner(this)
             it.start(act, journal.attempt(act.key))
@@ -99,6 +100,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun widen(g: Game): File {
         val change = g.profile.wide
         val asked = wideFor(EXTRA_WIDE)
+        if (g.profile.advance != null) { wide = asked; narrow = 3f / 2; picture = if (wide) "16:9" else "3:2"; return g.file }
         if (g.profile.disc != null) { wide = asked && change != null; picture = if (wide) "16:9" else "4:3"; return g.file }
         if (!asked && change?.alwaysChanges != true) return g.file
         if (change == null) { picture = "4:3, the only one this game has so far"; return g.file }
@@ -336,7 +338,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val s = status ?: return
         val g = game ?: return
         reported = SystemClock.uptimeMillis()
-        Report.write(this, CORE, picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nPixels: ${if (sharp) "sharp" else "smooth"}\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
+        Report.write(this, core(g.profile), picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nPixels: ${if (sharp) "sharp" else "smooth"}\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {
@@ -367,8 +369,10 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun press() { engine?.buttons = keys or stick or glass }
 
     override val inGarden = false
+    override val threeButtons get() = game?.profile?.advance != null
     override fun onTouched(touched: Touched) {
-        glass = (if (TouchKey.JUMP in touched.keys) PAD_SOUTH else 0) or (if (TouchKey.START in touched.keys) PAD_START else 0) or
+        glass = (if (TouchKey.JUMP in touched.keys) PAD_SOUTH else 0) or (if (TouchKey.ATTACK in touched.keys) PAD_EAST else 0) or (if (TouchKey.TRICK in touched.keys) PAD_R else 0) or
+            (if (TouchKey.START in touched.keys) PAD_START else 0) or
             (if (touched.left) PAD_LEFT else 0) or (if (touched.right) PAD_RIGHT else 0) or (if (touched.up) PAD_UP else 0) or (if (touched.down) PAD_DOWN else 0)
         press()
     }
@@ -382,6 +386,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_X -> PAD_EAST
             KeyEvent.KEYCODE_BUTTON_X -> PAD_WEST
             KeyEvent.KEYCODE_BUTTON_Y -> PAD_NORTH
+            KeyEvent.KEYCODE_BUTTON_L1 -> PAD_L
+            KeyEvent.KEYCODE_BUTTON_R1 -> PAD_R
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_ENTER -> PAD_START
             KeyEvent.KEYCODE_DPAD_UP -> PAD_UP
             KeyEvent.KEYCODE_DPAD_DOWN -> PAD_DOWN
@@ -427,7 +433,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         const val EXTRA_ACT = "act"
         /** The acts the player turned down just before. */
         const val EXTRA_SKIPPED = "skipped"
-        private const val CORE = "blastem"
+        private fun core(p: Profile) = if (p.advance != null) "advance" else "blastem"
         private const val END_WAIT_MS = 800L
         private const val REPORT_EVERY_MS = 3000L
 
@@ -441,5 +447,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         private const val PAD_RIGHT = 1 shl 7
         private const val PAD_EAST = 1 shl 8
         private const val PAD_NORTH = 1 shl 9
+        private const val PAD_L = 1 shl 10
+        private const val PAD_R = 1 shl 11
     }
 }

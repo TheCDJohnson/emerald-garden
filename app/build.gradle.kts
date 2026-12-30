@@ -26,8 +26,8 @@ android {
         manifestPlaceholders["label"] = if (oldId) "Emerald Garden (old)" else "Emerald Garden"
         minSdk = 29
         targetSdk = 35
-        versionCode = 64
-        versionName = "0.64"
+        versionCode = 65
+        versionName = "0.65"
         ndk { abiFilters += abis }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.31.6" } }
@@ -45,7 +45,7 @@ android {
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs[if (signing.isEmpty) "debug" else "permanent"] } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1g" } } }
 }
 
 dependencies {

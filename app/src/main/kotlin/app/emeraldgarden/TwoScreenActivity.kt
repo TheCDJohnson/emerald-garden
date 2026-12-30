@@ -24,6 +24,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected abstract val prefsName: String
     /** The game picture is 16:9. Set before [arrange]. */
     protected var wide = false
+    /** How many times as wide as high the picture is when it is not [wide]. */
+    protected var narrow = 4f / 3
     /** The game gives 120 pictures a second. Set before [arrange]. */
     protected var smooth = false
     private var second: SecondScreen? = null
@@ -56,6 +58,8 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
     protected open fun held(context: Context): HeldCards? = null
     /** The touch controls are those of the garden, not of a level. */
     protected abstract val inGarden: Boolean
+    /** The level needs more buttons than the one to jump. */
+    protected open val threeButtons get() = false
     /** What the fingers hold on the touch controls. */
     protected abstract fun onTouched(touched: Touched)
     /** The panel came over the game, or went away again. */
@@ -80,10 +84,10 @@ abstract class TwoScreenActivity : Activity(), DisplayManager.DisplayListener {
         return SecondScreen.wide(this, if (swapped) SecondScreen.wanted(this) else null)
     }
 
-    private fun game(context: Context) = GameView(context, wide, ::onSurface, cover(context), smooth).also {
+    private fun game(context: Context) = GameView(context, if (wide) 16f / 9 else narrow, ::onSurface, cover(context), smooth).also {
         view = it
         // Over everything else on the picture.
-        it.addView(TouchPad(context, inGarden, ::onTouched).also { p -> pad = p })
+        it.addView(TouchPad(context, inGarden, threeButtons, ::onTouched).also { p -> pad = p })
     }
 
     private fun showPad() {

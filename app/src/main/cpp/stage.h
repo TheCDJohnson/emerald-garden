@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define STAGE_W 400
-#define STAGE_H 224
+#define STAGE_H 224 // of the Mega Drive. What is so many pixels large here looks as large with another console's picture
 
 // What the player chose. All 0 draws the picture as it is.
 struct stage_look {
@@ -17,7 +17,7 @@ struct stage_look {
     float much;   // from 0, flat, to 1, all of the above
 };
 
-// Three layers of w x STAGE_H pixels as in genesis/smooth.h, or only flat, which is w x h pixels in the window's order.
+// Three layers of w x h pixels as in genesis/smooth.h, or only flat, as large, in the window's order.
 struct stage_picture { const uint32_t *back, *front, *sprites, *flat; int w, h; };
 
 // All with an OpenGL ES 3 context current, on one thread. Returns NULL, or why it cannot draw.

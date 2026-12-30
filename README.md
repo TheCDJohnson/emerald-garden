@@ -136,7 +136,8 @@
   | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, **Sonic 3**, or **Sonic & Knuckles**, alone or as one file with Sonic 2 or 3 on it. With separate Sonic 3 and Sonic & Knuckles files the app puts them together into Sonic 3 & Knuckles itself. Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
-- **Sonic CD** also counts: the USA disc for the Sega CD, as a `.chd` file. No BIOS needed. This is new in 0.62
+- **Sonic CD** also counts: the USA disc for the Sega CD, as a `.chd` file. No BIOS needed
+- So do **Sonic Advance**, **Sonic Advance 2** and **Sonic Advance 3**: the original USA versions for the Game Boy Advance, as `.gba` files. These are new in 0.65
 - Your own **USA GameCube** copy of **Sonic Adventure 2: Battle**, for the Chao Garden
 
 **No game files are included. Please do not ask for or share them, here or on Discord.**
@@ -151,15 +152,13 @@ More in [how to play](app/README.md).
 
 ## Questions
 
-**Is this a recomp or a ROM hack?** Neither. It runs your own games in built-in versions of two emulators, BlastEm and Dolphin, with a new layer on top that connects them.
+**Is this a recomp or a ROM hack?** Neither. It runs your own games in built-in versions of three emulators, BlastEm, mGBA and Dolphin, with a new layer on top that connects them.
 
 **Does it work on one screen?** Yes. The game gets the whole screen, and an **Options** button in the corner opens what the second screen would show. The app finds out by itself how many screens there are.
 
-**Will there be more games?** Sonic Advance 1 to 3 are planned.
+**Can I play as Tails or Knuckles?** Yes, pick them on the main menu. Tails is in Sonic 2, Sonic 3, Sonic 3 & Knuckles and the three Sonic Advance games. Knuckles is in Sonic & Knuckles, Sonic 3 & Knuckles, Knuckles in Sonic 2 and the three Sonic Advance games. A game without your pick, such as Sonic CD, uses its own character.
 
-**Can I play as Tails or Knuckles?** Yes, pick them on the main menu. Tails is in Sonic 2, Sonic 3 and Sonic 3 & Knuckles. Knuckles is in Sonic & Knuckles, Sonic 3 & Knuckles and Knuckles in Sonic 2. A game without your pick, such as Sonic CD, uses its own character.
-
-**I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, Dolphin or PokeDaisy projects.
+**I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, mGBA, Dolphin or PokeDaisy projects.
 
 **How was it made?** With a lot of help from AI (Claude), which wrote the code and made the artwork and the menu music. The idea, the design decisions and the testing on real devices are by CD's Retro Corner.
 
@@ -177,7 +176,7 @@ Unofficial fan project, not affiliated with or endorsed by SEGA. Sonic the Hedge
 **Making your own version?** You are welcome to, under its own name and logo and with credit. [NOTICE.md](NOTICE.md) has the terms.
 
 Based on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari: the Dolphin module and the second-screen handling.
-Built with [BlastEm](https://github.com/libretro/blastem) by Michael Pavone and [Dolphin](https://github.com/dolphin-emu/dolphin) by the Dolphin Emulator Project.
+Built with [BlastEm](https://github.com/libretro/blastem) by Michael Pavone, [mGBA](https://github.com/mgba-emu/mgba) by Jeffrey Pfau and [Dolphin](https://github.com/dolphin-emu/dolphin) by the Dolphin Emulator Project.
 
 <p align="center">
   <a href="https://github.com/TheCDJohnson/emerald-garden/releases"><img src="https://img.shields.io/github/downloads/TheCDJohnson/emerald-garden/total" alt="Total downloads"></a>

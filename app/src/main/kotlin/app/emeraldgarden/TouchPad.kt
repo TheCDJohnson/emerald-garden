@@ -15,7 +15,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 enum class TouchKey(val label: String, val color: Int) {
-    JUMP("Jump", Ui.accent), START("Start", Color.WHITE), A("A", Ui.safe), B("B", Ui.red), X("X", Color.WHITE), Y("Y", Color.WHITE)
+    JUMP("Jump", Ui.accent), ATTACK("B", Ui.red), TRICK("R", Color.WHITE), START("Start", Color.WHITE), A("A", Ui.safe), B("B", Ui.red), X("X", Color.WHITE), Y("Y", Color.WHITE)
 }
 
 /** What the fingers hold. [x] and [y] are the stick, right and down, and [turn] and [tilt] the camera, all from -1 to 1. */
@@ -27,9 +27,9 @@ data class Touched(val keys: Set<TouchKey> = emptySet(), val x: Float = 0f, val 
     val down get() = y > 0 && abs(y) > abs(x) * 0.9f
 }
 
-/** Buttons on the glass, over the game. A level has a D-pad and one button to jump, the garden a stick, four buttons and the camera everywhere else. */
+/** Buttons on the glass, over the game. A level has a D-pad and one button to jump, with [three] also those of the Sonic Advance games, the garden a stick, four buttons and the camera everywhere else. */
 @SuppressLint("ViewConstructor")
-class TouchPad(context: Context, private val garden: Boolean, private val onTouched: (Touched) -> Unit) : View(context) {
+class TouchPad(context: Context, private val garden: Boolean, private val three: Boolean, private val onTouched: (Touched) -> Unit) : View(context) {
     private class Spot(val key: TouchKey, val x: Float, val y: Float, val r: Float)
     private enum class Role { STICK, KEYS, CAMERA }
     private class Finger(val role: Role, val fromX: Float, val fromY: Float, var x: Float, var y: Float)
@@ -71,7 +71,11 @@ class TouchPad(context: Context, private val garden: Boolean, private val onTouc
             val x = w - gap - r * 1.22f
             val y = h - gap - r
             listOf(Spot(TouchKey.A, x, y, r * 0.5f), Spot(TouchKey.B, x - r * 0.85f, y + r * 0.55f, r * 0.34f), Spot(TouchKey.X, x + r * 0.88f, y - r * 0.1f, r * 0.34f), Spot(TouchKey.Y, x, y - r * 0.9f, r * 0.34f), start)
-        } else listOf(Spot(TouchKey.JUMP, w - gap - r * 0.75f, h - gap - r * 0.85f, r * 0.68f), start)
+        } else {
+            val x = w - gap - r * 0.75f
+            val y = h - gap - r * 0.85f
+            listOf(Spot(TouchKey.JUMP, x, y, r * 0.68f), start) + if (three) listOf(Spot(TouchKey.ATTACK, x, y - r * 1.2f, r * 0.38f), Spot(TouchKey.TRICK, x, y - r * 2.15f, r * 0.38f)) else emptyList()
+        }
         val arm = r * 0.34f
         cross.reset()
         cross.addRoundRect(stickX - r, stickY - arm, stickX + r, stickY + arm, arm / 2, arm / 2, Path.Direction.CW)

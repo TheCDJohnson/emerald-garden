@@ -824,7 +824,7 @@ class HomeActivity : Activity() {
             if (title != null && title != titles[0]) append("  Add Sonic 3 for the rest of ${titles[0]}.")
             append("\n")
         }
-        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin or a ZIP. Sonic CD: the USA disc as a .chd. It takes a moment to copy.")
+        if (missingGames().isEmpty()) delete(length - 1, length) else append("Use your own copies, as .md, .gen, .bin, .gba or a ZIP. Sonic Advance: the USA versions. Sonic CD: the USA disc as a .chd. It takes a moment to copy.")
     }
 
     private fun state(part: Part, ready: Boolean, text: CharSequence, said: String? = null) = when {

@@ -8,21 +8,24 @@ import android.content.Intent
 import android.content.res.AssetManager
 import android.net.Uri
 import android.view.Display
+import app.emeraldgarden.Rom.Companion.plus
+import app.emeraldgarden.Rom.Companion.start
 import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Journal
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.SequenceInputStream
 
 /** What the home screen, the level and the garden share. Each of them runs in its own process, so it all lives in files. */
 object App {
     private const val CD = ".chd"
+    private const val ADVANCE = ".gba"
     private const val LITTLE = 16L shl 20
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
     private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "soniccd-segacd-usa.json", "sonic3-genesis.json",
-        "sonic3k-genesis.json", "sonicknuckles-genesis.json", "knuckles2-genesis.json")
+        "sonic3k-genesis.json", "sonicknuckles-genesis.json", "knuckles2-genesis.json",
+        "sonicadvance-gba-usa.json", "sonicadvance2-gba-usa.json", "sonicadvance3-gba-usa.json")
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
@@ -56,12 +59,12 @@ object App {
     fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
 
     /** Private copies of the games, because the core opens a game by path. Android removes them with the app. Up to version 0.20 there was one, game.md. */
-    private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && (f.name.endsWith(".md") || f.name.endsWith(CD)) }.orEmpty().toList()
+    private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && listOf(".md", CD, ADVANCE).any(f.name::endsWith) }.orEmpty().toList()
     fun hasGame(c: Context) = files(c).isNotEmpty()
 
     /** The games the player added. Leaves out what cannot be read. Takes a moment. */
     fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching {
-        val kept = if (file.name.endsWith(CD)) CdFile.read(file) else file.inputStream().use(Rom::read)
+        val kept = when { file.name.endsWith(CD) -> CdFile.read(file); file.name.endsWith(ADVANCE) -> AdvanceGame.read(file); else -> file.inputStream().use(Rom::read) }
         recognize(c.assets, kept)?.let { (p, rom) ->
             // A copy from before version 0.57 can still have the codes that [Rom.withoutCodes] takes out.
             if (rom !== kept && rom.bytes.size == kept.bytes.size) replace(file, rom.bytes)
@@ -89,26 +92,42 @@ object App {
         return Profile(json, game.bytes) to game
     }
 
-    /** Keeps a copy of the game in [input], which can be a CD. Throws [IllegalArgumentException] with a reason. */
+    /** Keeps a copy of the game in [input], which can be a CD or a ZIP. Throws [IllegalArgumentException] with a reason. */
     fun add(c: Context, input: InputStream): List<Profile> {
-        val start = ByteArray(8)
-        var n = 0
-        while (n < start.size) { val more = input.read(start, n, start.size - n); if (more < 0) break; n += more }
-        val all = SequenceInputStream(start.copyOf(n).inputStream(), input)
-        return if (CdFile.isOne(start)) addDisc(c, all) else add(c, Rom.read(all))
+        val start = input.start(AdvanceGame.HEADER)
+        val all = start.inputStream() + input
+        return when {
+            CdFile.isOne(start) -> addDisc(c, all)
+            AdvanceGame.isOne(start) -> addAdvance(c, all)
+            // The first game in it.
+            Rom.isZip(start) -> requireNotNull(Rom.unzip(all) { first, inner -> if (AdvanceGame.isOne(first)) addAdvance(c, inner) else Rom.genesis(inner)?.let { add(c, it) } }) { "There is no game for the Genesis or the Game Boy Advance in that ZIP." }
+            else -> add(c, Rom.read(all))
+        }
     }
 
     /** A CD has a few hundred MB, so it goes to the storage at once and is looked at there. */
-    private fun addDisc(c: Context, input: InputStream): List<Profile> {
-        val fresh = File(c.noBackupFilesDir, "disc.new")
+    private fun addDisc(c: Context, input: InputStream) = addLarge(c, input, CD) { file ->
+        val disc = CdFile.read(file)
+        requireNotNull(recognize(c.assets, disc)) { "This is not a disc the app knows (${disc.version}). It plays the USA version of Sonic CD." }.first
+    }
+
+    /** The app changes these games as they run, at exact places, so it takes only the very copies it knows. */
+    private fun addAdvance(c: Context, input: InputStream) = addLarge(c, input, ADVANCE) { file ->
+        val rom = AdvanceGame.read(file)
+        val (profile) = requireNotNull(recognize(c.assets, rom)) { "${rom.title} (${rom.version}) is not supported. The app plays the USA versions of Sonic Advance 1, 2 and 3." }
+        require(file.length() == profile.advance!!.size.toLong() && rom.sha1 == profile.sha1) { "This copy of ${profile.title} is not complete, or somebody changed it. The app needs the original game." }
+        profile
+    }
+
+    private fun addLarge(c: Context, input: InputStream, ending: String, look: (File) -> Profile): List<Profile> {
+        val fresh = File(c.noBackupFilesDir, "game.new")
         try {
             try { fresh.outputStream().use { input.copyTo(it, 1 shl 20) } } catch (e: IOException) {
-                require(c.noBackupFilesDir.usableSpace > LITTLE) { "There is not enough free space on this device. The app keeps its own copy of the disc." }
+                require(c.noBackupFilesDir.usableSpace > LITTLE) { "There is not enough free space on this device. The app keeps its own copy of the game." }
                 throw e
             }
-            val disc = CdFile.read(fresh)
-            val (profile) = requireNotNull(recognize(c.assets, disc)) { "This is not a disc the app knows (${disc.version}). It plays the USA version of Sonic CD." }
-            check(fresh.renameTo(File(c.noBackupFilesDir, "game-${profile.game}$CD"))) { "Could not save the game." }
+            val profile = look(fresh)
+            check(fresh.renameTo(File(c.noBackupFilesDir, "game-${profile.game}$ending"))) { "Could not save the game." }
             return listOf(profile)
         } finally { fresh.delete() }
     }

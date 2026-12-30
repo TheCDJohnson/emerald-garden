@@ -369,8 +369,8 @@ class ScreensTest {
     }
 
     @Test fun touchControls() = (sizes + single).forEach { size ->
-        for (inside in listOf(false, true)) screen(size, if (inside) "touch-garden" else "touch-level") { c ->
-            val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside) {}) }
+        for ((inside, three) in listOf(false to false, false to true, true to false)) screen(size, if (inside) "touch-garden" else if (three) "touch-advance" else "touch-level") { c ->
+            val game = android.widget.FrameLayout(c).apply { setBackgroundColor(Ui.blue); addView(TouchPad(c, inside, three) {}) }
             OneScreen(c, game, null, if (inside) null else SlotsView(c, config.slots, bar = true, onSlot = null).apply { show(slots()) }, View(c), if (inside) HeldCards(c).apply { show(ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), true) } else null, {}).apply { between = true; ready = true }
         }
     }
@@ -378,7 +378,7 @@ class ScreensTest {
     /** Two thumbs at once, one that slides, and nothing held once the controls hide. */
     @Test fun touching() = screen(Size("touching", 1920, 1080, 2.25f), "touching") { c ->
         var held = Touched()
-        fun pad(inside: Boolean) = TouchPad(c, inside) { held = it }.apply { layout(0, 0, 1920, 1080) }
+        fun pad(inside: Boolean, three: Boolean = false) = TouchPad(c, inside, three) { held = it }.apply { layout(0, 0, 1920, 1080) }
         fun send(v: View, action: Int, vararg at: Pair<Float, Float>) {
             val ids = Array(at.size) { android.view.MotionEvent.PointerProperties().apply { id = it } }
             val places = Array(at.size) { android.view.MotionEvent.PointerCoords().apply { x = at[it].first; y = at[it].second; pressure = 1f; this.size = 1f } }
@@ -397,6 +397,12 @@ class ScreensTest {
         assertTrue("slid down, past the edge", held.down && !held.right && held.y == 1f)
         send(level, android.view.MotionEvent.ACTION_POINTER_UP or second, x to y + r, 1760f to 900f)
         assertTrue(held.down && held.keys.isEmpty())
+        val advance = pad(false, three = true)
+        for ((up, key) in listOf(0f to TouchKey.JUMP, 1.2f to TouchKey.ATTACK, 2.15f to TouchKey.TRICK)) {
+            send(advance, android.view.MotionEvent.ACTION_DOWN, 1920 - 31.5f - r * 0.75f to 1080 - 31.5f - r * 0.85f - r * up)
+            assertEquals(setOf(key), held.keys)
+        }
+        advance.show(false)
         level.show(false)
         assertEquals("nothing stays held", Touched(), held)
         val garden = pad(true)
@@ -562,7 +568,7 @@ class ScreensTest {
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
-            assertTrue(find(home, "1 of 6 games, SA2B") != null)
+            assertTrue(find(home, "1 of 9 games, SA2B") != null)
             val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             assertFalse("all groups fit", sheet.canScrollVertically(1))
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
@@ -639,12 +645,17 @@ class ScreensTest {
         assertEquals("Green Hill Act 1", App.games(app).first().profile.firstAct.name)
         // A CD goes in as a .chd file, and does not get in the way of the others.
         assertThrows("another disc", IllegalArgumentException::class.java) { App.add(app, SonicCdTest.fakeDisc(listOf(1234, 5)).inputStream()) }
-        assertFalse(File(app.noBackupFilesDir, "disc.new").exists())
+        assertFalse(File(app.noBackupFilesDir, "game.new").exists())
         val cd = App.add(app, SonicCdTest.sonicCd.inputStream()).single()
         assertEquals("a cartridge can still be added", "sonic1", App.add(app, Sonic1Test.fakeRom().inputStream()).single().game)
         assertEquals(listOf("sonic1", "sonic2", "sonic3", "soniccd").toSet(), App.games(app).map { it.profile.game }.toSet())
         page("home-four-games", "Level select") {}.let { home -> assertTrue(find(home, "0 / 21") != null && find(home, "Stardust Speedway") != null) }
         page("home-four-games-setup", "Settings > Games") {}
+        val advance = listOf("ASOE", "A2NE", "B3SE").mapIndexed { i, code -> java.io.File(app.noBackupFilesDir, "game-sonicadvance${if (i == 0) "" else "${i + 1}"}.gba").apply { writeBytes(AdvanceTest.header("SONICADVANC${i + 1}", code)) } }
+        assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).map { it.profile.title }.takeLast(3))
+        page("home-advance", "Level select") {}.let { home -> assertTrue(find(home, "0 / 30") != null && find(home, "Twinkle Snow") != null) }
+        page("home-advance-setup", "Settings > Games") {}
+        advance.forEach { it.delete() }
         assertTrue(File(app.noBackupFilesDir, "game-${cd.game}.chd").delete())
         val three = page("home-three-games", "Level select") {}
         assertTrue(find(three, "0 / 19") != null && find(three, "Final Zone") != null)

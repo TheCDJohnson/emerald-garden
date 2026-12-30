@@ -5,7 +5,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 
 ## Set up
 
-1. **Game file**: your own Sonic 1 (revision 00), Sonic 2 (revision 00, 01 or 02, also the ones from Virtual Console, Sonic Classics and Sonic Classic Collection), the original Sonic 3, Sonic & Knuckles (also with Sonic 1, 2 or 3 on it, and the file with all of them from the Virtual Console), or several of them, as `.md`, `.gen`, `.bin` or a ZIP. Also Sonic CD (USA), as a `.chd`, without a BIOS. The app keeps a private copy of each.
+1. **Game file**: your own Sonic 1 (revision 00), Sonic 2 (revision 00, 01 or 02, also the ones from Virtual Console, Sonic Classics and Sonic Classic Collection), the original Sonic 3, Sonic & Knuckles (also with Sonic 1, 2 or 3 on it, and the file with all of them from the Virtual Console), or several of them, as `.md`, `.gen`, `.bin` or a ZIP. Also Sonic CD (USA), as a `.chd`, without a BIOS, and Sonic Advance 1, 2 and 3 (USA, unchanged), as `.gba` or in a ZIP. The app keeps a private copy of each.
 2. **Disc file**: your own USA GameCube copy of SA2B. It is read where it is, not copied.
 3. **Save files** (optional, without them the app makes a new save): in the file picker open Dolphin Emulator, then GC, USA, Card A, and select every SONIC2B file. A `.raw` memory card also works.
    The app copies them and only ever writes to its copies.
@@ -53,6 +53,7 @@ git clone <this repository>
 git submodule update --init
 export ANDROID_HOME=/path/to/sdk
 tools/build-blastem.sh                # about 20 minutes, once
+tools/build-advance.sh                # the core for the Sonic Advance games
 tools/build-garden.sh                 # about 30 minutes, once
 ./gradlew :haul:test :app:testReleaseUnitTest :app:assembleRelease
 ```
@@ -70,6 +71,6 @@ For the Android emulator: run both scripts with `x86_64`, then add `-Pabis=x86_6
 
 ## Licenses
 
-The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3) and [Dolphin](https://github.com/dolphin-emu/dolphin)
-(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin, and `genesis/` those to BlastEm. The garden module is
+The app is GPLv3. It includes [BlastEm](https://github.com/libretro/blastem) (GPLv3), [mGBA](https://github.com/mgba-emu/mgba) (MPL 2.0) and [Dolphin](https://github.com/dolphin-emu/dolphin)
+(GPLv2 or later), pinned in `third_party/`. `garden/patches/dolphin.patch` holds the changes to Dolphin, `genesis/` those to BlastEm, and `gba/` the core around mGBA, which itself is unchanged. The garden module is
 based on PokeDaisy by Lidor Itzhari (GPLv3).

@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define MOST_SCALE 5
+#define MOST_LINES (5 * STAGE_H) // of the picture before it goes to the window's size
 
 static const char *VERTEX =
     "#version 300 es\n"
@@ -60,7 +60,7 @@ static const char *STAGE = HEAD
     "vec4 level(vec2 p) { return any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size)) ? vec4(0.0) : texelFetch(front, ivec2(p), 0); }\n"
     "void main() {\n"
     "  size = vec2(textureSize(front, 0));\n"
-    "  vec2 p = uv * size, one = 1.0 / size;\n"
+    "  vec2 p = uv * size, one = 1.0 / size, far = one * size.y / 224.0;\n"
     "  vec4 s = texelFetch(sprites, ivec2(p), 0), f = texelFetch(front, ivec2(p), 0);\n"
     "  if (s.a > 0.1 && s.a < 0.4) { color = vec4(s.bgr, 1.0); return; }\n"
     "  bool figure = s.a > 0.4 && !(f.a > 0.9 && s.a < 0.9);\n"
@@ -69,7 +69,7 @@ static const char *STAGE = HEAD
     "                texture(edge, uv + vec2(0.0, one.y)).r - texture(edge, uv - vec2(0.0, one.y)).r);\n"
     // The light comes from the upper left. In the level's middle there are no edges, so nothing changes there.
     "  float relief = clamp(dot(e, vec2(0.5, 0.9)) * 2.2, -0.28, 0.32) * look.w;\n"
-    "  float under = texture(edge, uv - vec2(3.0, 4.0) * one).g;\n"
+    "  float under = texture(edge, uv - vec2(3.0, 4.0) * far).g;\n"
     "  if (figure) c = s.bgr;\n"
     "  else if (f.a > 0.4) { c = f.bgr * (1.0 + relief); shade -= 0.5 * under * look.z; }\n"
     "  else {\n"
@@ -90,7 +90,7 @@ static const char *STAGE = HEAD
     "    }\n"
     "    if (hit < 0.5) {\n"
     "      c = look.x > 0.0 ? texture(soft_back, uv).rgb : texelFetch(back, ivec2(p), 0).bgr;\n"
-    "      vec2 thrown = texture(wide, uv - vec2(7.0, 9.0) * one).rg;\n"
+    "      vec2 thrown = texture(wide, uv - vec2(7.0, 9.0) * far).rg;\n"
     "      shade -= look.z * min(0.55, 0.45 * thrown.r + 0.3 * thrown.g);\n"
     "    }\n"
     "  }\n"
@@ -184,14 +184,15 @@ static void textures(const GLuint *t, int n) {
 
 static void draw(void) { glDrawArrays(GL_TRIANGLES, 0, 3); }
 
-// Blurs from into t[0], w x h, as far as reach pixels of the console. swap puts red and blue in their places.
-static void soften(GLuint from, struct target *t, int w, int h, float reach, float pw, bool swap) {
+// Blurs from into t[0], w x h, as far as reach lines of a picture with STAGE_H of them, which is wide such lines wide. swap puts
+// red and blue in their places.
+static void soften(GLuint from, struct target *t, int w, int h, float reach, float wide, bool swap) {
     glUseProgram(blur);
     for (int i = 0; i < 2; i++) {
         struct target *to = t + 1 - i;
         size(to, w, h);
         textures(i ? &t[1].texture : &from, 1);
-        glUniform2f(glGetUniformLocation(blur, "way"), i ? 0 : reach / 3 / pw, i ? reach / 3 / STAGE_H : 0);
+        glUniform2f(glGetUniformLocation(blur, "way"), i ? 0 : reach / 3 / wide, i ? reach / 3 / STAGE_H : 0);
         glUniform1f(glGetUniformLocation(blur, "swap"), swap && !i);
         draw();
     }
@@ -226,28 +227,29 @@ void stage_draw(const struct stage_picture *p, const struct stage_look *look, in
     GLuint last;
     glActiveTexture(GL_TEXTURE0);
     if (p->back) {
-        const int w = p->w, h = STAGE_H;
+        const int w = p->w, h = p->h;
+        const float wide = (float)w * STAGE_H / h;
         give(0, p->back, w, h);
         give(1, p->front, w, h);
         give(2, p->sprites, w, h);
         const GLuint two[2] = {given[1], given[2]};
-        if (look->blur) soften(given[0], soft, w, h, 0.1f + (look->blur == 1 ? 1.3f : 3.2f) * look->much, w, true);
+        if (look->blur) soften(given[0], soft, w, h, 0.1f + (look->blur == 1 ? 1.3f : 3.2f) * look->much, wide, true);
         size(&edge[1], w, h);
         glUseProgram(mask);
         textures(two, 2);
         draw();
         // edge[1] is both the start and the way there, so the first blur goes through broad.
-        soften(edge[1].texture, broad, w, h, 1.4f, w, false);
+        soften(edge[1].texture, broad, w, h, 1.4f, wide, false);
         struct target t = edge[0]; edge[0] = broad[0]; broad[0] = t;
-        soften(edge[0].texture, broad, w / 2, h / 2, 4.0f, w, false);
+        soften(edge[0].texture, broad, w / 2, h / 2, 4.0f, wide, false);
         size(&full, w / 2, h / 2);
         glUseProgram(glow);
         textures(two, 2);
         draw();
-        soften(full.texture, light, w / 2, h / 2, 9.0f, w, false);
+        soften(full.texture, light, w / 2, h / 2, 9.0f, wide, false);
         // Whole numbers of screen pixels first and then to the window's size, so all of the game's pixels look the same.
-        int scale = (out_h + STAGE_H - 1) / STAGE_H;
-        scale = scale < 1 ? 1 : scale > MOST_SCALE ? MOST_SCALE : scale;
+        int scale = (out_h + h - 1) / h;
+        scale = scale < 1 ? 1 : scale > MOST_LINES / h ? MOST_LINES / h : scale;
         static struct target big;
         static GLuint owner;
         if (owner != stage) { memset(&big, 0, sizeof big); owner = stage; }

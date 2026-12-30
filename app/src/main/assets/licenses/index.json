@@ -12,6 +12,12 @@
   "file": "gpl-3.txt"
  },
  {
+  "name": "mGBA",
+  "says": "By Jeffrey Pfau. Plays the Sonic Advance games.",
+  "license": "Mozilla Public License 2.0",
+  "file": "mgba.txt"
+ },
+ {
   "name": "Dolphin",
   "says": "By the Dolphin Emulator Project. Plays the garden.",
   "license": "GNU GPL, version 2 or later",

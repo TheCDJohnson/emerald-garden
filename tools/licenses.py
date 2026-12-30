@@ -24,6 +24,7 @@ json_h = read(f"{ext}/tinygltf/tinygltf/json.hpp").split("*/")[0].strip("/* \n")
 parts = [
     ("PokeDaisy", "By Lidor Itzhari. The Dolphin module and the second screen are based on it.", GPL, None, []),
     ("BlastEm", "By Michael Pavone. Plays the Genesis games.", GPL + " or later", None, []),
+    ("mGBA", "By Jeffrey Pfau. Plays the Sonic Advance games.", "Mozilla Public License 2.0", read(f"{root}/third_party/mgba/LICENSE"), []),
     ("Dolphin", "By the Dolphin Emulator Project. Plays the garden.", "GNU GPL, version 2 or later", read(f"{dolphin}/COPYING"), []),
     ("Droid Sans", "By Google. The fonts Dolphin gives the garden.", "Apache License 2.0", read(f"{dolphin}/Data/Sys/GC/font-licenses.txt"), []),
     ("Kotlin", "By JetBrains. The app is written in it.", "Apache License 2.0", "Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors\n\n" + apache, []),
