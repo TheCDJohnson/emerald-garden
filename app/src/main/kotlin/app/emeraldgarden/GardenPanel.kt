@@ -110,6 +110,8 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(chao, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(news, 8)
             addView(LinearLayout(context).apply {
+                // Words of different sizes would push the buttons up and down.
+                isBaselineAligned = false
                 val buttons = listOfNotNull(quit to 1.45f, if (resume == null) tiny?.let { it to 1.35f } else null, more to 1.2f, resume?.let { it to 1.2f })
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })

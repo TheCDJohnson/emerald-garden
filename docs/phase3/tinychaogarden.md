@@ -34,3 +34,5 @@ A drag carries or strokes, and a tap also works on the menu, the shop and the ic
 
 Opening, saving from the garden and from inside a small game, loading again, both small games, leaving through the menu, buying fruit by touch, and a whole exchange both ways
 with a stand-in for the GameCube: reading, sending a made-up chao and rings, its arrival, the save and the next start with it.
+
+On an Android emulator, too: the garden from the main menu with two screens, saved on leaving, and then plugged into Dolphin beside a stand-in disc, with its picture on the second screen.

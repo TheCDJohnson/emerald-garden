@@ -96,6 +96,7 @@ object Ui {
     fun wide(c: Context) = c.resources.displayMetrics.run { widthPixels > heightPixels * 1.45f }
 
     fun row(c: Context, vararg views: View) = LinearLayout(c).apply {
+        isBaselineAligned = false
         views.forEachIndexed { i, v ->
             addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(c, 4) })
         }
