@@ -574,9 +574,32 @@ void retro_unload_game(void) {}
 void retro_reset(void) { core->reset(core); hook_drawer(); s = (struct state){.mode = MODE_BOOT}; picture_forget(); to_app(); }
 unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 
+// The game sets how fast the console makes sound (SOUNDBIAS), and all three double it as they start, long after the app has asked.
+// So the app always gets the same rate, and what comes faster goes there as the middle of 2, 4 or 8 samples.
+#define SOUND_RATE 0x8000
+static void pass_sound(struct mAudioBuffer *b)
+{
+    static int16_t in[2048 * 2], out[2048 * 2];
+    static int sum[2], have, each = 1;
+    int now = core->audioSampleRate(core) / SOUND_RATE;
+    if (now < 1) now = 1;
+    if (now != each) { each = now; sum[0] = sum[1] = have = 0; }
+    for (size_t n; (n = mAudioBufferRead(b, in, 2048)); ) {
+        size_t k = 0;
+        for (size_t i = 0; i < n; i++) {
+            sum[0] += in[i * 2]; sum[1] += in[i * 2 + 1];
+            if (++have < each) continue;
+            out[k * 2] = sum[0] / each; out[k * 2 + 1] = sum[1] / each;
+            k++;
+            sum[0] = sum[1] = have = 0;
+        }
+        if (k) give_sound(out, k);
+    }
+}
+
 void retro_get_system_av_info(struct retro_system_av_info *i)
 {
-    *i = (struct retro_system_av_info){{SCREEN_W, SCREEN_H, ADV_W, SCREEN_H, 3.0f / 2}, {(double)GBA_ARM7TDMI_FREQUENCY / VIDEO_TOTAL_LENGTH, core->audioSampleRate(core)}};
+    *i = (struct retro_system_av_info){{SCREEN_W, SCREEN_H, ADV_W, SCREEN_H, 3.0f / 2}, {(double)GBA_ARM7TDMI_FREQUENCY / VIDEO_TOTAL_LENGTH, SOUND_RATE}};
 }
 
 void retro_run(void)
@@ -596,9 +619,7 @@ void retro_run(void)
     to_app();
     if (hidden()) memset(real, 0, sizeof real);
     give_picture(real, SCREEN_W, SCREEN_H, SCREEN_W * 4);
-    struct mAudioBuffer *b = core->getAudioBuffer(core);
-    static int16_t sound[4096 * 2];
-    for (size_t n; (n = mAudioBufferRead(b, sound, 4096)); ) give_sound(sound, n);
+    pass_sound(core->getAudioBuffer(core));
 }
 
 size_t retro_serialize_size(void) { return core->stateSize(core) + sizeof s; }

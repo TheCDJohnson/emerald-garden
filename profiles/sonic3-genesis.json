@@ -43,6 +43,7 @@
       "gameMode": "0xF600", "levelMode": "0x0C", "zone": "0xFE10", "cameraX": "0xEE80", "cameraY": "0xEE84",
       "backgroundX": "0xEE8C", "backgroundY": "0xEE90", "background2X": "0xEE8C", "layout": "0x8000", "blocks": "0x9000", "rings": "0x6BC", "rowMask": "0xEEAE"
     },
+    "hidden": { "act": "0x0101", "rightOf": "0x4380", "above": "0x0380", "why": "the lower end of the shaft after the boss of Hydrocity Act 2, which begins just beside the console's last screen. Found in the map of the user's own Sonic 3" },
     "backgroundFollowsIn": [],
     "patches": [
       {"name": "score", "find": "0640 008F 323C 0108", "length": 8, "code": "3238 EE80 0C41 0028 6302 7228 4441 0641 008F D041 323C 0108 4E75", "why": "puts score, time and rings in the corner of the wide picture"},

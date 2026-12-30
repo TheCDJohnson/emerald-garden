@@ -117,6 +117,7 @@ class ScreensTest {
         screen(size, "tiny-garden-linked") { c -> inside(c, false).apply {
             link(true); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1)); assertTrue("turns to it by itself", inTiny)
             link(false); link(true); assertTrue(inTiny) } }
+        screen(size, "tiny-garden-left") { c -> inside(c, false).apply { press(this, "Tiny garden"); assertTrue(inTiny); leaveTiny(); assertFalse("save and exit closes it", inTiny) } }
         screen(size, "tiny-garden-one") { c -> inside(c, true).apply { link(true); assertFalse(inTiny); press(this, "Settings") } }
         for (buttons in listOf(true, false)) screen(size, "tiny-alone-${if (buttons) "touch" else "pad"}") { c -> android.widget.FrameLayout(c).apply {
             addView(Backdrop(c, Ui.green, moves = false)); addView(TinyPanel(c, buttons, TinyPanel.HINT, "Save and quit") {}.apply { setPadding(16, 16, 16, 16); view.show(TinyStand.picture()) }) } }
@@ -684,6 +685,29 @@ class ScreensTest {
         assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).map { it.profile.title }.takeLast(3))
         page("home-advance", "Level select") {}.let { home -> assertTrue(find(home, "0 / 30") != null && find(home, "Twinkle Snow") != null) }
         page("home-advance-setup", "Settings > Games") {}
+        page("settings-games-shine", "Settings > Games") {}.let { home ->
+            val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            val uri = android.net.Uri.parse("content://test/${size.name}.md")
+            org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStream(uri, java.io.ByteArrayInputStream(Sonic1Test.fakeRom()))
+            HomeActivity::class.java.getDeclaredMethod("onActivityResult", Int::class.java, Int::class.java, android.content.Intent::class.java).apply { isAccessible = true }
+                .invoke(home, 1 + Part.GAMES.ordinal, Activity.RESULT_OK, android.content.Intent().setData(uri))
+            fun marks() = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "Sonic 1", View.FIND_VIEWS_WITH_TEXT) }.filter { it.isShown }
+                .flatMap { v -> ((v as TextView).text as? android.text.Spanned)?.let { it.getSpans(0, it.length, ShineSpan::class.java).toList() }.orEmpty() }
+            val until = System.currentTimeMillis() + 5000
+            while (marks().isEmpty() && System.currentTimeMillis() < until) { if (looper.isIdle) Thread.sleep(5) else looper.runOneTask() }
+            assertEquals(1, marks().size)
+            // Frames move the clock here, so go on one by one.
+            val then = android.os.SystemClock.uptimeMillis() + 700
+            while (android.os.SystemClock.uptimeMillis() < then) if (looper.isIdle) looper.idleFor(java.time.Duration.ofMillis(5)) else looper.runOneTask()
+            assertEquals("it still shines", 1, marks().size)
+            // Not with check(), which waits until everything stands still.
+            val content = home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            android.graphics.Bitmap.createBitmap(size.width, size.height, android.graphics.Bitmap.Config.ARGB_8888).also { content.draw(android.graphics.Canvas(it)) }
+                .let { b -> File("build/screens/settings-games-shine-${size.name}.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+            looper.idleFor(java.time.Duration.ofSeconds(3))
+            assertEquals("it ends", 0, marks().size)
+            assertTrue(find(home, "Sonic 1 \u2713") != null)
+        }
         advance.forEach { it.delete() }
         assertTrue(File(app.noBackupFilesDir, "game-${cd.game}.chd").delete())
         val three = page("home-three-games", "Level select") {}

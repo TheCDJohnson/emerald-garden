@@ -1,10 +1,12 @@
 #include "picture.h"
 #include "../genesis/smooth.h"
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define FAR 40          // pixels a thing moves at most in one picture. What moves further jumps.
 #define UNLIKE 600      // pixels of 38400 that may differ from the console's picture
+#define LOOK_AT 4       // one line of so many is compared, others in the next picture
 #define SEMI 1
 #define NONE 0xFFFF
 #define OBJ 4           // a layer's number: 0 to 3 the backgrounds, then the sprites and what is behind everything
@@ -120,6 +122,16 @@ static void text(const struct scene *s, const struct scene *w, int half, int bg,
         if (at >= 0x10000) { do out[i++] = 0; while (++x & 7 && i < width); continue; }
         const uint8_t *row = vram + at;
         int pal = full ? 0 : t >> 8 & 0xF0;
+        if (!full && !(x & 7) && i + 8 <= width) { // a whole tile, as nearly all are
+            uint32_t v;
+            memcpy(&v, row, 4);
+            x += 8;
+            if (!v) memset(out + i, 0, 16);
+            else if (t & 0x400) for (int k = 0; k < 8; k++) { int c = v >> (28 - k * 4) & 15; out[i + k] = c ? c | pal : 0; }
+            else for (int k = 0; k < 8; k++) { int c = v >> k * 4 & 15; out[i + k] = c ? c | pal : 0; }
+            i += 8;
+            continue;
+        }
         do {
             int f = (x & 7) ^ (t & 0x400 ? 7 : 0);
             int c = full ? row[f] : row[f >> 1] >> (f & 1) * 4 & 15;
@@ -198,13 +210,14 @@ static void list(struct scene *s, const uint16_t *oam, const struct picture_numb
 
 struct dots { uint16_t color[ADV_W]; uint8_t prio[ADV_W], how[ADV_W], hud[ADV_W], ring[ADV_W], window[ADV_W]; };
 
-static void sprites(const struct scene *s, int half, int y, int width, int left, bool hud_too, struct dots *d)
+// Returns whether there are any.
+static bool sprites(const struct scene *s, int half, int y, int width, int left, bool hud_too, struct dots *d)
 {
     const struct picture_line *l = s->line + y;
     memset(d->color, 0, width * 2);
     memset(d->window, 0, width);
-    if (!(l->dispcnt & 0x1000)) return;
-    bool one = l->dispcnt & 0x40, bitmap = (l->dispcnt & 7) > 2;
+    if (!(l->dispcnt & 0x1000)) return false;
+    bool some = false, one = l->dispcnt & 0x40, bitmap = (l->dispcnt & 7) > 2;
     for (int i = 0; i < s->sprites; i++) {
         const struct picture_sprite *p = s->sprite + i;
         int top = p->y - (half ? p->dy / 2 : 0);
@@ -212,6 +225,7 @@ static void sprites(const struct scene *s, int half, int y, int width, int left,
         int x = p->x - (half ? p->dx / 2 : 0) + left;
         if (hud_too && p->hud) x = p->x + (p->hud == 1 ? 0 : p->hud == 2 ? (width - SCREEN_W) / 2 : width - SCREEN_W);
         if (x >= width || x + p->w <= 0) continue;
+        some = true;
         bool full = p->a0 & 0x2000;
         int tile = p->a2 & 0x3FF, prio = p->a2 >> 10 & 3, pal = full ? 0 : p->a2 >> 8 & 0xF0, mode = p->a0 >> 10 & 3;
         if (bitmap && tile < 512) continue;
@@ -242,6 +256,7 @@ static void sprites(const struct scene *s, int half, int y, int width, int left,
             d->ring[px] = p->ring;
         }
     }
+    return some;
 }
 
 // In the console's own window. An edge at the edge of its screen goes on to the sides.
@@ -253,88 +268,187 @@ static bool inside(int at, int from, int to, int end)
     return (at >= from || !from) && (at < to || to == end);
 }
 
+// The three parts of a color stand 10 bits apart for this, so that all of them go through at once.
+#define EACH(v) ((uint32_t)(v) | (uint32_t)(v) << 10 | (uint32_t)(v) << 20)
+static uint32_t apart_of(uint32_t c) { return (c & 31) | (c & 31 << 5) << 5 | (c & 31 << 10) << 10; }
 static uint32_t mix(uint16_t a, uint16_t b, int ea, int eb)
 {
-    int out = 0;
-    for (int i = 0; i < 15; i += 5) { int v = ((a >> i & 31) * ea + (b >> i & 31) * eb) >> 4; out |= (v > 31 ? 31 : v) << i; }
-    return picture_color(out);
+    uint32_t v = (apart_of(a) * ea + apart_of(b) * eb) >> 4 & EACH(63), over = v & EACH(32);
+    v = (v | (over - (over >> 5))) & EACH(31);
+    v = v << 3 | (v >> 2 & EACH(7));
+    return (v & 255) << 16 | (v >> 2 & 0xFF00) | (v >> 20 & 255);
 }
 
 static uint32_t shade(uint16_t c, int how, int by) { return how == 2 ? mix(c, 0x7FFF, 16 - by, by) : how == 3 ? mix(c, 0, 16 - by, 0) : picture_color(c); }
 
-static void draw(const struct scene *s, const struct scene *w, int half, int width, int left, bool hud, uint32_t *to, uint32_t (*layer)[ADV_W * SCREEN_H])
+// What lies in front and right behind it, and the same picture in three: what is far away, the level with all that is in front
+// of its map, and the sprites. Of each the color's number and the layer it is from.
+struct pile { uint16_t top[ADV_W], next[ADV_W], far[ADV_W], front[ADV_W], sprite[ADV_W], top_is[ADV_W], next_is[ADV_W], far_is[ADV_W], front_is[ADV_W], seen[ADV_W]; };
+
+// Puts one more layer on it. These loops are plain so that the compiler can do 8 pixels at a time.
+static void put(struct pile *restrict p, const uint16_t *restrict c, int is, bool level, bool layers, int width)
 {
-    static uint16_t bg[4][ADV_W];
-    static struct dots d;
-    for (int y = 0; y < SCREEN_H; y++) {
-        const struct picture_line *l = s->line + y;
-        const uint16_t *pal = s->palette[l->palette];
-        uint32_t *out = to + y * width, *lb = layer ? layer[0] + y * width : NULL, *lf = layer ? layer[1] + y * width : NULL, *ls = layer ? layer[2] + y * width : NULL;
-        int mode = l->dispcnt & 7, order[4], n = 0;
-        bool level[4] = {0};
-        if (l->dispcnt & 0x80) { for (int i = 0; i < width; i++) { out[i] = 0xF8F8F8; if (layer) { lb[i] = out[i]; lf[i] = ls[i] = 0; } } continue; }
-        for (int p = 0; p < 4; p++) for (int b = 0; b < 4; b++) {
-            if (!(l->dispcnt & 0x100 << b) || (l->bgcnt[b] & 3) != p || (mode == 1 && b == 3) || (mode == 2 && b < 2)) continue;
-            if (mode == 0 || (mode == 1 && b < 2)) text(s, w, half, b, y, width, left, bg[b]); else turned(s, w, half, b, y, width, left, bg[b]);
-            level[b] = map_of(s, l, b) != NULL;
-            order[n++] = b;
-        }
-        sprites(s, half, y, width, left, hud, &d);
-        bool windows = l->dispcnt & 0xE000, in0 = false, in1 = false;
+    for (int i = 0; i < width; i++) {
+        uint16_t on = c[i] ? 0xFFFF : 0;
+        p->next[i] = (p->top[i] & on) | (p->next[i] & ~on); p->next_is[i] = (p->top_is[i] & on) | (p->next_is[i] & ~on);
+        p->top[i] = (c[i] & on) | (p->top[i] & ~on); p->top_is[i] = (is & on) | (p->top_is[i] & ~on);
+    }
+    if (!layers) return;
+    if (is == OBJ) { for (int i = 0; i < width; i++) p->sprite[i] = c[i] ? c[i] : p->sprite[i]; return; }
+    if (level) for (int i = 0; i < width; i++) p->seen[i] |= c[i] ? 0xFFFF : 0;
+    for (int i = 0; i < width; i++) {
+        uint16_t on = c[i] ? 0xFFFF : 0, near = on & p->seen[i], away = on & ~p->seen[i];
+        p->front[i] = (c[i] & near) | (p->front[i] & ~near); p->front_is[i] = (is & near) | (p->front_is[i] & ~near);
+        p->far[i] = (c[i] & away) | (p->far[i] & ~away); p->far_is[i] = (is & away) | (p->far_is[i] & ~away);
+        p->sprite[i] &= ~near;
+    }
+}
+
+// The palette, darker or lighter, as many lines in a row need it.
+struct shaded { int palette, effect, by; uint32_t rgb[512]; };
+
+static void draw_line(const struct scene *s, const struct scene *w, int half, int y, int width, int left, bool hud, const uint32_t *rgb, struct shaded *shaded, uint32_t *to, uint32_t (*layer)[ADV_W * SCREEN_H])
+{
+    uint16_t bg[4][ADV_W], shown[ADV_W];
+    uint8_t on[ADV_W];
+    struct dots d;
+    struct pile pile;
+    const struct picture_line *l = s->line + y;
+    const uint16_t *pal = s->palette[l->palette];
+    uint32_t *restrict out = to + y * width, *restrict lb = layer ? layer[0] + y * width : NULL, *restrict lf = layer ? layer[1] + y * width : NULL, *restrict ls = layer ? layer[2] + y * width : NULL;
+    int mode = l->dispcnt & 7, order[4], n = 0;
+    bool level[4] = {0};
+    if (l->dispcnt & 0x80) { for (int i = 0; i < width; i++) { out[i] = 0xF8F8F8; if (layer) { lb[i] = out[i]; lf[i] = ls[i] = 0; } } return; }
+    for (int p = 0; p < 4; p++) for (int b = 0; b < 4; b++) {
+        if (!(l->dispcnt & 0x100 << b) || (l->bgcnt[b] & 3) != p || (mode == 1 && b == 3) || (mode == 2 && b < 2)) continue;
+        if (mode == 0 || (mode == 1 && b < 2)) text(s, w, half, b, y, width, left, bg[b]); else turned(s, w, half, b, y, width, left, bg[b]);
+        level[b] = map_of(s, l, b) != NULL;
+        order[n++] = b;
+    }
+    bool some = sprites(s, half, y, width, left, hud, &d);
+    bool windows = l->dispcnt & 0xE000, in0 = false, in1 = false;
+    if (windows) {
         if (l->dispcnt & 0x2000) in0 = inside(y, l->win_v[0] >> 8, l->win_v[0] & 255, SCREEN_H);
         if (l->dispcnt & 0x4000) in1 = inside(y, l->win_v[1] >> 8, l->win_v[1] & 255, SCREEN_H);
-        int effect = l->blend >> 6 & 3, ea = l->alpha & 31, eb = l->alpha >> 8 & 31, by = l->bright & 31;
-        ea = ea > 16 ? 16 : ea; eb = eb > 16 ? 16 : eb; by = by > 16 ? 16 : by;
         for (int i = 0; i < width; i++) {
-            int on = 0x3F, x = i - left;
-            if (windows) {
-                if (in0 && inside(x, l->win_h[0] >> 8, l->win_h[0] & 255, SCREEN_W)) on = l->win_in & 63;
-                else if (in1 && inside(x, l->win_h[1] >> 8, l->win_h[1] & 255, SCREEN_W)) on = l->win_in >> 8 & 63;
-                else if (l->dispcnt & 0x8000 && d.window[i]) on = l->win_out >> 8 & 63;
-                else on = l->win_out & 63;
-                if (hud && d.color[i] && d.hud[i]) on |= 0x10;
-            }
-            int found[6], color[6], k = 0;
-            bool sp = d.color[i] && on & 0x10;
-            for (int j = 0; j < n; j++) {
-                int b = order[j];
-                if (sp && d.prio[i] <= (l->bgcnt[b] & 3)) { found[k] = OBJ; color[k++] = d.color[i]; sp = false; }
-                if (bg[b][i] && on >> b & 1) { found[k] = b; color[k++] = bg[b][i]; }
-            }
-            if (sp) { found[k] = OBJ; color[k++] = d.color[i]; }
-            found[k] = BACKDROP; color[k++] = 0;
-            uint32_t c = 0;
-            int first = found[0], how = 0;
-            bool semi = first == OBJ && d.how[i] == SEMI, second = k > 1 && l->blend >> (8 + found[1]) & 1;
-            if (semi && second) c = mix(pal[color[0]], pal[color[1]], ea, eb);
+            int x = i - left;
+            if (in0 && inside(x, l->win_h[0] >> 8, l->win_h[0] & 255, SCREEN_W)) on[i] = l->win_in & 63;
+            else if (in1 && inside(x, l->win_h[1] >> 8, l->win_h[1] & 255, SCREEN_W)) on[i] = l->win_in >> 8 & 63;
+            else if (l->dispcnt & 0x8000 && d.window[i]) on[i] = l->win_out >> 8 & 63;
+            else on[i] = l->win_out & 63;
+            if (hud && d.color[i] && d.hud[i]) on[i] |= 0x10;
+        }
+        for (int j = 0; j < n; j++) for (int i = 0; i < width; i++) if (!(on[i] >> order[j] & 1)) bg[order[j]][i] = 0;
+        for (int i = 0; i < width; i++) if (!(on[i] & 0x10)) d.color[i] = 0;
+    }
+    memset(&pile, 0, sizeof pile);
+    for (int i = 0; i < width; i++) pile.top_is[i] = pile.far_is[i] = BACKDROP;
+    // From the back to the front. Of two with the same number a sprite is in front of a background, and a background of a later one.
+    for (int p = 3, j = n - 1; p >= 0; p--) {
+        for (; j >= 0 && (l->bgcnt[order[j]] & 3) == p; j--) put(&pile, bg[order[j]], order[j], level[order[j]], layer, width);
+        if (!some) continue;
+        for (int i = 0; i < width; i++) shown[i] = d.prio[i] == p ? d.color[i] : 0;
+        put(&pile, shown, OBJ, false, layer, width);
+    }
+    int effect = l->blend >> 6 & 3, ea = l->alpha & 31, eb = l->alpha >> 8 & 31, by = l->bright & 31;
+    ea = ea > 16 ? 16 : ea; eb = eb > 16 ? 16 : eb; by = by > 16 ? 16 : by;
+    bool semi = false;
+    for (int i = 0; some && i < width; i++) semi |= d.how[i] == SEMI && d.color[i];
+    if (!semi && (!effect || !(l->blend & 63))) { // nothing shines through and nothing is darker: the colors as they are
+        for (int i = 0; i < width; i++) out[i] = rgb[pile.top[i]];
+        for (int i = 0; layer && i < width; i++) lb[i] = rgb[pile.far[i]];
+        for (int i = 0; layer && i < width; i++) lf[i] = pile.front[i] ? rgb[pile.front[i]] | (uint32_t)LAYER_LOW << 24 : 0;
+    } else {
+        if (effect > 1 && (shaded->palette != l->palette || shaded->effect != effect || shaded->by != by)) {
+            for (int i = 0; i < 512; i++) shaded->rgb[i] = shade(pal[i], effect, by);
+            shaded->palette = l->palette; shaded->effect = effect; shaded->by = by;
+        }
+        for (int i = 0; i < width; i++) {
+            int first = pile.top_is[i], over = windows ? on[i] : 0x3F;
+            bool second = first != BACKDROP && l->blend >> (8 + pile.next_is[i]) & 1;
+            uint32_t c;
+            if (first == OBJ && d.how[i] == SEMI && second) c = mix(pal[pile.top[i]], pal[pile.next[i]], ea, eb);
             else {
-                if (on & 0x20 && l->blend >> first & 1) how = effect;
-                if (how == 1) c = second ? mix(pal[color[0]], pal[color[1]], ea, eb) : picture_color(pal[color[0]]);
-                else c = shade(pal[color[0]], how, by);
+                int how = over & 0x20 && l->blend >> first & 1 ? effect : 0;
+                if (how == 1) c = second ? mix(pal[pile.top[i]], pal[pile.next[i]], ea, eb) : rgb[pile.top[i]];
+                else c = how ? shaded->rgb[pile.top[i]] : rgb[pile.top[i]];
             }
             out[i] = c;
             if (!layer) continue;
-            // The same in three: what is far away, the level with all that is in front of its map, and the sprites.
-            int far = -1, front = -1, spr = -1, last = -1;
-            for (int j = 0; j < k; j++) if (found[j] < 4 && level[found[j]]) last = j;
-            for (int j = 0; j < k; j++) {
-                if (found[j] == OBJ) spr = j;
-                else if (found[j] < 4 && (level[found[j]] || j < last)) { if (front < 0) front = j; }
-                else if (far < 0) far = j;
-            }
-            uint32_t part[3];
-            int which[3] = {far, front, spr};
-            for (int j = 0; j < 3; j++) {
-                int at = which[j];
-                if (at < 0) part[j] = 0;
-                else if (!at) part[j] = c;
-                else part[j] = shade(pal[color[at]], on & 0x20 && effect > 1 && l->blend >> found[at] & 1 ? effect : 0, by);
-            }
-            lb[i] = part[0] & 0xFFFFFF;
-            lf[i] = front < 0 ? 0 : (part[1] & 0xFFFFFF) | (uint32_t)LAYER_LOW << 24;
-            ls[i] = spr < 0 || (front >= 0 && front < spr) ? 0 : (part[2] & 0xFFFFFF) | (uint32_t)(d.hud[i] ? LAYER_HUD : LAYER_HIGH - d.ring[i] * LAYER_RING) << 24;
+            const uint16_t color[2] = {pile.far[i], pile.front[i]}, is[2] = {pile.far_is[i], pile.front_is[i]};
+            uint32_t part[2];
+            for (int j = 0; j < 2; j++) part[j] = (is[j] == first ? c : over & 0x20 && effect > 1 && l->blend >> is[j] & 1 ? shaded->rgb[color[j]] : rgb[color[j]]) & 0xFFFFFF;
+            lb[i] = part[0];
+            lf[i] = pile.front[i] ? part[1] | (uint32_t)LAYER_LOW << 24 : 0;
         }
     }
+    if (!layer) return;
+    if (!some) { memset(ls, 0, width * 4); return; }
+    for (int i = 0; i < width; i++) {
+        if (!pile.sprite[i]) { ls[i] = 0; continue; }
+        uint32_t c = pile.top_is[i] == OBJ ? out[i] : (windows ? on[i] : 0x3F) & 0x20 && effect > 1 && l->blend >> OBJ & 1 ? shade(pal[pile.sprite[i]], effect, by) : rgb[pile.sprite[i]];
+        ls[i] = (c & 0xFFFFFF) | (uint32_t)(d.hud[i] ? LAYER_HUD : LAYER_HIGH - d.ring[i] * LAYER_RING) << 24;
+    }
+}
+
+// A picture to draw. every: only one line of so many, beginning with the line first.
+struct job { const struct scene *s, *w; int half, width, left; bool hud; uint32_t *to; uint32_t (*layer)[ADV_W * SCREEN_H]; int first, every; };
+
+static void draw_part(const struct job *j, int from, int to)
+{
+    uint32_t rgb[512];
+    struct shaded shaded = {.palette = -1};
+    int have = -1;
+    for (int y = from + j->first; y < to; y += j->every) {
+        int palette = j->s->line[y].palette;
+        if (palette != have) { for (int i = 0; i < 512; i++) rgb[i] = picture_color(j->s->palette[palette][i]); have = palette; }
+        draw_line(j->s, j->w, j->half, y, j->width, j->left, j->hud, rgb, &shaded, j->to, j->layer);
+    }
+}
+
+// The pictures are drawn in strips, by this thread and by two others, because a small processor is too slow with one.
+#define STRIP 16 // lines, a multiple of LOOK_AT
+#define STRIPS (SCREEN_H / STRIP)
+#define HELPERS 2
+static struct job jobs[2];
+static int job_n, strip_next, strips_left;
+static pthread_mutex_t job_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t job_more = PTHREAD_COND_INITIALIZER, job_done = PTHREAD_COND_INITIALIZER;
+
+// With the lock held. Returns when nobody has to begin a strip any more.
+static void draw_strips(void)
+{
+    while (strip_next < job_n * STRIPS) {
+        int i = strip_next++;
+        pthread_mutex_unlock(&job_lock);
+        draw_part(jobs + i / STRIPS, i % STRIPS * STRIP, (i % STRIPS + 1) * STRIP);
+        pthread_mutex_lock(&job_lock);
+        if (!--strips_left) pthread_cond_signal(&job_done);
+    }
+}
+
+static void *helper(void *arg)
+{
+    (void)arg;
+    pthread_mutex_lock(&job_lock);
+    while (true) { draw_strips(); pthread_cond_wait(&job_more, &job_lock); }
+    return NULL;
+}
+
+static void draw_jobs(int n)
+{
+    static bool started;
+    if (!started) {
+        started = true;
+        // Without helpers it only takes longer.
+        for (int i = 0; i < HELPERS; i++) { pthread_t t; if (!pthread_create(&t, NULL, helper, NULL)) pthread_detach(t); }
+    }
+    pthread_mutex_lock(&job_lock);
+    job_n = n; strip_next = 0; strips_left = n * STRIPS;
+    pthread_cond_broadcast(&job_more);
+    draw_strips();
+    while (strips_left) pthread_cond_wait(&job_done, &job_lock);
+    pthread_mutex_unlock(&job_lock);
 }
 
 // Finds where every sprite was one picture ago, by its looks and its place. (cx, cy) is how far the level moved on the screen.
@@ -407,22 +521,27 @@ void picture_finish(const uint8_t *v, const uint16_t *oam, const uint32_t *real,
             if (s->left > m->x) s->left = m->x < 0 ? 0 : m->x;
         }
     }
-    draw(s, s, 0, SCREEN_W, 0, false, check, NULL);
-    int unlike = 0;
-    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) unlike += differs(check[i], real[i]);
+    static unsigned turn;
+    int first = turn++ % LOOK_AT, unlike = 0;
+    jobs[0] = (struct job){s, s, 0, SCREEN_W, 0, false, check, NULL, first, LOOK_AT};
+    draw_part(jobs, 0, SCREEN_H);
+    for (int y = first; y < SCREEN_H; y += LOOK_AT) for (int i = y * SCREEN_W; i < (y + 1) * SCREEN_W; i++) unlike += LOOK_AT * differs(check[i], real[i]);
     picture_last_unlike = unlike;
     if (unlike > UNLIKE) { picture_count.unlike++; return; }
     s->ok = true;
-    draw(s, s, 0, width, s->left, true, whole, picture_layers ? part[0] : NULL);
+    int cx = 0, cy = 0;
+    bool cut = !before->ok || before->level != s->level;
+    for (int i = 0; i < 2; i++) if (map[i].map) { cx = before->map[i].x - map[i].x; cy = before->map[i].y - map[i].y; break; }
+    cut |= abs(cx) > FAR || abs(cy) > FAR;
+    bool mid = picture_smooth && !cut;
+    if (mid) match(s, before, cx, cy);
+    jobs[0] = (struct job){s, s, 0, width, s->left, true, whole, picture_layers ? part[0] : NULL, 0, 1};
+    if (mid) jobs[1] = (struct job){s, before, 1, width, s->left - (s->left - before->left) / 2, true, middle, picture_layers ? part[1] : NULL, 0, 1};
+    draw_jobs(mid ? 2 : 1);
     whole_ok = picture_wide;
     if (picture_layers) apart[0] = (struct layers3){part[0][0], part[0][1], part[0][2], width};
     if (!picture_smooth) return;
-    if (!before->ok || before->level != s->level) { picture_count.cut++; return; }
-    int cx = 0, cy = 0;
-    for (int i = 0; i < 2; i++) if (map[i].map) { cx = before->map[i].x - map[i].x; cy = before->map[i].y - map[i].y; break; }
-    if (abs(cx) > FAR || abs(cy) > FAR) { picture_count.cut++; return; }
-    match(s, before, cx, cy);
-    draw(s, before, 1, width, s->left - (s->left - before->left) / 2, true, middle, picture_layers ? part[1] : NULL);
+    if (!mid) { picture_count.cut++; return; }
     if (picture_layers) apart[1] = (struct layers3){part[1][0], part[1][1], part[1][2], width};
     middle_w = width;
     picture_count.made++;

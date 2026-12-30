@@ -47,6 +47,8 @@ object Dolphin {
     @JvmStatic external fun tinySave()
     /** The game and the tiny garden are talking to each other. */
     @JvmStatic external fun tinyLinked(): Boolean
+    /** How often the player chose "Save & Exit" in the tiny garden, which has saved then. */
+    @JvmStatic external fun tinyLeft(): Int
     /** Copies its picture and gives the number of that, or 0 when there is none. */
     @JvmStatic external fun tinyPicture(picture: android.graphics.Bitmap): Int
 

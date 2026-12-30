@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.text.SpannableString
-import android.text.style.ImageSpan
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -216,7 +215,7 @@ class TinyView(context: Context, private val buttons: Boolean) : View(context) {
 @SuppressLint("ViewConstructor")
 class TinyPanel(context: Context, buttons: Boolean, hint: String, out: String, onOut: () -> Unit) : LinearLayout(context) {
     val view = TinyView(context, buttons)
-    private val text = Ui.text(context, hint, 14f, Ui.dim)
+    private val text = Ui.text(context, hint, 15f, Ui.ink)
     private val usual = hint
 
     init {
@@ -224,23 +223,39 @@ class TinyPanel(context: Context, buttons: Boolean, hint: String, out: String, o
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         val exit = Ui.button(context, out, true, onOut)
         below(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.slab(context) { below(text, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            addView(exit, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 8) })
+            isBaselineAligned = false
+            // As tall as the button without its shadow, with the words in the middle.
+            addView(text.apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = Slab(context, Ui.background, 0, shadow = false)
+                val side = Ui.dp(context, 12)
+                setPadding(side, Ui.dp(context, 6), side, Ui.dp(context, 6))
+            }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { bottomMargin = Ui.dp(context, 3) })
+            addView(exit, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply { marginStart = Ui.dp(context, 8) })
         }, 6)
     }
 
     /** Something to say in place of the hint, or null. */
     fun tell(news: String?) { text.text = news ?: usual }
 
+    /** A picture before a word, at the middle of its capitals. It leaves the line as tall as the word, so that the word stands where it does on other buttons. */
+    private class Icon(private val picture: android.graphics.drawable.Drawable, private val tall: Int, private val gap: Int) : android.text.style.ReplacementSpan() {
+        private val wide = tall * 46 / 31
+        override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int { fm?.let(paint::getFontMetricsInt); return wide + gap }
+        override fun draw(c: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+            val capital = android.graphics.Rect().also { paint.getTextBounds("T", 0, 1, it) }
+            val up = y + capital.exactCenterY().toInt() - tall / 2
+            picture.setBounds(x.toInt(), up, x.toInt() + wide, up + tall)
+            picture.draw(c)
+        }
+    }
+
     companion object {
-        const val HINT = "Tap to move the hand and to pet or carry your chao. The two icons at the top right are games."
+        const val HINT = "Tap to move the hand, pet or carry. The two icons at the top right are games."
         /** The button that leads here, with its little picture. */
         fun button(context: Context, onClick: () -> Unit) = Ui.button(context, "", onClick = onClick).apply {
-            textSize = 13f
             isAllCaps = false
-            val size = Ui.dp(context, 20)
-            text = SpannableString("   TINY GARDEN").apply { setSpan(ImageSpan(context.getDrawable(R.drawable.tiny)!!.apply { setBounds(0, size / 8, size * 46 / 31, size + size / 8) }, ImageSpan.ALIGN_CENTER), 0, 1, 0) }
+            text = SpannableString(" TINY GARDEN").apply { setSpan(Icon(context.getDrawable(R.drawable.tiny)!!, Ui.dp(context, 20), Ui.dp(context, 8)), 0, 1, 0) }
             contentDescription = "Tiny garden"
             maxLines = 1
         }

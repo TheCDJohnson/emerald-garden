@@ -36,3 +36,7 @@ Opening, saving from the garden and from inside a small game, loading again, bot
 with a stand-in for the GameCube: reading, sending a made-up chao and rings, its arrival, the save and the next start with it.
 
 On an Android emulator, too: the garden from the main menu with two screens, saved on leaving, and then plugged into Dolphin beside a stand-in disc, with its picture on the second screen.
+
+## Save & Exit beside the big garden
+
+The garden's own "Save & Exit" saves and then starts the tiny garden again, so that the link to the big one keeps working. The app counts these exits (`Dolphin.tinyLeft`) and closes the window.

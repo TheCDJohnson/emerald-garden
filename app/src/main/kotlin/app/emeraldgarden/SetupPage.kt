@@ -62,6 +62,9 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         show()
     }
 
+    /** Draws the check marks again. */
+    fun again() = found.invalidate()
+
     fun start() { at = 0; show() }
 
     private fun go(to: Int) {

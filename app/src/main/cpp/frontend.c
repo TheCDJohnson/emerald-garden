@@ -498,10 +498,10 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     if (wide_size) wide_size(&core.wide_w, &core.wide_h);
     if (core.wide_w * core.wide_h > WIDE_W * WIDE_H) return (*e)->NewStringUTF(e, "The core draws too much");
     if (jnumbers) {
-        jint n[15];
-        (*e)->GetIntArrayRegion(e, jnumbers, 0, 15, n);
+        jint n[18];
+        (*e)->GetIntArrayRegion(e, jnumbers, 0, 18, n);
         if ((*e)->ExceptionCheck(e)) return NULL;
-        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14]};
+        numbers = (struct wide_config){core.memory(RETRO_MEMORY_SYSTEM_RAM), n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14], n[15], n[16], n[17]};
         *(void **)&core.layers_setup = dlsym(h, "layers_setup");
         *(void **)&core.layers_frame = dlsym(h, "layers_frame");
     }

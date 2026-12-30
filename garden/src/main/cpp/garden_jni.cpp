@@ -224,6 +224,7 @@ struct Tiny
   std::atomic<int> touch{TINY_NO_TOUCH};
   std::atomic<unsigned> finger_keys{0};
   std::atomic<bool> linked{false};
+  std::atomic<int> left{0};  // how often the player chose "Save & Exit"
   std::atomic<bool> save_now{false};
   std::mutex picture_lock;
   u32 picture[TINY_WIDTH * TINY_HEIGHT]{};
@@ -277,9 +278,10 @@ extern "C" void EmeraldGarden_TinyTurn(mCore* core)
   s_tiny.linked = tiny_linked(core, &s_tiny.numbers);
   if (s_tiny.save_now.exchange(false))
     tiny_save(core, &s_tiny.numbers);
-  // "Save & Exit" would lead to the cartridge's own menu. Here the garden stays on.
+  // "Save & Exit" would lead to the cartridge's own menu. Here the garden starts again, for the link, and the app puts it away.
   if (tiny_left(core, &s_tiny.numbers))
   {
+    ++s_tiny.left;
     core->reset(core);
     tiny_enter(core, &s_tiny.numbers);
   }
@@ -528,6 +530,8 @@ JNIEXPORT void JNICALL FN(tinyKeys)(JNIEnv*, jclass, jint keys, jint touch)
 JNIEXPORT void JNICALL FN(tinySave)(JNIEnv*, jclass) { s_tiny.save_now = true; }
 
 JNIEXPORT jboolean JNICALL FN(tinyLinked)(JNIEnv*, jclass) { return s_tiny.linked; }
+
+JNIEXPORT jint JNICALL FN(tinyLeft)(JNIEnv*, jclass) { return s_tiny.left; }
 
 // Copies the picture and gives its number, 0 before the first one.
 JNIEXPORT jint JNICALL FN(tinyPicture)(JNIEnv* env, jclass, jobject bitmap)

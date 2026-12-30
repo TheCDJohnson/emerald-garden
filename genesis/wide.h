@@ -19,6 +19,8 @@ struct wide_config {
     uint16_t big_chunks;           // 1 for the map of Sonic 1, which is made of pieces of 256 x 256 pixels instead of 128 x 128, and 2 for that of Sonic CD
     uint32_t mirrored;             // one bit per zone whose background is one picture as wide as the console's screen, with nothing beside it
     uint16_t rings;                // the first of the RING_TILES pictures of a ring in video memory, or 0. Only for the light in the 2.5D look
+    // A piece of the level that only the sides would show, in one act (zone and act, or 0 for none): from this place to the right and above that line.
+    uint16_t hide_in, hide_right_of, hide_above;
 };
 
 void wide_setup(const struct wide_config *config);

@@ -78,7 +78,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val look = page()
     private val end = page()
     private val tinyPage = page().apply { val pad = Ui.dp(context, 8); setPadding(pad, pad, pad, pad) }
-    private val tinyPanel = TinyPanel(context, true, if (actions.resume == null) "The level goes on. At its end the tiny garden saves by itself." else "The level waits. Select or this button leads back to it.", "Back to the level") { turn(level) }
+    private val tinyPanel = TinyPanel(context, true, if (actions.resume == null) "The level goes on. This saves by itself at the end." else "The level waits. Select or this button leads back to it.", "Back to the level") { turn(level) }
     private val tinyButton = TinyPanel.button(context, ::openTiny)
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)

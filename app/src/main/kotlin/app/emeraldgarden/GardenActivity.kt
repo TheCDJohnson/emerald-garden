@@ -71,6 +71,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private val tinyPictures by lazy { List(3) { Tiny.picture() } }
     private var tinyShown = 0
     private var tinyCount = 0
+    private var tinyLeft = 0
     private var tinyPad = 0
     private var tinyGlass = 0
     private var tinyTouch = Tiny.NO_TOUCH
@@ -311,6 +312,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** Takes over each new picture while somebody sees it. */
     private fun drawTiny(@Suppress("UNUSED_PARAMETER") time: Long) {
         if (isDestroyed || !running) return
+        // It has saved by now, and goes on out of sight for the link.
+        val left = Dolphin.tinyLeft()
+        if (left != tinyLeft) { tinyLeft = left; log("save and exit in the tiny garden"); panel?.leaveTiny() }
         val seen = tinyViews.filter { it.isShown }
         if (seen.isNotEmpty()) {
             val picture = tinyPictures[tinyCount % 3]

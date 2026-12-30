@@ -69,7 +69,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val items = Ui.text(context, "", 14f, Ui.ink)
     private val quit = Ui.button(context, "Quit", actions.resume == null) { actions.quit() }
     private val more = Ui.button(context, "Settings") { turn(settings) }
-    private val tiny = actions.tiny?.let { door -> TinyPanel.button(context) { door.closed?.let { tell -> android.widget.Toast.makeText(context, tell, android.widget.Toast.LENGTH_LONG).show() } ?: turn(tinyPage) }.apply { textSize = 12f; setPadding(Ui.dp(context, 7), paddingTop, Ui.dp(context, 7), paddingBottom) } }
+    private val tiny = actions.tiny?.let { door -> TinyPanel.button(context) { door.closed?.let { tell -> android.widget.Toast.makeText(context, tell, android.widget.Toast.LENGTH_LONG).show() } ?: turn(tinyPage) } }
     private val tinyPanel = TinyPanel(context, true, TINY, "Back") { turn(visit) }
     private val touch = Ui.button(context, "") { actions.touch = !actions.touch; showTouch() }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
@@ -112,7 +112,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             addView(LinearLayout(context).apply {
                 // Words of different sizes would push the buttons up and down.
                 isBaselineAligned = false
-                val buttons = listOfNotNull(quit to 1.45f, if (resume == null) tiny?.let { it to 1.35f } else null, more to 1.2f, resume?.let { it to 1.2f })
+                val buttons = listOfNotNull(quit to 1.45f, if (resume == null) tiny?.let { it to 1.65f } else null, more to if (resume == null && tiny != null) 1.1f else 1.2f, resume?.let { it to 1.2f })
                 buttons.forEachIndexed { i, (view, weight) ->
                     addView(view, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight).apply { if (i > 0) marginStart = gap })
                 }
@@ -204,9 +204,12 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     fun link(on: Boolean) {
         if (on == linked) return
         linked = on
-        tinyPanel.tell(if (on) "Connected. Choose what to send or take in the big garden." else null)
+        tinyPanel.tell(if (on) "Connected. Pick what to send or take in the big garden." else null)
         if (on && resume == null && !locked && visit.visibility == VISIBLE) turn(tinyPage)
     }
+
+    /** The player chose "Save & Exit" in the tiny garden. */
+    fun leaveTiny() { if (inTiny) turn(visit) }
 
     /** What came of [GardenActions.care]. */
     fun cared(text: String, good: Boolean) = chaoPage.tell(text, good)
@@ -240,6 +243,6 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     }
 
     private companion object {
-        const val TINY = "Stand on the big garden's Chao machine to send a chao here or to take one back. It uses controller port 2."
+        const val TINY = "To move a chao, stand on the Chao machine in the big garden's lobby."
     }
 }

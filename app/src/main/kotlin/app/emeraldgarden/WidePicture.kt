@@ -11,7 +11,8 @@ class WidePicture(json: JSONObject) {
     /** The numbers of wide_config in genesis/wide.h, in its order. */
     val numbers: IntArray = json.getJSONObject("memory").let { m ->
         fun zones(name: String) = json.optJSONArray(name)?.texts().orEmpty().fold(0) { bits, zone -> bits or (1 shl zone.removePrefix("0x").toInt(16)) }
-        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones("backgroundFollowsIn") + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + m.optInt("bigChunks", if (m.optBoolean("bigChunks")) 1 else 0) + zones("backgroundMirroredIn") + m.optString("rings").ifEmpty { "0" }.hexNumber()
+        IntArray(ORDER.size) { m.getString(ORDER[it]).hexNumber() } + zones("backgroundFollowsIn") + m.optString("rowMask").ifEmpty { "0" }.hexNumber() + m.optInt("bigChunks", if (m.optBoolean("bigChunks")) 1 else 0) + zones("backgroundMirroredIn") + m.optString("rings").ifEmpty { "0" }.hexNumber() +
+            listOf("act", "rightOf", "above").map { json.optJSONObject("hidden")?.getString(it)?.hexNumber() ?: 0 }
     }
     private val size = json.optString("gameSize").ifEmpty { "0" }.hexNumber()
     /** Unused space in the game for new code, as its start and end. Without it, new code goes after the end of the game. */
@@ -72,7 +73,7 @@ class WidePicture(json: JSONObject) {
 
     companion object {
         /** How many [numbers] there are. */
-        const val NUMBERS = 15
+        const val NUMBERS = 18
         private const val START = 0x200
         private val ORDER = listOf("gameMode", "levelMode", "zone", "cameraX", "cameraY", "backgroundX", "backgroundY", "background2X", "layout", "blocks")
         private fun String.hexNumber() = removePrefix("0x").toInt(16)

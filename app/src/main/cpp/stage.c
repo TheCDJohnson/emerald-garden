@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#define ADVANCE_H 160 // lines of a Sonic Advance game
 #define MOST_LINES (5 * STAGE_H) // of the picture before it goes to the window's size
 
 static const char *VERTEX =
@@ -36,8 +37,10 @@ static const char *MASK = HEAD
     "void main() { float s = texture(sprites, uv).a, f = texture(front, uv).a; color = vec4(step(0.4, f), s > 0.4 && !(f > 0.9 && s < 0.9) ? 1.0 : 0.0, 0.0, 1.0); }\n";
 
 // What gives light: the yellow of the rings, which the core marks (LAYER_RING in genesis/smooth.h).
+// The Sonic Advance games have bright skies, on which that light is a white fog, and it would flicker as their rings turn. There
+// every pixel of a ring counts the same (calm), and STAGE only puts a little gold around it.
 static const char *GLOW = HEAD
-    "uniform sampler2D front, sprites;\n"
+    "uniform sampler2D front, sprites; uniform float calm;\n"
     "vec3 lit(vec4 c) {\n"
     "  vec3 v = c.bgr; float most = max(v.r, max(v.g, v.b)), least = min(v.r, min(v.g, v.b));\n"
     "  return v * smoothstep(0.5, 0.62, dot(v, vec3(0.35, 0.5, 0.15))) * smoothstep(0.55, 0.8, most - least) * smoothstep(0.86, 0.98, v.r / max(v.g, 0.01));\n"
@@ -48,13 +51,14 @@ static const char *GLOW = HEAD
     "    ivec2 at = ivec2(uv * s - 0.5) + ivec2(i & 1, i >> 1);\n"
     "    vec4 a = texelFetch(sprites, at, 0), b = texelFetch(front, at, 0);\n"
     "    bool ring = abs(a.a * 255.0 - 140.0) < 2.0 && b.a <= 0.9 || abs(a.a * 255.0 - 243.0) < 2.0;\n"
-    "    if (ring) sum += lit(a) * smoothstep(0.75, 0.9, a.g / max(a.b, 0.01));\n"
+    "    if (ring) sum += calm > 0.5 ? vec3(1.0, 0.72, 0.16) : lit(a) * smoothstep(0.75, 0.9, a.g / max(a.b, 0.01));\n"
     "  }\n"
     "  color = vec4(sum * 0.25, 1.0);\n"
     "}\n";
 
 static const char *STAGE = HEAD
     "uniform sampler2D back, soft_back, front, sprites, edge, wide, glow;\n"
+    "uniform float calm;\n"
     "uniform vec4 look;\n" // blur, depth, shadows, light
     "vec2 size;\n"
     "vec4 level(vec2 p) { return any(lessThan(p, vec2(0.0))) || any(greaterThanEqual(p, size)) ? vec4(0.0) : texelFetch(front, ivec2(p), 0); }\n"
@@ -96,7 +100,7 @@ static const char *STAGE = HEAD
     "  }\n"
     "  c *= shade;\n"
     "  vec3 g = texture(glow, uv).rgb * look.w;\n"
-    "  c = c * (1.0 - 0.1 * look.w + g * 5.0) + g * 0.9;\n"
+    "  c = calm > 0.5 ? c + (1.0 - c) * g * (figure ? 0.25 : 0.8) : c * (1.0 - 0.1 * look.w + g * 5.0) + g * 0.9;\n"
     "  color = vec4(c, 1.0);\n"
     "}\n";
 
@@ -243,10 +247,12 @@ void stage_draw(const struct stage_picture *p, const struct stage_look *look, in
         struct target t = edge[0]; edge[0] = broad[0]; broad[0] = t;
         soften(edge[0].texture, broad, w / 2, h / 2, 4.0f, wide, false);
         size(&full, w / 2, h / 2);
+        const float calm = h == ADVANCE_H;
         glUseProgram(glow);
+        glUniform1f(glGetUniformLocation(glow, "calm"), calm);
         textures(two, 2);
         draw();
-        soften(full.texture, light, w / 2, h / 2, 9.0f, wide, false);
+        soften(full.texture, light, w / 2, h / 2, calm > 0 ? 11.0f : 9.0f, wide, false);
         // Whole numbers of screen pixels first and then to the window's size, so all of the game's pixels look the same.
         int scale = (out_h + h - 1) / h;
         scale = scale < 1 ? 1 : scale > MOST_LINES / h ? MOST_LINES / h : scale;
@@ -257,6 +263,7 @@ void stage_draw(const struct stage_picture *p, const struct stage_look *look, in
         glUseProgram(stage);
         const GLuint all[7] = {given[0], look->blur ? soft[0].texture : given[0], given[1], given[2], edge[0].texture, broad[0].texture, light[0].texture};
         textures(all, 7);
+        glUniform1f(glGetUniformLocation(stage, "calm"), calm);
         glUniform4f(glGetUniformLocation(stage, "look"), look->blur > 0, (look->depth == 0 ? 0 : look->depth == 1 ? 0.07f : 0.14f) * look->much, look->shadows ? look->much : 0, look->light ? look->much : 0);
         draw();
         last = big.texture;

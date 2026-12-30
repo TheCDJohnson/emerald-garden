@@ -57,6 +57,7 @@ static uint32_t wide_big(int x, int y, int plane) { return wide_ram8(wide.layout
 static uint32_t wide_map(int x, int y, int plane)
 {
     uint32_t chunk;
+    if (wide.hide_in && !plane && x >= wide.hide_right_of && y < wide.hide_above && wide_ram16(wide.zone_at) == wide.hide_in) return 0;
     if (wide.big_chunks) {
         // They count from 1, and 0 is empty. The highest bit marks a loop.
         chunk = wide_big(x, y, plane);
