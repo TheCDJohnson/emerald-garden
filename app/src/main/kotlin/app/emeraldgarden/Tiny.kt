@@ -75,7 +75,7 @@ object Tiny {
     }
 }
 
-/** How a level and the Chao Garden let the player into the tiny one. */
+/** How the Chao Garden lets the player into the tiny one. */
 interface TinyDoor {
     /** Why it does not open, or null. */
     val closed: String? get() = null
@@ -91,7 +91,7 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
     @Volatile private var running = false
     @Volatile private var touched = Tiny.NO_TOUCH
     @Volatile private var glass = 0
-    /** What the controller holds, if it is not busy with a level. */
+    /** What the controller holds. */
     @Volatile var pad = 0
     val open get() = worker != null
     override val closed get() = if (cartridge == null) MISSING else null

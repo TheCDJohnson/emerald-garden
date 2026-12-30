@@ -202,8 +202,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun onStatus(s: LevelStatus) {
         val changed = s.phase != status?.phase
-        // It saves and quits here, long before the real garden opens.
-        if (changed && s.phase != LevelPhase.PLAYING && s.phase != LevelPhase.STARTING) panel?.leaveTiny()
         status = s
         panel?.show(s)
         playable = s.phase == LevelPhase.PLAYING
@@ -259,7 +257,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     /** With one screen the panel lies over the game, so the level waits. */
     private val waits get() = menuOpen && end == null
     override fun onMenu(open: Boolean) {
-        if (!open && one != null) panel?.leaveTiny()
         keys = 0
         stick = 0
         engine?.buttons = 0
@@ -306,7 +303,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun toGarden() {
         if (isFinishing) return
-        tiny.close()
         countdown = null
         engine?.running = false
         App.garden(this)
@@ -334,7 +330,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun redraw() { if (draw(stage)) { if (waits) renew = true else view?.renew() } }
     private fun draw(s: Stage) = Core.effects(sharp, s.on, s.blur, s.depth, s.shadows, s.light)
     override fun lockItem(slot: Int) { engine?.lock(slot) }
-    override val tiny: TinyPlayer by lazy { TinyPlayer(TinyCartridge.of(this), sound = false) { panel?.leaveTiny() } }
     override var swapScreens: (() -> Unit)? = null
     override var resume: (() -> Unit)? = null
     override fun home() { countdown = null; finish() }
@@ -361,8 +356,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         main.removeCallbacks(countRate)
         countdown = null
         engine?.running = false
-        panel?.leaveTiny()
-        tiny.close()
         keys = 0
         stick = 0
         engine?.buttons = 0
@@ -386,13 +379,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override val menu get() = panel
 
-    /** On one screen the controller plays in the tiny garden while that is open. */
-    private val tinyHasPad get() = menuOpen && end == null && panel?.inTiny == true
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (end == null && select(event)) return true
-        val tinyKey = if (tinyHasPad) Tiny.key(event.keyCode) else 0
-        if (tinyKey != 0) { tiny.pad = if (event.action == KeyEvent.ACTION_DOWN) tiny.pad or tinyKey else tiny.pad and tinyKey.inv(); return true }
         val bit = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> PAD_SOUTH
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_X -> PAD_EAST
@@ -428,7 +416,6 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(event)
-        if (tinyHasPad) { tinyStick(event)?.let { tiny.pad = tiny.pad and (Tiny.LEFT or Tiny.RIGHT or Tiny.UP or Tiny.DOWN).inv() or it }; return true }
         if (menuOpen) return super.dispatchGenericMotionEvent(event)
         val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
         val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)

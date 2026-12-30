@@ -219,6 +219,9 @@ class ChaoTest {
         chao(1, "Bo")
         hold(record(1))
         assertEquals("Bo", reader.read().let { n -> n.all.first { it.id == n.held }.name })
+        assertEquals("the one he feeds", "Momo", reader.read(shown = record(0)).let { n -> n.all.first { it.id == n.held }.name })
+        assertTrue(reader.isRecord(record(1)))
+        for (no in listOf(0, record(1) + 4, record(0) - 0x800)) assertFalse(reader.isRecord(no))
         // A fruit, or nothing at all.
         hold(0x80123456.toInt())
         assertNull(reader.read().held)

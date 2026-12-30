@@ -2,7 +2,6 @@ package app.emeraldgarden
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,7 +18,8 @@ class HeldBoxTest {
     private val player = 0x80A00000.toInt()
     private val chao = 0x80A10000.toInt()
     private val chaoWork = 0x80A20000.toInt()
-    private val record = 0x81390000.toInt()
+    /** The first chao's, see ChaoTest. */
+    private val record = bss + 0x3E80 + 0xA64
 
     init {
         ram.write(p.moduleBss, bss, 4)
@@ -39,42 +39,53 @@ class HeldBoxTest {
     private fun game() = put(work + b.x, x() + 0.04f * (Float.fromBits(ram.i32(work + b.goalX)) - x()))
 
     @Test fun comesAndGoesWithTheGamesOwn() {
-        assertFalse(box.onField(true))
+        assertEquals(0, box.onField(true))
         hold(true)
-        assertFalse("picked up, but the game's box is not there yet", box.onField(true))
+        assertEquals("picked up, but the game's box is not there yet", 0, box.onField(true))
         open(record)
-        assertTrue(box.onField(true))
+        assertEquals(record, box.onField(true))
         repeat(200) { frame ->
             // The game wants it on the other side of Sonic.
             if (frame == 100) put(work + b.goalX, 520f)
             game()
-            assertTrue(box.onField(true))
+            assertEquals(record, box.onField(true))
             assertTrue("out of the picture, with its 160 of width", x() < -100)
         }
         // The game closes it when the camera looks away, but Sonic still holds the chao.
-        close(); assertTrue(box.onField(true))
-        hold(false); assertFalse(box.onField(true))
+        close(); assertEquals(record, box.onField(true))
+        hold(false); assertEquals(0, box.onField(true))
         assertEquals(emptyList<String>(), log)
     }
 
+    /** Sonic gives something to a chao that he does not hold: the game opens the box and closes it a while after. */
+    @Test fun aChaoThatEats() {
+        val other = record + 0x800
+        open(other, 520f)
+        assertEquals(other, box.onField(true)); assertEquals(HeldBox.AWAY, x())
+        game(); assertEquals(other, box.onField(true)); assertTrue(x() < -100)
+        close(); assertEquals(0, box.onField(true))
+        // And to one after he picked up another.
+        hold(true); open(record); assertEquals(record, box.onField(true))
+        open(other); assertEquals(other, box.onField(true))
+        close(); assertEquals("back to the one in his hands", record, box.onField(true))
+    }
+
     @Test fun leavesOtherBoxesAlone() {
-        open(record + 0x800, 520f)
-        assertFalse("a chao on the ground that eats", box.onField(true))
-        hold(true)
-        assertFalse(box.onField(true))
+        open(record + 0x7F0, 520f)
+        assertEquals("not a chao of the garden", 0, box.onField(true))
         assertEquals(520f, x())
     }
 
-    @Test fun twoScreensKeepTheGamesBox() {
+    @Test fun withoutCardsTheGameKeepsItsBox() {
         hold(true); open(record)
-        assertFalse(box.onField(false)); assertEquals(120f, x())
-        assertTrue(box.onField(true)); assertEquals(HeldBox.AWAY, x())
-        assertFalse("a second screen came", box.onField(false)); assertEquals(120f, x())
+        assertEquals(0, box.onField(false)); assertEquals(120f, x())
+        assertEquals(record, box.onField(true)); assertEquals(HeldBox.AWAY, x())
+        assertEquals(0, box.onField(false)); assertEquals(120f, x())
     }
 
     @Test fun writesNothingWhenItIsNotTheBox() {
         hold(true); open(record, y = 3f)
-        assertFalse(box.onField(true)); assertEquals(120f, x())
+        assertEquals(0, box.onField(true)); assertEquals(120f, x())
         assertEquals(1, log.size)
     }
 }

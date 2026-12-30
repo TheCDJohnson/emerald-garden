@@ -12,11 +12,10 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The corner of a screen: the player's rings, and their emblems next to the garden's sprout. */
+/** The corner of a screen: the player's rings, and their emblems. */
 @SuppressLint("ViewConstructor")
 class Tally(context: Context) : LinearLayout(context) {
     private val rings: TextView = Ui.text(context, "0", 18f, Ui.ink, true)
@@ -24,14 +23,16 @@ class Tally(context: Context) : LinearLayout(context) {
 
     init {
         gravity = Gravity.CENTER_VERTICAL
-        count(object : View(context) {
-            override fun onDraw(c: Canvas) = ItemArt.ring(c, width / 2f, height / 2f, width / 2f)
-        }, 20, rings)
-        count(ImageView(context).apply { setImageResource(R.drawable.sprout) }, 28, emblems, 12)
+        // Both signs fill the same square.
+        count("ring", rings, 0)
+        count("emblem", emblems, 12)
     }
 
-    private fun count(icon: View, size: Int, number: TextView, before: Int = 0) {
-        addView(icon, LayoutParams(Ui.dp(context, size), Ui.dp(context, size)).apply { marginStart = Ui.dp(context, before) })
+    private fun count(sign: String, number: TextView, before: Int) {
+        val icon = object : View(context) {
+            override fun onDraw(c: Canvas) = Picture.of("sign:$sign")!!.draw(c, width / 2f, height / 2f, width.toFloat())
+        }
+        addView(icon, LayoutParams(Ui.dp(context, 22), Ui.dp(context, 22)).apply { marginStart = Ui.dp(context, before) })
         addView(number, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 5) })
     }
 

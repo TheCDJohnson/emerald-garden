@@ -138,10 +138,11 @@ class ChaoList(
 
 /** Reads the chao from the game's memory, and writes nothing but a new name and what the chao settings change. Use it while the game stands still. */
 class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
-    fun read(area: Int = 0, minutes: Float = ChaoClock.USUAL): ChaoList {
+    /** [shown] is the record of a chao that counts as the one in Sonic's hands while he holds none, for he gives it something. */
+    fun read(area: Int = 0, minutes: Float = ChaoClock.USUAL, shown: Int = 0): ChaoList {
         val b = p.bought
         val first = first()
-        val held = held()
+        val held = if (shown != 0) shown else held()
         val all = ArrayList<Chao>()
         var inHand: String? = null
         for (i in 0 until b.chaoCount) {
@@ -153,6 +154,9 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
         }
         return ChaoList(all, inHand, area = area, minutes = minutes)
     }
+
+    /** Whether a chao can have its record there. */
+    fun isRecord(at: Int) = (at - first()).let { it >= 0 && it % p.bought.chaoStride == 0 && it / p.bought.chaoStride < p.bought.chaoCount }
 
     /** The record of the first place. */
     private fun first(): Int {

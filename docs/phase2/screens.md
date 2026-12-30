@@ -27,10 +27,10 @@ Dolphin. The menu tune is original too. `tools/music/menu.py` computes it from n
 
 ## Item icons
 
-The 21 animals, the crystals, everything from the prize machine, the ring, the stamina heart and the ten character badges are original drawings in one
+The 21 animals, the crystals, everything from the prize machine, the ring, the stamina heart and the emblem are original drawings in one
 file, `app/src/main/resources/pictures.txt`: bold flat shapes with a white edge. `Picture.kt` draws them and `ItemArt.kt` finds the one for an item. Every
-picture is scaled so that its longer side fills its place. A character has a badge with a symbol and the name below it, not a face. The emblem is a sprout
-(`sprout.xml`). Nothing is traced or taken from a game. Pictures of all of them are `animals.png` and `items.png` in `app/build/screens`
+picture is scaled so that its longer side fills its place. A character has the first letter of the name on a colored tile, not a face. The emblem is a sprout on an
+emerald, also as `sprout.xml`. Nothing is traced or taken from a game. Pictures of all of them are `animals.png` and `items.png` in `app/build/screens`
 after the tests. Each crystal keeps the sign of its stat, so color is not the only difference. The game shows both mushrooms alike. Here the better
 one sparkles.
 
@@ -124,6 +124,8 @@ button is smaller than 48 dp. The pictures are in `app/build/screens`. It uses R
 
 `GardenGlass` lies over the garden's picture, a little see-through and in the color of the character. The game's own windows are not drawn over, they never show:
 
-- **Stats of the chao in hand**: `HeldBox` keeps the game's box beside the picture, on one screen and on two.
+- **Stats of a chao**, in hand or while it takes what Sonic gives it: `HeldBox` keeps the game's box beside the picture, on one screen and on two.
+- **What B does**, at the top right: `ActionPrompt` empties the game's list of actions, so that the game finds no word and draws nothing, and shows the game's own word on our strip.
+  It puts the list back outside the garden.
 - **Pause**: when the game would open its menu (`GardenGuide.mayPause`), the app stops Dolphin instead and shows its own. In a race, "Leave the race" goes through the game's own menu under the last picture of the garden.
 - **Saving**: the last picture of the garden stays, with our window on it, until the game has written its files. If the game does not finish, the picture goes away so the player can see what it asks.

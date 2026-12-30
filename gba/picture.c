@@ -175,6 +175,41 @@ static bool sprite_of(struct picture_sprite *p, uint16_t a0, uint16_t a1, uint16
     return true;
 }
 
+// A banner across the console's screen is a row of sprites that ends there, while this picture goes on. So the row goes on too,
+// with the tiles it repeats. The new pieces stand next to the old ones in the list, for the first ones lie in front.
+static void go_on(struct scene *s)
+{
+    int room = EXTRA_ROWS;
+    for (int i = 0; i < s->sprites;) {
+        const struct picture_sprite first = s->sprite[i];
+        int n = 1, w = first.w;
+        while (i + n < s->sprites && w == 32) {
+            const struct picture_sprite *p = s->sprite + i + n;
+            if (p->a0 != first.a0 || (p->a1 ^ first.a1) & 0xF000 || (p->a2 ^ first.a2) & 0xFC00 || p->x != first.x + n * w) break;
+            n++;
+        }
+        int end = first.x + n * w, turn = 1, at = i;
+        i += n;
+        if (n < 7 || first.x > 0 || end < SCREEN_W || first.hud || first.a0 & 0x100) continue;
+        for (int k = 0; turn < n && k + turn < n; k++) if ((s->sprite[at + k].a2 ^ s->sprite[at + k + turn].a2) & 0x3FF) { turn++; k = -1; }
+        if (turn == n) continue;
+        // To either side by all the picture has more than the console's: at an end of the level that is on one side only.
+        int side = ADV_W - SCREEN_W, left = first.x <= -side ? 0 : (first.x + side + w - 1) / w, right = end >= SCREEN_W + side ? 0 : (SCREEN_W + side - end + w - 1) / w;
+        if (left + right > room) continue;
+        room -= left + right;
+        struct picture_sprite row[MOST_SPRITES];
+        memcpy(row, s->sprite + at, n * sizeof *row);
+        memmove(s->sprite + at + n + left + right, s->sprite + at + n, (s->sprites - at - n) * sizeof *row);
+        for (int k = -left; k < n + right; k++) {
+            struct picture_sprite *p = s->sprite + at + left + k;
+            *p = row[k < 0 ? (k + left * turn) % turn : k < n ? k : k % turn];
+            p->x = first.x + k * w;
+        }
+        s->sprites += left + right;
+        i += left + right;
+    }
+}
+
 static void list(struct scene *s, const uint16_t *oam, const struct picture_numbers *n, const struct extra_ring *rings, int ring_n)
 {
     s->sprites = 0;
@@ -197,6 +232,7 @@ static void list(struct scene *s, const uint16_t *oam, const struct picture_numb
         if (s->level && !(p->a2 & 0xC00) && !(p->a0 & 0x100) && tile >= from && tile < to && (p->y < 40 || p->y >= 128)) p->hud = p->x + p->w / 2 < 85 ? 1 : p->x + p->w / 2 > 155 ? 3 : 2;
         s->sprites++;
     }
+    if (picture_wide) go_on(s);
     for (int i = 0; ring_like.have && i < ring_n && i < EXTRA_RINGS; i++) {
         struct picture_sprite *p = s->sprite + s->sprites;
         if (!sprite_of(p, ring_like.a0 | (rings[i].y & 255), ring_like.a1 | (rings[i].x & 511), ring_like.a2)) continue;

@@ -28,46 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 class TinyTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
-    private class Door(override val closed: String? = null) : TinyDoor {
-        val seen = mutableListOf<String>()
-        var views = emptyList<TinyView>()
-        override fun open(views: List<TinyView>) { seen += "open"; this.views = views }
-        override fun close() { if (seen.lastOrNull() == "open") seen += "close" }
-    }
-
-    private class Level(override val tiny: TinyDoor?) : LevelActions {
-        override var invincible = false; override fun lockItem(slot: Int) = Unit; override fun reroll() = Unit; override val canReroll = true; override val playing = true
-        override var showRate = false; override var fast = true; override var sharp = true; override var stage = Stage(); override val swapScreens = null; override fun home() = Unit
-    }
-
-    private fun settle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
-    private fun find(root: View, text: String) = ArrayList<View>().also { root.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.first { it.hasOnClickListeners() }
-    private fun press(root: View, text: String) { find(root, text).performClick(); settle() }
-
-    @Test fun aLevelSavesItWhenItCloses() {
-        val host = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
-        val door = Door()
-        val panel = LevelPanel(host, HaulConfig(File("../config/haul.json").readText()).slots, Level(door)).also(host::setContentView)
-        press(panel, "Tiny garden")
-        assertTrue(panel.inTiny)
-        assertEquals(listOf("open"), door.seen)
-        // The level ends: closed at once, before anything else can happen.
-        panel.leaveTiny()
-        assertEquals(listOf("open", "close"), door.seen)
-        assertFalse(panel.inTiny)
-        press(panel, "Tiny garden"); press(panel, "Back to the level")
-        press(panel, "Tiny garden"); panel.end(EndPage("Done", "", listOf("Home" to {}))); settle()
-        assertEquals(List(3) { listOf("open", "close") }.flatten(), door.seen)
-    }
-
     @Test fun itStaysClosedWithoutTheGame() {
-        val host = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
-        val door = Door(TinyPlayer.MISSING)
-        val panel = LevelPanel(host, 10, Level(door)).also(host::setContentView)
-        press(panel, "Tiny garden")
-        assertFalse(panel.inTiny)
-        assertEquals(emptyList<String>(), door.seen)
-        assertEquals(TinyPlayer.MISSING, org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
         assertNull(TinyCartridge.of(app))
         assertEquals(TinyPlayer.MISSING, TinyPlayer(null, false) {}.closed)
     }

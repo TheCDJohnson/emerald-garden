@@ -58,7 +58,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var status: GardenStatus? = null
     private var cover: LoadingCover? = null
     /** Our own windows over the garden, and the last look of it without the game's. */
-    private var glass: GardenGlass? = null
+    @Volatile private var glass: GardenGlass? = null
     private var picture: android.graphics.Bitmap? = null
     /** The player paused. Dolphin stands still, and the game knows nothing of it. */
     private var paused = false
@@ -68,6 +68,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var corner: Tally? = null
     private var cards: HeldCards? = null
     private lateinit var box: HeldBox
+    private lateinit var prompt: ActionPrompt
+    /** The word that shows now. */
+    @Volatile private var word: String? = null
     private val cartridge by lazy { TinyCartridge.of(this) }
     private var plugged = false
     private var tinyOut = false
@@ -83,8 +86,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var tinyPad = 0
     private var tinyGlass = 0
     private var tinyTouch = Tiny.NO_TOUCH
-    /** Sonic holds a chao and the game shows its stats, but the app's cards stand in for them. */
-    @Volatile private var holding = false
+    /** The record of the chao whose stats the game would show, for Sonic holds it or gives it something. The app's cards stand in for them. */
+    @Volatile private var showing = 0
     private val emblems by lazy { journal.emblems }
     private var shownProblem: String? = null
     private var problem: String? = null
@@ -151,6 +154,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         growing = ChaoGrowth(profile, Dolphin.memory, reader)
         growing.times = choices.getInt("growth", 1).takeIf { it in ChaoGrowth.CHOICES } ?: 1
         box = HeldBox(profile, Dolphin.memory, reader, ::log)
+        prompt = ActionPrompt(profile, Dolphin.memory, ::log)
         focus = GardenFocus(profile, Dolphin.memory)
         camera = GardenCamera(profile, Dolphin.memory, config.camera, ::log)
         jukebox = Jukebox(profile.music, Dolphin.memory, ::log)
@@ -190,8 +194,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 care.getAndSet(null)?.let(::careForAll)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
-                val holds = guide.phase == GardenPhase.CHAO_WORLD && guide.walking && box.onField(ours = cards != null && chao?.known == true)
-                if (holds != holding) { holding = holds; if (holds) readChao(); main.post(::showHeld) }
+                val free = guide.phase == GardenPhase.CHAO_WORLD && guide.walking
+                val shows = if (free) box.onField(ours = cards != null && chao?.known == true) else 0
+                if (shows != showing) { showing = shows; if (shows != 0) readChao(); main.post(::showHeld) }
+                prompt.onField(ours = free && glass != null)
+                if (prompt.word != word) { word = prompt.word; main.post { glass?.prompt(word) } }
                 if (guide.phase != before) main.post(::arrived)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
                 if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
@@ -214,14 +221,14 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private fun readChao() {
         if (growing.update()) log("children grow ${growing.times}x")
         val area = guide.area
-        val now = reader.read(area, clock.minutes(rules))
+        val now = reader.read(area, clock.minutes(rules), showing)
         clock.update(now, guide.fields, guide.walking)
         if (rules == null) rules = reader.rules?.also { log("chao rules $it") }
         if (guide.handedOver) reader.leftovers().let { if (it == null && leftovers != null) log("cannot read what is left in the gardens"); leftovers = it }
         for (one in now.all) firstLives.putIfAbsent(one.id, one)
         if (now.known && now.all.size != chaoCount) { chaoCount = now.all.size; log("chao $chaoCount") }
         if (!now.known && chao?.known != false) log("the chao are not where the profile says")
-        if (now.held != null && !heldOne) { heldOne = true; log("${guide.hero.title} holds one of the chao") }
+        if (now.held != null && showing == 0 && !heldOne) { heldOne = true; log("${guide.hero.title} holds one of the chao") }
         chao = now
     }
 
@@ -384,7 +391,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override fun corner(context: Context) = Ui.slab(context) { addView(Tally(context).also { corner = it }) }
 
     override fun held(context: Context) = HeldCards(context).also { cards = it }
-    private fun showHeld() { cards?.run { wear(guide.hero); show(chao, holding && !guide.saving) } }
+    private fun showHeld() { cards?.run { wear(guide.hero); show(chao, showing != 0 && !guide.saving) } }
 
     // ---- our own pause menu and saving window ----
 

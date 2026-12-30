@@ -277,6 +277,27 @@ class GardenProfile(json: String) {
         val usualY = o.getDouble("usualY").toFloat()
     }
 
+    val prompt = Prompt(root.getJSONObject("prompt"))
+
+    /** The game's list of actions and their words, and what it looks at before it shows one next to the B button. */
+    inner class Prompt(o: JSONObject) {
+        val list = o.hex("list")
+        val length = o.getInt("length")
+        /** By the number of a character, the place in the list where their own moves start. */
+        val own: Map<Int, Int> = o.getJSONObject("own").let { m -> m.keys().asSequence().associate { it.toInt() to m.getInt(it) } }
+        val starts = (listOf(0) + own.values).distinct()
+        val words = o.hex("words")
+        val shown = o.hex("shown")
+        val covered = o.hex("covered")
+        val button = o.hex("button")
+        val pad = o.hex("pad")
+        val base = o.hex("base")
+        val character = o.hex("character")
+        val actions = o.hex("actions")
+        val count = o.hex("count")
+        val selected = o.hex("selected")
+    }
+
     val camera = Camera(root.getJSONObject("camera"))
 
     /** The camera's task and its work, which has the [goal] the camera follows, and the player's work with their [position]. */

@@ -158,7 +158,7 @@ More in [how to play](app/README.md).
 
 **Can I play as Tails or Knuckles?** Yes, pick them on the main menu. Tails is in Sonic 2, Sonic 3, Sonic 3 & Knuckles and the three Sonic Advance games. Knuckles is in Sonic & Knuckles, Sonic 3 & Knuckles, Knuckles in Sonic 2 and the three Sonic Advance games. A game without your pick, such as Sonic CD, uses its own character.
 
-**How does the Tiny Chao Garden work?** Add Sonic Advance (USA) and it opens from the main menu, or on the bottom screen during a level. To move a chao, stand on the Chao machine in the lobby of the big garden and pick the Game Boy Advance. The app plugs yours into controller port 2. New in 0.71, so tell us how it goes.
+**How does the Tiny Chao Garden work?** Add Sonic Advance (USA) and it opens from the main menu, or inside the Chao Garden. To move a chao, stand on the Chao machine in the lobby of the big garden and pick the Game Boy Advance. The app plugs yours into controller port 2. New in 0.72, so tell us how it goes.
 
 **I found a bug.** Use **Report a bug** under Settings, Help, or tell us on [Discord](https://discord.gg/64fM2rACRE). Please do not send bugs in this app to the BlastEm, mGBA, Dolphin or PokeDaisy projects.
 

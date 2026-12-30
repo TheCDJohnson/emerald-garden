@@ -94,7 +94,6 @@ class ScreensTest {
         override var stage = Stage(on = true)
         override val swapScreens = {}
         override fun home() = Unit
-        override val tiny = TinyStand()
     }
 
     /** Stands in for the player's cartridge. The colors are made up. */
@@ -109,8 +108,6 @@ class ScreensTest {
     }
 
     @Test fun tinyGarden() = sizes.forEach { size ->
-        screen(size, "tiny-level") { c -> LevelPanel(c, config.slots, actions).apply { show(level(slots())); press(this, "Tiny garden") } }
-        screen(size, "tiny-level-missing") { c -> LevelPanel(c, config.slots, object : LevelActions by actions { override val tiny = TinyStand(TinyPlayer.MISSING) }).apply { tally(250, 99_999); show(level(slots())) } }
         val inside = { c: Activity, one: Boolean -> GardenPanel(c, 250, object : GardenActions by Doors() { override val tiny = TinyStand(); override val resume: (() -> Unit)? = if (one) { {} } else null }).apply {
             show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), "")) } }
         screen(size, "tiny-garden-button") { c -> inside(c, false) }
@@ -311,6 +308,7 @@ class ScreensTest {
         }
         val holds = ChaoList(listOf(chao("a", "Lichi", 1000)), "a", area = 1)
         for (hero in listOf(Hero.SHADOW, Hero.TAILS)) screen(size, "glass-held-${hero.id}") { c -> glass(c, hero) { _, cards, _ -> cards.show(holds, true); assertEquals(View.VISIBLE, cards.stats.visibility) } }
+        for ((hero, word) in listOf(Hero.SONIC to "Pick", Hero.METAL to "Put down")) screen(size, "glass-prompt-${hero.id.replace(' ', '-')}") { c -> glass(c, hero) { g, _, _ -> g.prompt(word) } }
         screen(size, "glass-pause") { c -> glass(c, Hero.SHADOW) { g, _, lawn -> g.menu(lawn, false); g.move(true); assertEquals(GardenGlass.Choice.LEAVE, g.at); g.menu(lawn, false); assertEquals("stays there", GardenGlass.Choice.LEAVE, g.at); g.move(true) } }
         screen(size, "glass-race") { c -> glass(c, Hero.SONIC) { g, _, lawn -> g.menu(lawn, true) } }
         screen(size, "glass-saving") { c -> glass(c, Hero.SHADOW) { g, _, lawn -> g.busy(lawn, "Saving your garden", "Keep the app open for a moment.", true) } }
@@ -517,8 +515,9 @@ class ScreensTest {
 
     @Test fun faces() = screen(Size("large", 1920, 1080, 2.25f), "faces") { c ->
         object : View(c) { override fun onDraw(canvas: Canvas) {
-            canvas.drawColor(Ui.green)
-            Hero.entries.forEachIndexed { i, h -> h.badge.draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
+            canvas.drawColor(Ui.blue)
+            Picture.of("sign:emblem")!!.draw(canvas, 300f, 300f, 400f); Picture.of("sign:ring")!!.draw(canvas, 800f, 300f, 400f)
+            c.getDrawable(R.drawable.sprout)!!.run { setBounds(1100, 100, 1500, 500); draw(canvas) }
         } }
     }
 

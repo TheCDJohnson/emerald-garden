@@ -6,17 +6,15 @@ The link with the real SA2B has not been seen yet.**
 The Tiny Chao Garden is a program on the Sonic Advance cartridge. The app starts the cartridge in mGBA, skips to that program and never shows the rest. It needs the original USA version,
 the same file that the levels use. The numbers are in `tiny` in `profiles/sonicadvance-gba-usa.json`, and `gba/tiny_garden.h` says what each one is.
 
-## Three doors, one save
+## Two doors, one save
 
 | Where | How |
 | --- | --- |
 | Main menu | `TinyActivity`, a process of its own, with sound. Controller or touch |
-| In a level | **Tiny garden** on the panel. `libtiny.so` runs beside the level, without sound. The controls stay with the level |
 | In the Chao Garden | Dolphin's own Game Boy Advance, in controller port 2, plugged in once Chao World is reached |
 
 All use `tiny-garden.sav` in the app's own folder, and a backup has it too. Only one can have it at a time: whoever opens it holds a lock (`tiny_hold`), and the next one waits a moment for it.
-The game's own save function runs whenever a garden closes. In a level that is at the end of the act, on "Back to the level", on leaving and when the app goes to the background,
-so always before the Chao Garden opens.
+The game's own save function runs whenever a garden closes, so always before the Chao Garden opens. Until 0.71 a level had a door too.
 
 ## The link
 

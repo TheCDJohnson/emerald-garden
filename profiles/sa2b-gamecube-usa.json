@@ -122,6 +122,12 @@
     "status": "UNVERIFIED: from source. ParamFukidasiTask in ChaoMain and the fields of SParamFukidasiWork: the box with the stats of a chao. 'x' and 'goalX' are where it is and where it goes, 'usualY' is where the game always puts it",
     "taskInBss": "0x3A4D8", "work": "0x40", "mode": "0x00", "lastMode": 10, "x": "0x10", "y": "0x14", "goalX": "0x18", "record": "0x3C", "usualY": 216
   },
+  "prompt": {
+    "status": "UNVERIFIED: from source. hudActionPrompts (places of an action and its message, each table ends with -1), stageMenuMessageBank, two bytes of sa2GameState, playerActionButtonMask, pds_peripheral_table[0].on and fields of playerwk. 'own' is where the moves of a character start in the list, by the character's number",
+    "list": "0x8017BE10", "length": 120, "own": { "0": 17, "8": 27, "1": 36, "12": 36, "2": 118, "4": 44, "15": 56, "5": 67, "16": 81, "3": 116 },
+    "words": "0x803ADA54", "shown": "0x801CC173", "covered": "0x801CC17C", "button": "0x803AD378", "pad": "0x801E5440",
+    "base": "0x01", "character": "0x03", "actions": "0x04", "count": "0x0C", "selected": "0x0D"
+  },
   "scene": {
     "status": "UNVERIFIED: from source. 'end' is RunLevelTaskDelayedDisplay, which DrawTaskFramePass first calls with level 0 when all but the delayed parts is drawn. 'shadowMarker' is the buffer DrawTaskShadowPass copies to first and last. 'eye' is camera_system_work[0].njcam",
     "end": "0x80071858", "shadowMarker": "0x80FFFE60", "eye": "0x801FF590"

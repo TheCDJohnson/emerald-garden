@@ -10,6 +10,7 @@
 #define ADV_SIDE ((ADV_W - SCREEN_W) / 2)
 #define MOST_SPRITES 128
 #define EXTRA_RINGS 24
+#define EXTRA_ROWS 16 // pieces that carry a row of sprites on to the sides
 
 // One of the two layers of the level. The game keeps the map in the cartridge and copies only what the console's screen shows.
 struct level_map {
@@ -38,7 +39,7 @@ struct scene {
     int palettes;
     uint16_t oam[512];
     int width[4], moves[4]; // of backgrounds that are one picture, or 0
-    struct picture_sprite sprite[MOST_SPRITES + EXTRA_RINGS];
+    struct picture_sprite sprite[MOST_SPRITES + EXTRA_RINGS + EXTRA_ROWS];
 };
 
 // A background that is one picture as wide as the console's screen or a little more, with nothing beside it. It goes on mirrored.
