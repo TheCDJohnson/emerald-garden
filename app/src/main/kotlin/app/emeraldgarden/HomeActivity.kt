@@ -179,7 +179,7 @@ class HomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else setUp(it) }
         pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { if (games.isNotEmpty()) go(Page.LEVELS, it) else setUp(it) }
-        visit = Tile(this, R.drawable.chao, "Chao Garden", Ui.green, half = true) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
+        visit = Tile(this, R.drawable.sprout, "Chao Garden", Ui.green, half = true) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
         tiny = Tile(this, R.drawable.tiny, "Tiny Chao Garden", TEAL, half = true) { if (hasTiny()) leave(it) { App.tiny(this) } else setUp(it) }
         settings = Tile(this, R.drawable.settings, "Settings", Ui.purple) { bucket = if (newer != null) Page.ABOUT else Page.GAMES; go(Page.SETTINGS, it) }
         tally = Tally(this)

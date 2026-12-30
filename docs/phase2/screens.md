@@ -27,8 +27,10 @@ Dolphin. The menu tune is original too. `tools/music/menu.py` computes it from n
 
 ## Item icons
 
-The 15 animals (`AnimalArt.kt`), the crystals and everything from the prize machine (`ItemArt.kt`) are drawn in code (`Sketch.kt`): flat, straight edges, a shadow that leans like the menus. Colors and shapes follow the ones in
-the garden so they can be told apart, but nothing is traced or taken from the game. Pictures of all of them are `animals.png` and `items.png` in `app/build/screens`
+The 21 animals, the crystals, everything from the prize machine, the ring, the stamina heart and the ten character badges are original drawings in one
+file, `app/src/main/resources/pictures.txt`: bold flat shapes with a white edge. `Picture.kt` draws them and `ItemArt.kt` finds the one for an item. Every
+picture is scaled so that its longer side fills its place. A character has a badge with a symbol and the name below it, not a face. The emblem is a sprout
+(`sprout.xml`). Nothing is traced or taken from a game. Pictures of all of them are `animals.png` and `items.png` in `app/build/screens`
 after the tests. Each crystal keeps the sign of its stat, so color is not the only difference. The game shows both mushrooms alike. Here the better
 one sparkles.
 

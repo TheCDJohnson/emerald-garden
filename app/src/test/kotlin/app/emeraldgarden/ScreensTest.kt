@@ -13,6 +13,7 @@ import app.emeraldgarden.haul.ItemType
 import app.emeraldgarden.haul.Slot
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -135,12 +136,12 @@ class ScreensTest {
     /** Large ones, and below them the size they have in a level's slots. */
     @Test fun animals() {
         val all = config.animals + config.rareAnimals
-        assertEquals(all.toSet(), AnimalArt.names)
+        assertEquals(all.map { "animal:$it" }.toSet(), Picture.names.filter { it.startsWith("animal:") }.toSet())
         val picture = Bitmap.createBitmap(1250, 1400, Bitmap.Config.ARGB_8888)
         val c = Canvas(picture).apply { drawColor(Ui.card) }
         all.forEachIndexed { i, name ->
-            AnimalArt.draw(c, name, 125f + i % 5 * 250, 125f + i / 5 * 250, 230f)
-            AnimalArt.draw(c, name, 40f + i * 58, 1320f, 54f)
+            ItemArt.draw(c, Item(ItemType.ANIMAL, name), 125f + i % 5 * 250, 125f + i / 5 * 250, 230f)
+            ItemArt.draw(c, Item(ItemType.ANIMAL, name), 40f + i * 58, 1320f, 54f)
             if (name in config.rareAnimals) ItemArt.twinkle(c, 125f + i % 5 * 250, 125f + i / 5 * 250, 230f, 300L)
         }
         File("build/screens").mkdirs()
@@ -151,6 +152,7 @@ class ScreensTest {
     @Test fun items() {
         val all = config.crystals.map { Item(ItemType.CRYSTAL, it) } + config.special.all
         assertEquals(emptyList<Item>(), all.filterNot(ItemArt::knows))
+        for (name in Picture.names) assertNotNull(name, Picture.of(name))
         val picture = Bitmap.createBitmap(1500, 1300, Bitmap.Config.ARGB_8888)
         val c = Canvas(picture).apply { drawColor(Ui.card) }
         all.forEachIndexed { i, item -> ItemArt.draw(c, item, 75f + i % 10 * 150, 75f + i / 10 * 150, 128f) }
@@ -516,7 +518,7 @@ class ScreensTest {
     @Test fun faces() = screen(Size("large", 1920, 1080, 2.25f), "faces") { c ->
         object : View(c) { override fun onDraw(canvas: Canvas) {
             canvas.drawColor(Ui.green)
-            Hero.entries.forEachIndexed { i, h -> HeroArt.of(h).draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
+            Hero.entries.forEachIndexed { i, h -> h.badge.draw(canvas, 160f + i % 6 * 320, 270f + i / 6 * 540, 300f) }
         } }
     }
 

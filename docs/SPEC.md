@@ -231,7 +231,7 @@ Circle: animal. Diamond: crystal.
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
 - **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
-- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count stands next to a small, plain chao head in the light blue of a neutral chao, with its yellow ball and no face, drawn for the app.
+- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count stands next to a white sprout on a green disc, drawn for the app.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
 - **Touch:** the slots respond at any time during play. A tap locks or unlocks an item.

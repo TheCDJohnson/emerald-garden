@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The emblem: a chao's head with its ball, and nothing else. Own drawing. The blue is that of a neutral chao in the game. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#F5E41A" android:pathData="M24,0.5 A4.5,4.5 0 1 1 24,9.5 A4.5,4.5 0 1 1 24,0.5 Z" />
-    <path android:fillColor="#88BCF7" android:pathData="M24,10.5 C25,13.5 27,14.6 30,15.6 C38,18.2 43,24 43,31.5 C43,41 35,47.5 24,47.5 C13,47.5 5,41 5,31.5 C5,24 10,18.2 18,15.6 C21,14.6 23,13.5 24,10.5 Z" />
-    <path android:fillColor="#5F8FD8" android:pathData="M43,31.5 C43,41 35,47.5 24,47.5 C13,47.5 5,41 5,31.5 C7,38.5 14.5,43 24,43 C33.5,43 41,38.5 43,31.5 Z" />
-</vector>

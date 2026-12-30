@@ -16,7 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The corner of a screen: the player's rings, and their emblems next to a chao's head. */
+/** The corner of a screen: the player's rings, and their emblems next to the garden's sprout. */
 @SuppressLint("ViewConstructor")
 class Tally(context: Context) : LinearLayout(context) {
     private val rings: TextView = Ui.text(context, "0", 18f, Ui.ink, true)
@@ -27,7 +27,7 @@ class Tally(context: Context) : LinearLayout(context) {
         count(object : View(context) {
             override fun onDraw(c: Canvas) = ItemArt.ring(c, width / 2f, height / 2f, width / 2f)
         }, 20, rings)
-        count(ImageView(context).apply { setImageResource(R.drawable.chao) }, 28, emblems, 12)
+        count(ImageView(context).apply { setImageResource(R.drawable.sprout) }, 28, emblems, 12)
     }
 
     private fun count(icon: View, size: Int, number: TextView, before: Int = 0) {
