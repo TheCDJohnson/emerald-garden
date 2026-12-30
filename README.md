@@ -4,7 +4,7 @@
 
 <h3>Classic Sonic, with a garden to come home to.</h3>
 
-<p>Emerald Garden is a mashup for dual-screen Android handhelds. Play Sonic 1, 2 and 3 on the top screen while items fill up the bottom one, then bring them home to your Chao Garden in Sonic Adventure 2: Battle.</p>
+<p>Emerald Garden is a mashup for dual-screen Android handhelds. Play Sonic's Genesis, Sega CD and Game Boy Advance games on the top screen while items fill up the bottom one, then bring them home to your Chao Garden in Sonic Adventure 2: Battle.</p>
 
 <p><b>100% free and open source. No ads. No accounts. No tracking. No game files included.</b></p>
 
@@ -31,28 +31,38 @@
 
 <table>
   <tr>
-    <td width="33%"><img src="docs/images/menu.gif" alt="Main menu and level select"></td>
+    <td width="33%"><img src="docs/images/menu.gif" alt="The main menu as Sonic, Tails and Knuckles, then the level select and the settings"></td>
     <td width="33%"><img src="docs/images/sonic1.gif" alt="Sonic 1: Labyrinth"></td>
     <td width="33%"><img src="docs/images/sonic2.gif" alt="Sonic 2: Chemical Plant"></td>
   </tr>
   <tr>
-    <td align="center"><b>Main menu and level select</b></td>
+    <td align="center"><b>A menu for each character</b></td>
     <td align="center"><b>Sonic 1: Labyrinth</b></td>
     <td align="center"><b>Sonic 2: Chemical Plant</b></td>
   </tr>
   <tr>
     <td width="33%"><img src="docs/images/sonic3.gif" alt="Sonic 3: Carnival Night"></td>
-    <td width="33%"><img src="docs/images/garden.gif" alt="Raise your chao"></td>
-    <td width="33%"><img src="docs/images/chao.gif" alt="Explore the Chao Garden"></td>
+    <td width="33%"><img src="docs/images/advance1.gif" alt="Sonic Advance: Neo Green Hill"></td>
+    <td width="33%"><img src="docs/images/advance2.gif" alt="Sonic Advance 2: Leaf Forest"></td>
   </tr>
   <tr>
     <td align="center"><b>Sonic 3: Carnival Night</b></td>
+    <td align="center"><b>Sonic Advance: Neo Green Hill</b></td>
+    <td align="center"><b>Sonic Advance 2: Leaf Forest</b></td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/images/garden.gif" alt="Sonic gives a chao a heart-shaped fruit"></td>
+    <td width="33%"><img src="docs/images/chao.gif" alt="Sonic carries an egg through the Chao Garden"></td>
+    <td width="33%"><img src="docs/images/tiny.gif" alt="The hand pets a chao in the Tiny Chao Garden"></td>
+  </tr>
+  <tr>
     <td align="center"><b>Raise your chao</b></td>
     <td align="center"><b>Explore the Chao Garden</b></td>
+    <td align="center"><b>Visit the Tiny Chao Garden</b></td>
   </tr>
 </table>
 
-<p align="center"><sub>Gameplay recorded on an AYN Thor with the player's own game files. The menu pictures on this page show the app's screens with sample data.</sub></p>
+<p align="center"><sub>The Genesis levels and the Chao Garden were recorded on an AYN Thor. The Sonic Advance games and the Tiny Chao Garden were captured on a computer with the app's own code, without the 2.5D look. All with the player's own game files. The menu pictures on this page show the app's screens with sample data.</sub></p>
 
 ## How it works
 
@@ -83,6 +93,12 @@
   </tr>
 </table>
 
+### The Tiny Chao Garden
+
+<img src="docs/images/tiny.png" alt="The Tiny Chao Garden on a dual-screen handheld: the garden on the top screen, the stats of the chao on the bottom one" width="100%">
+
+Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, with the garden on one screen and your chao's stats on the other. Send a chao over from the big garden, and take it back when you like.
+
 ### Only one screen? That works too
 
 <table>
@@ -101,7 +117,8 @@
 ## Features
 
 **The Sonic games**
-- 51 levels across Sonic 1, 2 and 3
+- 155 levels across Sonic 1, Sonic 2, Sonic CD, Sonic 3 & Knuckles and Sonic Advance 1, 2 and 3
+- Play as Sonic, Tails or Knuckles, in the games that have them
 - Native 16:9 that shows more of the level, without stretching, and 4:3 on 4:3 screens
 - Up to 120 FPS, at the normal game speed
 - A 2.5D look with soft backgrounds, shadows and lighting (experimental, can be turned off)
@@ -112,6 +129,8 @@
 - Animals and Chaos Drives arrive with you, and your rings are there to spend at the Black Market
 - Fruit, seeds, hats and chao eggs from the prize machine
 - Stats, mood, age and evolution of every chao on the second screen, and you can rename them
+- Chao stats, pause and saving windows in the app's own style, in the color of your character
+- The Tiny Chao Garden from Sonic Advance, alone or linked to the big one
 - 10 playable characters
 - Free camera on the right stick, graphics presets, and a jukebox with the game's songs
 

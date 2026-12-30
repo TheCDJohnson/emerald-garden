@@ -718,6 +718,8 @@ class ScreensTest {
         assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).map { it.profile.title }.takeLast(3))
         page("home-advance", "Level select") {}.let { home -> assertTrue(find(home, "0 / 30") != null && find(home, "Twinkle Snow") != null) }
         page("home-advance-setup", "Settings > Games") {}
+        // The main menu with everything there, as each of the three. The page on GitHub shows these.
+        for (r in Runner.entries.reversed()) { App.runner(app, r); page("home-full-${r.id}", null) {} }
         page("settings-games-shine", "Settings > Games") {}.let { home ->
             val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             val uri = android.net.Uri.parse("content://test/${size.name}.md")
