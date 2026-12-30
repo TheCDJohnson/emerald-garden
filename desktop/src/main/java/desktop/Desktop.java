@@ -510,8 +510,7 @@ public final class Desktop {
     static boolean windows() { return File.separatorChar == '\\'; }
 
     public static void ask(Activity a, Intent i, int code) {
-        main.post(() -> {
-            List<File> l = Files3.ask(window, i.ACTION_CREATE_DOCUMENT.equals(i.getAction()), i.getStringExtra(Intent.EXTRA_TITLE), i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
+        main.post(() -> Files3.ask(window, i.ACTION_CREATE_DOCUMENT.equals(i.getAction()), i.getStringExtra(Intent.EXTRA_TITLE), i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false), l -> {
             // Keys that the dialog took are not down any more.
             letGo();
             if (l.isEmpty()) { a.result(code, Activity.RESULT_CANCELED, null); return; }
@@ -520,8 +519,9 @@ public final class Desktop {
             for (File f : l) c.addItem(new ClipData.Item(Uri.fromFile(f)));
             back.setClipData(c);
             a.result(code, Activity.RESULT_OK, back);
-        });
+        }));
     }
+    static void later(Runnable r) { main.post(r); glfwPostEmptyEvent(); }
 
     static boolean inFront() { return shown && !hidden; }
     static void remote(String[] w) {

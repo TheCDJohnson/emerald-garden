@@ -3,6 +3,11 @@
 #include <jni.h>
 #include <stdio.h>
 #include <windows.h>
+#include <initguid.h>
+#include <shobjidl.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 // Computers with two graphics chips take the fast one.
 __declspec(dllexport) DWORD NvOptimusEnablement = 1;
@@ -19,6 +24,43 @@ static int no(const char *why) {
     return 1;
 }
 
+/** Windows' file dialog, in a process of its own: it brings along whatever other programs have added to it (cloud drives, archivers),
+ *  and that must neither meet Java's libraries nor end the app. --pick WINDOW open|many|save|free [NAME]. Writes the paths, one on each line. */
+static int pick(int argc, char **argv) {
+    if (argc < 4) return 2;
+    HWND over = (HWND)(intptr_t)strtoll(argv[2], NULL, 10);
+    // After a dialog that broke: it left the window behind it switched off.
+    if (!strcmp(argv[3], "free")) { EnableWindow(over, TRUE); SetForegroundWindow(over); return 0; }
+    bool save = !strcmp(argv[3], "save"), many = !strcmp(argv[3], "many");
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 3;
+    IFileDialog *d;
+    if (FAILED(CoCreateInstance(save ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, save ? &IID_IFileSaveDialog : &IID_IFileOpenDialog, (void **)&d))) return 4;
+    FILEOPENDIALOGOPTIONS how = 0;
+    d->lpVtbl->GetOptions(d, &how);
+    d->lpVtbl->SetOptions(d, how | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | (many ? FOS_ALLOWMULTISELECT : 0));
+    if (save && argc > 4) {
+        WCHAR name[MAX_PATH];
+        if (MultiByteToWideChar(CP_UTF8, 0, argv[4], -1, name, MAX_PATH)) { d->lpVtbl->SetFileName(d, name); d->lpVtbl->SetDefaultExtension(d, L"zip"); }
+    }
+    HRESULT r = d->lpVtbl->Show(d, IsWindow(over) ? over : NULL);
+    if (r == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return 0;
+    if (FAILED(r)) return 5;
+    IShellItemArray *all = NULL;
+    DWORD n = 1;
+    if (!save && (FAILED(((IFileOpenDialog *)d)->lpVtbl->GetResults((IFileOpenDialog *)d, &all)) || FAILED(all->lpVtbl->GetCount(all, &n)))) return 6;
+    for (DWORD i = 0; i < n; i++) {
+        IShellItem *item;
+        PWSTR wide;
+        if (FAILED(save ? d->lpVtbl->GetResult(d, &item) : all->lpVtbl->GetItemAt(all, i, &item)) || FAILED(item->lpVtbl->GetDisplayName(item, SIGDN_FILESYSPATH, &wide))) continue;
+        static char text[32768 * 3];
+        int length = WideCharToMultiByte(CP_UTF8, 0, wide, -1, text, sizeof text - 1, NULL, NULL);
+        if (length > 0) { DWORD done; text[length - 1] = '\n'; WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), text, (DWORD)length, &done, NULL); }
+    }
+    // Not through the add-ons' own endings. All that matters is written.
+    TerminateProcess(GetCurrentProcess(), 0);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     DWORD n = GetModuleFileNameA(NULL, folder, sizeof folder - 1);
     char *end = strrchr(folder, '\\');
@@ -26,6 +68,8 @@ int main(int argc, char **argv) {
     char exe[4 * MAX_PATH];
     strcpy(exe, folder);
     *end = 0;
+
+    if (argc > 1 && !strcmp(argv[1], "--pick")) return pick(argc, argv);
 
     char path[4 * MAX_PATH + 60];
     snprintf(path, sizeof path, "%s\\app\\*.jar", folder);
@@ -62,7 +106,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < sizeof REST / sizeof *REST; i++) o[count++].optionString = REST[i];
     // -Dname=value goes to Java, for trying things. The rest is for the program.
     int first = 1;
-    for (; first < argc && !strncmp(argv[first], "-D", 2) && count < 25; first++) o[count++].optionString = argv[first];
+    for (; first < argc && !strncmp(argv[first], "-D", 2) && count < 24; first++) o[count++].optionString = argv[first];
 
     JavaVMInitArgs a = {.version = JNI_VERSION_10, .nOptions = count, .options = o, .ignoreUnrecognized = JNI_TRUE};
     JavaVM *vm;

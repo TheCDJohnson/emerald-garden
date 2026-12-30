@@ -76,7 +76,7 @@ fi
 [ -d "$b/runtime" ] || jlink --module-path "$b/jdk/jmods" --add-modules java.base,java.xml,jdk.unsupported,jdk.crypto.ec --strip-debug --no-man-pages --no-header-files --compress zip-6 --output "$b/runtime"
 version=$(cat desktop/build/data/version.txt); numbers=${version//./,},0,0
 x86_64-w64-mingw32-windres -I "$native" -DEG_NUMBERS="$numbers" "-DEG_VERSION=\\\"$version\\\"" "$native/start.rc" "$b/start.o"
-$cc -O2 -Wall -mwindows -static "${jni[@]/#/-I}" -Wl,--stack,8388608 -o "$b/start.exe" "$native/start.c" "$b/start.o"
+$cc -O2 -Wall -mwindows -static "${jni[@]/#/-I}" -Wl,--stack,8388608 -o "$b/start.exe" "$native/start.c" "$b/start.o" -lole32 -luuid -lshell32
 
 d="$b/Emerald Garden"; rm -rf "${d:?}"; mkdir -p "$d/app" "$d/lib"
 cp "$b/start.exe" "$d/Emerald Garden.exe"

@@ -10,6 +10,8 @@ A level, the Chao Garden and the Tiny Chao Garden each run in a process of their
 
 The player's files are in `%LOCALAPPDATA%\Emerald Garden`.
 
+The file dialog is a process of its own too (`"Emerald Garden.exe" --pick`), so that what other programs add to it cannot end the app.
+
 ## Build it
 
 On Linux: `tools/build-garden.sh` once, for the submodules of Dolphin, then
