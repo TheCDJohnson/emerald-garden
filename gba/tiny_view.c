@@ -198,59 +198,103 @@ static int garden(const struct look *l, bool page)
     return TINY_IN_GARDEN | (mx + 256) << 8 | dy;
 }
 
-// A block of the page at another place.
-static void block(const struct look *l, int x0, int y0, int w, int h, int toX, int toY)
+// The page alone has four pixels for each of its dots, so that the ring can be half as large as the game draws it.
+static void big(const struct look *l, int x, int y, uint32_t c) { for (int i = 0; i < 4; i++) dot(l, x * 2 + i % 2, y * 2 + i / 2, c); }
+
+// Letters of the page at another place, with x and y in the console's picture. They keep the softer dots that the game rounds them with.
+static void letters(const struct look *l, int x0, int y0, int w, int toX, int toY, uint32_t paper, uint32_t light)
 {
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            int c = layer_dot(l, 2, x0 + x, y0 + y);
-            if (c) dot(l, toX + x, toY + y, color(l, c, 2));
+    for (int y = 0; y < 8; y++) for (int x = 0; x < w; x++) {
+        int c = layer_dot(l, 2, x0 + x, y0 + y);
+        uint32_t is = color(l, c, 2);
+        if (c && is != paper && is != light) big(l, toX + x, toY + y, is);
+    }
+}
+
+// How dark a color is on the paper, from 0 to 255.
+static int dark(uint32_t is, uint32_t paper)
+{
+    #define LIGHT(c) ((int)((c) & 255) * 3 + (int)((c) >> 8 & 255) * 6 + (int)((c) >> 16 & 255))
+    int most = LIGHT(paper), d = most ? (most - LIGHT(is)) * 255 / most : 0;
+    #undef LIGHT
+    return d < 24 ? 0 : d > 255 ? 255 : d;
+}
+
+// Our own words in the letters that the game keeps for names, each as wide as it is, with "size" pixels for each dot. x and y are
+// in pixels. Gives the width, and only draws with a color.
+static int words(const struct look *l, const char *s, int x, int y, int size, uint32_t paper, uint32_t with)
+{
+    enum { LETTERS = 0x28F };
+    int start = x;
+    for (; *s; s++) {
+        if (*s == ' ') { x += 4 * size; continue; }
+        const uint16_t *tile = l->vram + (LETTERS + *s) * 16;
+        int on[64], from = 8, end = 0;
+        for (int i = 0; i < 64; i++) {
+            on[i] = dark(color(l, tile[i / 4] >> i % 4 * 4 & 15, 2), paper);
+            if (!on[i]) continue;
+            if (i % 8 < from) from = i % 8;
+            if (i % 8 > end) end = i % 8;
         }
+        for (int i = 0; with && i < 64 * size * size; i++) {
+            int px = i % (8 * size), py = i / (8 * size), much = on[py / size * 8 + px / size];
+            uint32_t is = 0xFF000000;
+            for (int k = 0; k < 24; k += 8) is |= ((with >> k & 255) * much + (paper >> k & 255) * (255 - much)) / 255 << k;
+            if (much) dot(l, x + px - from * size, y + py, is);
+        }
+        x += (end - from + 2) * size;
+    }
+    return x - start - size;
 }
 
 static void page_alone(const struct look *l)
 {
-    enum { EDGE = 5, CELL = 56, CELL_X = 179, NAME = 28, ROW = 16, LINES_Y = 32, RING_Y = 144 };
-    uint32_t paper = color(l, layer_dot(l, 2, CELL_X, 0), 2);
+    // The letters of the game's lines begin 2 dots into their cell.
+    enum { EDGE = 5, CELL = 56, IN = 2, CELL_X = 179, NAME_Y = 8, KIND_Y = 16, LINES_Y = 32, ROW = 16, BEADS = 8, BEADS_H = 5, RING_Y = 144, RING = 16, COUNT_X = 203, COUNT_Y = 152, COUNT_W = 32 };
+    int w = l->w / 2, h = l->h / 2, more = h > 120 ? h - 120 : 0;
+    uint32_t paper = color(l, layer_dot(l, 2, CELL_X, 0), 2), dots = color(l, layer_dot(l, 2, PAGE_X + 2, 1), 2);
+    // The color of "Mood", and the paper around the beads, which is a little lighter. Here all of it is the same.
+    uint32_t navy = color(l, layer_dot(l, 2, 181, 34), 2);
+    uint32_t light = color(l, layer_dot(l, 2, CELL_X + CELL / 2, LINES_Y + 14), 2);
     for (int y = 0; y < l->h; y++) for (int x = 0; x < l->w; x++) l->to[y * l->stride + x] = paper;
-    int gap = (l->w - 2 * EDGE - 2 * CELL) / 3, left = EDGE + gap, right = l->w - EDGE - gap - CELL;
-    int step = within((l->h - NAME - ROW - 8) / 4, ROW, 26), top = NAME + within((l->h - NAME - ROW - 4 - 4 * step) / 2, 0, 8);
-    for (int y = 0; y < l->h; y += 4) {
-        block(l, PAGE_X, 0, EDGE, 4, 0, y);
-        block(l, TINY_WIDTH - EDGE, 0, EDGE, 4, l->w - EDGE, y);
+    // The small boxes of its edge go around all of it.
+    int across = (w - 6 + 2) / 4, down = (h - 6 + 2) / 4;
+    for (int i = 0; i <= across; i++) for (int k = 0; k < 4; k++) {
+        int x = 2 + (i * (w - 6) + across / 2) / across + k % 2;
+        big(l, x, 2 + k / 2, dots); big(l, x, h - 4 + k / 2, dots);
     }
-    // The same dots along the top and the bottom.
-    uint32_t dots = color(l, layer_dot(l, 2, PAGE_X + 2, 1), 2);
-    for (int x = EDGE; x < l->w - EDGE - 2; x += 4) for (int i = 0; i < 4; i++) { dot(l, x + 1 + i % 2, 2 + i / 2, dots); dot(l, x + 1 + i % 2, l->h - 4 + i / 2, dots); }
-    block(l, CELL_X, 4, CELL, NAME - 4, left, 4);
-    for (int i = 0; i < 7; i++) block(l, CELL_X, LINES_Y + i * ROW, CELL, ROW, i < 4 ? left : right, top + i % 4 * step);
-    block(l, CELL_X, RING_Y, CELL, ROW, right, l->h - ROW - 6);
-}
-
-bool tiny_says(struct mCore *core, const struct tiny_numbers *n, int32_t *to)
-{
-    enum { LEVEL = 0x7C, DIGIT = 0x142, LV = 0xEF, FIRST_BEAD = 185, BEAD = 5 };
-    struct look l = look_at(core);
-    if (l.io[GBA_REG(DISPCNT)] & 0x80 || !tiny_in_garden(core, n)) return false;
-    const uint16_t *map = l.vram + (PAGE >> 8 & 31) * 0x400;
-    #define TILE(x, y) (map[(y) * 32 + (x)] & 0x3FF)
-    for (int i = 0; i < 14; i++) *to++ = TILE(1 + i % 7, 1 + i / 7);
-    *to++ = color(&l, layer_dot(&l, 2, PAGE_X + 5 + 12, 20), 2);
-    for (int i = 0; i < 5; i++) {
-        int level = TILE(7, 8 + i * 2) - LEVEL;
-        if (TILE(6, 8 + i * 2) != LV || level < 0 || level > 99) return false;
-        *to++ = level;
+    for (int i = 0; i <= down; i++) for (int k = 0; k < 4; k++) {
+        int y = 2 + (i * (h - 6) + down / 2) / down + k / 2;
+        big(l, 2 + k % 2, y, dots); big(l, w - 4 + k % 2, y, dots);
     }
-    int rings = 0, digits = 0;
-    for (int x = 3; x < 8; x++) {
-        int d = TILE(x, 19) - DIGIT;
-        if (d >= 0 && d < 10) { rings = rings * 10 + d; digits++; }
+    static const char TITLE[] = "Tiny Chao Garden", UNDER[] = "Chao Stats";
+    words(l, TITLE, (l->w - words(l, TITLE, 0, 0, 3, paper, 0)) / 2, (8 + more / 12) * 2, 3, paper, navy);
+    words(l, UNDER, (l->w - words(l, UNDER, 0, 0, 2, paper, 0)) / 2, (20 + more / 8) * 2, 2, paper, navy);
+    int gap = (w - 2 * EDGE - 2 * CELL) / 3, left = EDGE + gap, right = w - EDGE - gap - CELL;
+    int head = 30 + more / 4, top = 39 + more / 3, step = 15 + more / 8;
+    letters(l, CELL_X, NAME_Y, CELL, left + IN, head, paper, light);
+    // The sign before the kind of chao keeps its color.
+    for (int i = 0; i < 64; i++) { int c = layer_dot(l, 2, CELL_X + 8 + i % 8, KIND_Y + i / 8); uint32_t is = color(l, c, 2); if (c && is != light) big(l, right + IN + i % 8, head + i / 8, is); }
+    letters(l, CELL_X + 16, KIND_Y, CELL - 16, right + IN + 9, head, paper, light);
+    for (int i = 0; i < 7; i++) {
+        int x = i < 4 ? left : right, y = top + i % 4 * step, from = LINES_Y + i * ROW;
+        letters(l, CELL_X, from, CELL, x, y, paper, light);
+        for (int k = 0; k < BEADS_H * CELL; k++) {
+            int c = layer_dot(l, 2, CELL_X + k % CELL, from + BEADS + k / CELL);
+            uint32_t is = color(l, c, 2);
+            // The first bead begins below the first letter.
+            if (c && is != light) big(l, x + k % CELL - 1, y + BEADS + 1 + k / CELL, is);
+        }
     }
-    if (!digits) return false;
-    *to++ = rings;
-    #undef TILE
-    for (int i = 0; i < 7; i++) for (int k = 0; k < 10; k++) *to++ = color(&l, layer_dot(&l, 2, FIRST_BEAD + k * BEAD, 42 + i * 16), 2);
-    return true;
+    // The ring stands in the middle of a square of 16, 2 dots from its side, and is as tall as the number now.
+    int y = h - 18;
+    for (int i = 0; i < RING * RING; i++) {
+        int c = layer_dot(l, 2, CELL_X + i % RING, RING_Y + i / RING);
+        uint32_t is = c ? color(l, c, 2) : paper;
+        if (is != paper) dot(l, (right + IN) * 2 - 2 + i % RING, y * 2 + i / RING, is);
+    }
+    letters(l, COUNT_X - 8, COUNT_Y, 8, right + IN + 9, y, paper, light);
+    letters(l, COUNT_X, COUNT_Y, COUNT_W, right + CELL - COUNT_W - 2, y, paper, light);
 }
 
 // The console's picture in the middle, and around it the background of the game: the same color, or the same squares.

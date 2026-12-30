@@ -37,8 +37,7 @@ The garden has nothing beyond its edges. The land around it is our own drawing, 
 It ends in `gba/tiny_scenery.h`. The shop slides in from the edge of the screen, so the garden moves over while it is open, and the menu stands in the middle.
 On a screen of its own the garden has the two icons in the middle: `tiny_icons` writes the place of the game's own two objects, so the hand opens the games there, and the garden's tree in that place becomes lawn.
 
-The page on the second screen is not a picture of the game's. `tiny_says` reads what it says from the console's video memory, where every letter, level and digit has a tile of its own, and `TinySheet.kt` writes it
-in the letters of the screen. With a letter that it does not know, the game's own page shows in its place.
+The page on the second screen keeps the game's own letters, bars and spinning ring, each at another place. The title is ours, in the letters that the game has for names.
 
 Around the two games their own background goes on: the plain yellow of one, and the squares of the other.
 

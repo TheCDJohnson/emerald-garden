@@ -121,10 +121,8 @@ class ScreensTest {
         for ((part, buttons) in listOf(TinyPart.SCENE to false, TinyPart.WHOLE to true)) screen(size, "tiny-fills-${part.name.lowercase()}") { c -> TinyView(c, buttons, part).apply {
             val s = part.size(size.width, size.height, false)
             show(Bitmap.createScaledBitmap(TinyStand.picture(), s.w, s.h, false), TinySpot(1 shl 24 or (256 shl 8))) } }
-        // "Furiina", a child in level 1, with 6 beads of mood and 3 of belly.
-        val says = IntArray(TinySheet.SIZE) { i -> when (i) { in 0..6 -> 0x28F + "Furiina"[i].code; 7 -> 0x30E; 8 -> 0x117; in 9..13 -> 0x28F + "CHILD"[i - 9].code
-            14 -> 0xFF00FFFF.toInt(); in 15..19 -> 1 + (i - 15) * 7; 20 -> 1234; else -> if (i < 27 || i in 31..33 || i > 80) 0xFF00FFFF.toInt() else 0xFF8CADC6.toInt() } }
-        screen(size, "tiny-page") { c -> TinyPage(c) {}.apply { val sheet = TinySheet(says); assertTrue(sheet.readable); assertFalse("a letter it does not know", TinySheet(says.copyOf().also { it[2] = 0x3FF }).readable); view.show(sheet) } }
+        screen(size, "tiny-page") { c -> TinyPage(c) {}.apply { val s = TinyPart.PAGE.size(size.width, size.height, false)
+            view.show(Bitmap.createBitmap(s.w, s.h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(247, 239, 189)) }, TinySpot(1 shl 24)) } }
         screen(size, "tiny-opening") { c -> TinyView(c, true, TinyPart.WHOLE).apply { say("The save of the tiny garden is still in use, or this device is full. Try again.") } }
     }
 

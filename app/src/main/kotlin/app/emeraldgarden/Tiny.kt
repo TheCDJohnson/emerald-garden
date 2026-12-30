@@ -59,8 +59,6 @@ object Tiny {
     @JvmStatic external fun inGarden(): Boolean
     /** Draws a [TinyPart] by its number, as wide and high as [picture] is. Gives what [TinySpot] reads, or 0 when there was nothing to draw. */
     @JvmStatic external fun look(part: Int, picture: Bitmap): Int
-    /** What the page says, for [TinySheet]. False while it does not show. */
-    @JvmStatic external fun says(to: IntArray): Boolean
     @JvmStatic external fun rate(): Int
     @JvmStatic external fun save(): Boolean
     @JvmStatic external fun close()
@@ -84,12 +82,12 @@ object Tiny {
 
 /** What a view shows of the garden. The first is the console's own picture, and the others are as large as the screen: gba/tiny_view.h. */
 enum class TinyPart(val number: Int, private val gardenWide: Int, private val gardenHigh: Int) {
-    CONSOLE(-1, Tiny.WIDTH, Tiny.HEIGHT), WHOLE(0, Tiny.WIDTH, Tiny.HEIGHT), SCENE(1, 176, Tiny.HEIGHT), PAGE(2, 136, 116);
+    CONSOLE(-1, Tiny.WIDTH, Tiny.HEIGHT), WHOLE(0, Tiny.WIDTH, Tiny.HEIGHT), SCENE(1, 176, Tiny.HEIGHT), PAGE(2, 276, 240);
 
     /**
      * How large the picture is for a view of [w] x [h], so that it fills the view and stays as it is, never stretched. Each of its
      * dots takes a whole number of the screen's where the land that we have drawn reaches that far. In a [game] all of the
-     * console's picture has to be there.
+     * console's picture has to be there. The page has four pixels for each dot.
      */
     fun size(w: Int, h: Int, game: Boolean): Size {
         val wide = if (game && this != PAGE) Tiny.WIDTH else gardenWide
@@ -157,8 +155,6 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
         val track = if (sound) runCatching { speaker(rate) }.getOrNull() else null
         val samples = ShortArray(8192)
         val pictures = Array(3) { Tiny.picture() }
-        val says = IntArray(TinySheet.SIZE)
-        var sheet: TinySheet? = null
         var n = 0
         var next = System.nanoTime()
         var saved = next
@@ -172,12 +168,6 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
             if (plain.size < views.size) {
                 val game = !Tiny.inGarden()
                 for (v in views) if (v.part != TinyPart.CONSOLE) {
-                    if (v.part == TinyPart.PAGE && Tiny.says(says)) {
-                        val same = sheet?.isOf(says) == true
-                        if (!same) sheet = TinySheet(says.copyOf())
-                        val now = sheet!!
-                        if (now.readable) { if (!same || !v.hasSheet) main.post { v.show(now) }; continue }
-                    }
                     val page = v.next(game) ?: continue
                     val how = Tiny.look(v.part.number, page)
                     if (how != 0) main.post { v.show(page, TinySpot(how)) }
