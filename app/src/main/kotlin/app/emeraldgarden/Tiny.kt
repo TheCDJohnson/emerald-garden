@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 
 /** Where the Tiny Chao Garden is on the Sonic Advance cartridge, from the profile, in the order of gba/tiny_garden.h. */
 class TinyGame(o: JSONObject) {
-    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "icons", "linked").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
+    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "icons", "linked", "cable").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
 }
 
 /** The player's Sonic Advance with the garden on it, and the one save that the menu, the levels and the Chao Garden share. */

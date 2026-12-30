@@ -129,6 +129,36 @@ unsigned tiny_touch(struct mCore *core, const struct tiny_numbers *n, struct tin
     return finger->held > 2 && !finger->beside;
 }
 
+enum { KEY_A = 1, KEY_B = 2, READING = 240, IDLE = 60, CABLE_WAITS = 0x19 };
+
+unsigned tiny_answer(struct mCore *core, const struct tiny_numbers *n, struct tiny_wait *wait, bool playing)
+{
+    int frame = ((struct GBA *)core->board)->video.frameCounter;
+    bool next = frame != wait->frame, pressed = (frame & 15) < 4;
+    wait->frame = frame;
+    if (!tiny_there(core, n)) { wait->message = wait->game = 0; return 0; }
+    bool linked = core->busRead8(core, n->linked);
+    if (core->busRead32(core, n->screen) != n->garden) {
+        // A game that nobody has touched for a moment. Its rings come in when it ends, so somebody who plays is left alone.
+        wait->message = 0;
+        if (!linked || playing) wait->game = 0;
+        else if (next && ++wait->game >= IDLE) {
+            wait->game = 0;
+            if (tiny_save(core, n)) return TINY_AGAIN;
+        }
+        return 0;
+    }
+    wait->game = 0;
+    uint32_t cable = part(core, n, n->cable);
+    if (cable && core->busRead8(core, cable + CABLE_WAITS)) {
+        // Stays long enough to read, unless the Chao Garden tries again before that.
+        if (next) wait->message++;
+        return (linked || wait->message > READING) && pressed ? KEY_A : 0;
+    }
+    wait->message = 0;
+    return linked && pressed && part(core, n, n->menu) ? KEY_B : 0;
+}
+
 int tiny_hold(const char *save, int ms)
 {
     int file = open(save, O_CREAT | O_RDWR | O_CLOEXEC, 0600);

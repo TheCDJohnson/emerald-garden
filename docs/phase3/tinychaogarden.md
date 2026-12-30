@@ -1,7 +1,7 @@
 # Tiny Chao Garden: how the app runs it
 
 **Status: built in version 0.66. The garden itself, its save and the link were checked on a computer, with the user's own Sonic Advance (USA) and a stand-in for the GameCube's side.
-The link with the real SA2B has not been seen yet.**
+A user has moved a chao with the real SA2B since. It took a tap on the tiny garden, see "No tap needed".**
 
 The Tiny Chao Garden is a program on the Sonic Advance cartridge. The app starts the cartridge in mGBA, skips to that program and never shows the rest. It needs the original USA version,
 the same file that the levels use. The numbers are in `tiny` in `profiles/sonicadvance-gba-usa.json`, and `gba/tiny_garden.h` says what each one is.
@@ -22,6 +22,16 @@ The game's own save function runs whenever a garden closes, so always before the
 on two screens the panel then turns to the tiny garden, on one screen its picture lies in the corner. What to send or take is chosen in SA2B, at the Chao machine in the lobby.
 
 After a transfer the tiny garden saves by itself. No BIOS of the Game Boy Advance is in the app or needed.
+
+### No tap needed
+
+The cartridge expects somebody with the Game Boy Advance in hand. It takes no new connection while "Communication error!" waits for A (after an exchange that broke off), while its menu is open, or in one of its two small games.
+Until 0.76 a tap on the picture was the only way on. `tiny_answer` now does it: A for the message, when the Chao Garden tries again or after 4 seconds, B for the menu, and a small game that nobody has touched
+for a second is left, with the garden saved. It only does so while the big garden is calling. The app also no longer saves in the middle of an exchange, which could break one off.
+
+Checked on a computer in each of these: before, no connection; now a chao goes both ways without a touch. Why an exchange breaks off on a handheld at all has not been seen.
+
+Different on purpose: with "Entry into the Chao Stadium" on the tiny garden, SA2B itself asks which buttons are held there. The app presses nothing for the player at that sign.
 
 ## As large as the screen
 

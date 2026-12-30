@@ -220,6 +220,7 @@ struct Tiny
   std::string save;
   int hold = -1;
   tiny_finger finger{};
+  tiny_wait wait{};
   std::atomic<unsigned> keys{0};
   std::atomic<int> touch{TINY_NO_TOUCH};
   std::atomic<unsigned> finger_keys{0};
@@ -276,7 +277,16 @@ extern "C" void EmeraldGarden_TinyTurn(mCore* core)
 {
   s_tiny.finger_keys = tiny_touch(core, &s_tiny.numbers, &s_tiny.finger, s_tiny.touch);
   s_tiny.linked = tiny_linked(core, &s_tiny.numbers);
-  if (s_tiny.save_now.exchange(false))
+  const unsigned answer = tiny_answer(core, &s_tiny.numbers, &s_tiny.wait, EmeraldGarden_TinyKeys() != 0);
+  if (answer & TINY_AGAIN)
+  {
+    core->reset(core);
+    tiny_enter(core, &s_tiny.numbers);
+    return;
+  }
+  s_tiny.finger_keys = s_tiny.finger_keys | answer;
+  // Not in the middle of an exchange, which it would break off. The garden saves by itself after one.
+  if (!s_tiny.linked && s_tiny.save_now.exchange(false))
     tiny_save(core, &s_tiny.numbers);
   // "Save & Exit" would lead to the cartridge's own menu. Here the garden starts again, for the link, and the app puts it away.
   if (tiny_left(core, &s_tiny.numbers))

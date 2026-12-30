@@ -26,8 +26,9 @@ struct tiny_numbers {
     uint32_t menu;       // the one with "Continue" and "Save & Exit"
     uint32_t icons;      // the one of each of the two icons at the top, which open the games
     uint32_t linked;     // one byte, not 0 while the Chao Garden talks to it
+    uint32_t cable;      // the function that shows "Connected!" and "Communication error!"
 };
-#define TINY_NUMBERS 14
+#define TINY_NUMBERS 15
 enum { TINY_WIDTH = 240, TINY_HEIGHT = 160 };
 
 // After a reset, on the thread that runs the core. False when the game does not do what the numbers say.
@@ -46,6 +47,13 @@ struct tiny_finger { int frame, held; bool beside; };
 #define TINY_TOUCH(x, y) ((x) << 8 | (y))
 // Call it at least once for each picture. Gives the buttons that the finger holds.
 unsigned tiny_touch(struct mCore *core, const struct tiny_numbers *n, struct tiny_finger *finger, int touch);
+
+// The garden takes no new connection while its "Communication error!" waits for A, while its menu is open or in a small game.
+// Nobody looks at a Game Boy Advance here, so this answers for the player. Call it at least once for each picture.
+// Gives the buttons to press, or TINY_AGAIN when the garden has saved and has to start again.
+struct tiny_wait { int frame, message, game; };
+#define TINY_AGAIN 0x10000u
+unsigned tiny_answer(struct mCore *core, const struct tiny_numbers *n, struct tiny_wait *wait, bool playing);
 
 // Puts the middle between the two icons at "x". They open their games from there.
 void tiny_icons(struct mCore *core, const struct tiny_numbers *n, int x);
