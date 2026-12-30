@@ -25,11 +25,12 @@ After a transfer the tiny garden saves by itself. No BIOS of the Game Boy Advanc
 
 ### No tap needed
 
-The cartridge expects somebody with the Game Boy Advance in hand. It takes no new connection while "Communication error!" waits for A (after an exchange that broke off), while its menu is open, or in one of its two small games.
-Until 0.76 a tap on the picture was the only way on. `tiny_answer` now does it: A for the message, when the Chao Garden tries again or after 4 seconds, B for the menu, and a small game that nobody has touched
+The cartridge expects somebody with the Game Boy Advance in hand. After about a minute and a half without a button the chao says "Take a break! I'll wait for you!", and from then on the garden
+takes no new connection until A is pressed. A user's recording showed just that: "Take a break!" stayed up at the Chao machine until a tap. It takes none either while "Communication error!" waits for A (after an exchange that broke off), while its menu is open, or in one of its two small games.
+Until 0.76 a tap on the picture was the only way on. `tiny_answer` now does it: A for the chao, A for the message, when the Chao Garden tries again or after 4 seconds, B for the menu, and a small game that nobody has touched
 for a second is left, with the garden saved. It only does so while the big garden is calling. The app also no longer saves in the middle of an exchange, which could break one off.
 
-Checked on a computer in each of these: before, no connection; now a chao goes both ways without a touch. Why an exchange breaks off on a handheld at all has not been seen.
+Checked on a computer in each of these: before, no connection; now a chao goes both ways without a touch.
 
 Different on purpose: with "Entry into the Chao Stadium" on the tiny garden, SA2B itself asks which buttons are held there. The app presses nothing for the player at that sign.
 

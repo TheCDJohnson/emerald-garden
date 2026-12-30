@@ -136,6 +136,9 @@ unsigned tiny_answer(struct mCore *core, const struct tiny_numbers *n, struct ti
     int frame = ((struct GBA *)core->board)->video.frameCounter;
     bool next = frame != wait->frame, pressed = (frame & 15) < 4;
     wait->frame = frame;
+    // The garden clears this byte in each turn and sets it again.
+    if (next) { wait->talked = wait->talk; wait->talk = false; }
+    if (tiny_there(core, n) && core->busRead8(core, n->talk)) wait->talk = true;
     if (!tiny_there(core, n)) { wait->message = wait->game = 0; return 0; }
     bool linked = core->busRead8(core, n->linked);
     if (core->busRead32(core, n->screen) != n->garden) {
@@ -156,7 +159,8 @@ unsigned tiny_answer(struct mCore *core, const struct tiny_numbers *n, struct ti
         return (linked || wait->message > READING) && pressed ? KEY_A : 0;
     }
     wait->message = 0;
-    return linked && pressed && part(core, n, n->menu) ? KEY_B : 0;
+    if (!linked || !pressed) return 0;
+    return part(core, n, n->menu) ? KEY_B : wait->talk || wait->talked ? KEY_A : 0;
 }
 
 int tiny_hold(const char *save, int ms)
