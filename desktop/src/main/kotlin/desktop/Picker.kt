@@ -25,7 +25,7 @@ import java.util.function.Consumer
  *  make, null to open. [system] opens the dialog of Windows instead, for places that this cannot reach. */
 internal class Picker(context: Context, private val part: Part?, private val save: String?, private val many: Boolean, private val system: (Consumer<List<File>>) -> Unit, private val then: (List<File>) -> Unit) : FrameLayout(context) {
     /** What one folder has in it. */
-    class Inside(val folder: File, val up: File?, val folders: List<File>, val files: List<File>, val wrong: Boolean)
+    class Inside(val folder: File, val up: File?, val folders: List<File>, /** By their ending. Which of them really fit takes a look into each. */ val maybe: List<File>, val wrong: Boolean) { val files = ArrayList<File>() }
 
     private val kinds = KINDS[part]
     private val prefs = context.getSharedPreferences("picker", Context.MODE_PRIVATE)
@@ -33,9 +33,10 @@ internal class Picker(context: Context, private val part: Part?, private val sav
     private val reader = Executors.newSingleThreadExecutor { Thread(it, "folder").apply { isDaemon = true } }
     private val ticked = LinkedHashSet<File>()
     private val rows = HashMap<File, TextView>()
-    private var asked = 0
+    @Volatile private var asked = 0
+    private var note: View? = null
     private var here: Inside? = null
-    private var done = false
+    @Volatile private var done = false
 
     private val path = Ui.text(context, "", 13f, Ui.dim).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.START }
     private val places = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -75,27 +76,57 @@ internal class Picker(context: Context, private val part: Part?, private val sav
     private fun open(folder: File) {
         val mine = ++asked
         path.text = folder.path
-        reader.execute { val found = look(folder, kinds); Desktop.later { if (!done && mine == asked) show(found) } }
+        reader.execute {
+            val found = look(folder, kinds)
+            Desktop.later { if (!done && mine == asked) show(found) }
+            var others = 0
+            for (f in found.maybe) {
+                if (done || mine != asked) return@execute
+                if (save != null || Fits.fits(context, f, part)) Desktop.later { if (!done && mine == asked) offer(found, f) } else others++
+            }
+            Desktop.later { if (!done && mine == asked) looked(found, others) }
+        }
     }
 
     private fun show(found: Inside) {
         here = found
         rows.clear()
+        note = null
         list.removeAllViews()
-        fun add(v: View) = list.below(v, if (list.childCount == 0) 0 else 4)
         found.up?.let { up -> add(row("Up one folder", up, true) { open(up) }) }
         for (f in found.folders.take(MOST)) add(row(f.name, f, true) { open(f) })
-        for (f in found.files.take(MOST)) add(row(f.name, f, false) { if (save != null) Unit else if (many) tick(f) else finish(listOf(f)) })
-        val says = when {
-            found.wrong -> "This folder does not open."
-            found.folders.size > MOST || found.files.size > MOST -> "There is more in here than fits this list. The Windows picker shows all of it."
-            save == null && found.files.isEmpty() -> "No fitting files here. Looking for: ${kinds?.joinToString(", ") { ".$it" } ?: "any file"}"
-            else -> null
-        }
-        if (says != null) add(Ui.slab(context) { below(Ui.text(context, says, 14f, Ui.dim), 0) })
-        all.isEnabled = found.files.isNotEmpty()
+        if (found.wrong) say("This folder does not open.") else if (found.maybe.isNotEmpty() && save == null) say("Checking files\u2026")
         scroll.scrollTo(0, 0)
         post { requestFocus() }
+    }
+
+    private fun add(v: View) = list.below(v, if (list.childCount == 0) 0 else 4)
+
+    /** The last line of the list, or none. */
+    private fun say(text: String?) {
+        note?.let(list::removeView)
+        note = text?.let { Ui.slab(context) { below(Ui.text(context, it, 14f, Ui.dim), 0) }.also(::add) }
+    }
+
+    private fun offer(found: Inside, f: File) {
+        if (found.files.size >= MOST) return
+        found.files += f
+        val said = note
+        said?.let(list::removeView)
+        add(row(f.name, f, false) { if (save != null) Unit else if (many) tick(f) else finish(listOf(f)) })
+        said?.let(::add)
+    }
+
+    private fun looked(found: Inside, others: Int) {
+        if (found.wrong) return
+        val what = WHAT[part] ?: "files that fit"
+        say(when {
+            found.folders.size > MOST || found.files.size >= MOST -> "There is more in here than fits this list. The Windows picker shows all of it."
+            save != null -> null
+            found.files.isEmpty() -> "No $what in this folder." + if (others > 0) " Hidden: ${if (others == 1) "1 file" else "$others files"} the app cannot use." else ""
+            others > 0 -> "Hidden: ${if (others == 1) "1 other file" else "$others other files"} the app cannot use."
+            else -> null
+        })
     }
 
     private fun row(name: String, file: File, folder: Boolean, click: () -> Unit): View = LinearLayout(context).apply {
@@ -119,7 +150,8 @@ internal class Picker(context: Context, private val part: Part?, private val sav
     }
 
     private fun tickAll() {
-        val files = here?.files?.take(MOST).orEmpty()
+        val files = here?.files.orEmpty().toList()
+        if (files.isEmpty()) return
         val on = !ticked.containsAll(files)
         for (f in files) if ((f in ticked) != on) tick(f)
     }
@@ -161,11 +193,12 @@ internal class Picker(context: Context, private val part: Part?, private val sav
     companion object {
         private const val MOST = 300
         private val KINDS = mapOf(
-            Part.GAMES to listOf("md", "gen", "bin", "smd", "gba", "chd", "zip"),
+            Part.GAMES to listOf("md", "gen", "bin", "gba", "chd", "zip"),
             Part.DISC to listOf("iso", "gcm", "rvz", "gcz", "ciso"),
-            Part.SAVE to listOf("gci"),
+            Part.SAVE to listOf("gci", "raw"),
             Part.BACKUP to listOf("zip"),
         )
+        private val WHAT = mapOf(Part.GAMES to "Sonic games the app plays", Part.DISC to "USA disc of Sonic Adventure 2: Battle", Part.SAVE to "SA2B saves", Part.BACKUP to "Emerald Garden backups")
         private val TITLES = mapOf(Part.GAMES to "Choose your Sonic games", Part.DISC to "Choose your SA2B disc", Part.SAVE to "Choose your SA2B save files", Part.BACKUP to "Choose a backup")
 
         fun look(folder: File, kinds: List<String>?): Inside {

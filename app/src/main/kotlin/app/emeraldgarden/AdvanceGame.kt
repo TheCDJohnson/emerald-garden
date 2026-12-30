@@ -31,6 +31,11 @@ class AdvanceGame(o: JSONObject) {
         fun read(file: File): Rom {
             val head = file.inputStream().use { input -> ByteArray(HEADER).also { b -> var n = 0; while (n < HEADER) { val more = input.read(b, n, HEADER - n); if (more < 0) break; n += more } } }
             require(isOne(head) && file.length() <= MOST) { "That file is not a Game Boy Advance game." }
+            return header(head, file)
+        }
+
+        /** The same, from the start of a file alone. */
+        fun header(head: ByteArray, file: File? = null): Rom {
             fun text(at: Int, n: Int) = String(head, at, n, Charsets.US_ASCII).trim { it <= ' ' || it > '~' }
             return Rom(head, "GBA %s-%02X".format(text(0xAC, 4), head[0xBC].toInt() and 0xFF), text(0xA0, 12), file)
         }

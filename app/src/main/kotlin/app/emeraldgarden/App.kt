@@ -106,6 +106,33 @@ object App {
         }
     }
 
+    /** What the games the app knows say they are, at the start of the file. */
+    private var known: Set<String>? = null
+    private fun known(assets: AssetManager) = known ?: PROFILES.map { JSONObject(asset(assets, it)).getString("headerVersion") }.toSet().also { known = it }
+
+    /** Whether [add] would take [file]. Reads no more of it than that needs, for a picker that shows only what fits. */
+    fun knows(c: Context, file: File): Boolean = try {
+        val start = file.inputStream().use { it.start(PEEK) }
+        when {
+            CdFile.isOne(start) -> recognize(c.assets, CdFile.read(file)) != null
+            Rom.isZip(start) -> java.util.zip.ZipFile(file).use { zip ->
+                zip.entries().asSequence().filter { !it.isDirectory && it.size in PEEK..LARGEST }.take(100).any { e -> zip.getInputStream(e).use { it.start(PEEK) }.let { knows(c, it, e.size) { zip.getInputStream(e) } } }
+            }
+            else -> knows(c, start, file.length()) { file.inputStream() } && (!AdvanceGame.isOne(start) || AdvanceGame.read(file).let { it.sha1 == recognize(c.assets, it)?.first?.sha1 })
+        }
+    } catch (_: IOException) { false } catch (_: IllegalArgumentException) { false }
+
+    private fun knows(c: Context, start: ByteArray, size: Long, open: () -> InputStream): Boolean {
+        if (AdvanceGame.isOne(start)) return size == recognize(c.assets, AdvanceGame.header(start))?.first?.advance?.size?.toLong()
+        // Most files are other games, and their first bytes are enough to tell.
+        if (start.size < PEEK || known(c.assets).none(Rom(start).version::startsWith)) return false
+        return open().use(Rom::genesis)?.games()?.any { recognize(c.assets, it) != null } == true
+    }
+
+    /** As far as the names in the header of a Genesis game go. */
+    private const val PEEK = 0x200
+    private const val LARGEST = 32L shl 20
+
     /** A CD has a few hundred MB, so it goes to the storage at once and is looked at there. */
     private fun addDisc(c: Context, input: InputStream) = addLarge(c, input, CD) { file ->
         val disc = CdFile.read(file)

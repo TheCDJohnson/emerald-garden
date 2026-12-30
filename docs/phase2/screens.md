@@ -27,12 +27,13 @@ Dolphin. The menu tune is original too. `tools/music/menu.py` computes it from n
 
 ## Item icons
 
-The 21 animals, the crystals, everything from the prize machine, the ring, the stamina heart and the emblem are original drawings in one
-file, `app/src/main/resources/pictures.txt`: bold flat shapes with a white edge. `Picture.kt` draws them and `ItemArt.kt` finds the one for an item. Every
-picture is scaled so that its longer side fills its place. A character has the first letter of the name on a colored tile, not a face. The emblem is a sprout on an
-emerald, also as `sprout.xml`. Nothing is traced or taken from a game. Pictures of all of them are `animals.png` and `items.png` in `app/build/screens`
-after the tests. Each crystal keeps the sign of its stat, so color is not the only difference. The game shows both mushrooms alike. Here the better
-one sparkles.
+The 21 animals, the crystals, the stamina heart and everything from the prize machine are pixel pictures in one file,
+`app/src/main/resources/sprites.txt`. `Sprite.kt` draws them and `ItemArt.kt` finds the one for an item. The animals have full bodies, on two legs or four, heads of one
+size and pixels of one size. All of them are original: `tools/sprites` builds each from simple solid shapes, lights it and turns it into pixels. The
+ring and the emblem are signs in `pictures.txt`: bold flat shapes with a white edge, drawn by `Picture.kt`. A character has the first letter of the
+name on a colored tile, not a face. The emblem is a sprout on an emerald, also as `sprout.xml`. Nothing is traced or taken from a game. Pictures of
+all of them are `animals.png` and `items.png` in `app/build/screens` after the tests. The game shows both mushrooms alike. Here the better one sparkles.
+Plain eggs are plain, shiny ones have sparkles on them, and silver, gold and gem eggs also have some around them.
 
 ## Level
 

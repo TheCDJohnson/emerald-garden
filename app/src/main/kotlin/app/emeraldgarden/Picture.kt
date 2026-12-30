@@ -7,7 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 
 /**
- * A picture in the app's own style: bold flat shapes with a white edge. All of them stand in `resources/pictures.txt`,
+ * A sign, such as the ring and the emblem, in the app's own style: bold flat shapes with a white edge. All of them stand in `resources/pictures.txt`,
  * own drawings, as places from -100 to 100. The top of that file says how to read it.
  */
 class Picture private constructor(lines: List<String>) {
@@ -73,7 +73,7 @@ class Picture private constructor(lines: List<String>) {
 
         val names: Set<String> get() = written.keys
 
-        /** One by its kind and name, such as "animal:seal". */
+        /** One by its kind and name, such as "sign:ring". */
         fun of(name: String): Picture? = made[name] ?: written[name]?.let { Picture(it) }?.also { made[name] = it }
 
         private fun color(hex: String) = hex.toInt(16) or (0xFF shl 24)

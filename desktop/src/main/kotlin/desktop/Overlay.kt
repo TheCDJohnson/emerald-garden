@@ -63,6 +63,8 @@ internal class Overlay(context: Context) : FrameLayout(context) {
         post { buttons.firstOrNull()?.requestFocus() }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || event.keyCode == KeyEvent.KEYCODE_BACK
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = 
+        // After the mouse nothing has the focus, and keys would get lost.
+        (if (asked == null) picker?.dispatchKeyEvent(event) else null) ?: super.dispatchKeyEvent(event) || event.keyCode == KeyEvent.KEYCODE_BACK
     override fun requestFocus(way: Int, from: android.graphics.Rect?): Boolean = (asked ?: picker)?.requestFocus(way, from) ?: false
 }

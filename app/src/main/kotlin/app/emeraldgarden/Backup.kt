@@ -66,7 +66,7 @@ class Backup private constructor(private val files: Map<String, ByteArray>) {
     override fun hashCode() = files.keys.hashCode()
 
     companion object {
-        private const val ABOUT = "emerald-garden.json"
+        const val ABOUT = "emerald-garden.json"
         private const val JOURNAL = "journal.json"
         private const val CARD = "card/"
         private const val PREFS = "settings/"

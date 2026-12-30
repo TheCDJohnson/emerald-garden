@@ -34,6 +34,7 @@ public class Bitmap {
     public void recycle() { }
     public boolean isPremultiplied() { return true; }
     public void setHasAlpha(boolean on) { }
+    public void setHasMipMap(boolean on) { }
     private static int swap(int c) { int a = c >>> 24, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255; if (a != 255) { r = r * a / 255; g = g * a / 255; b = b * a / 255; } return a << 24 | b << 16 | g << 8 | r; }
     private static int back(int c) { int a = c >>> 24, b = c >> 16 & 255, g = c >> 8 & 255, r = c & 255; if (a != 255 && a != 0) { r = Math.min(255, r * 255 / a); g = Math.min(255, g * 255 / a); b = Math.min(255, b * 255 / a); } return a << 24 | r << 16 | g << 8 | b; }
     public void setPixel(int x, int y, int c) { pixels.putInt((y * width + x) * 4, swap(c)); changed = true; }

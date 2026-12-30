@@ -146,7 +146,7 @@ class ScreensTest {
     /** Large ones, and below them the size they have in a level's slots. */
     @Test fun animals() {
         val all = config.animals + config.rareAnimals
-        assertEquals(all.map { "animal:$it" }.toSet(), Picture.names.filter { it.startsWith("animal:") }.toSet())
+        assertEquals(all.map { "animal:$it" }.toSet(), Sprite.names.filter { it.startsWith("animal:") }.toSet())
         val picture = Bitmap.createBitmap(1250, 1400, Bitmap.Config.ARGB_8888)
         val c = Canvas(picture).apply { drawColor(Ui.card) }
         all.forEachIndexed { i, name ->
@@ -163,6 +163,7 @@ class ScreensTest {
         val all = config.crystals.map { Item(ItemType.CRYSTAL, it) } + config.special.all
         assertEquals(emptyList<Item>(), all.filterNot(ItemArt::knows))
         for (name in Picture.names) assertNotNull(name, Picture.of(name))
+        for (name in Sprite.names) assertNotNull(name, Sprite.of(name))
         val picture = Bitmap.createBitmap(1500, 1300, Bitmap.Config.ARGB_8888)
         val c = Canvas(picture).apply { drawColor(Ui.card) }
         all.forEachIndexed { i, item -> ItemArt.draw(c, item, 75f + i % 10 * 150, 75f + i / 10 * 150, 128f) }
