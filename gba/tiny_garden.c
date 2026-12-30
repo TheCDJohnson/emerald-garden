@@ -81,6 +81,31 @@ static uint32_t part(struct mCore *core, const struct tiny_numbers *n, uint32_t 
     return 0;
 }
 
+enum { ICONS_Y = 12, ICONS_LOW = 24, ICON_HALF = 14 };
+
+void tiny_icons(struct mCore *core, const struct tiny_numbers *n, int x)
+{
+    int side = -16;
+    for (int i = 0; i < PARTS && side <= 16; i++) {
+        uint32_t at = n->parts + i * PART;
+        if (core->busRead32(core, at) != n->icons) continue;
+        if (core->busRead16(core, at + 10) != x + side) core->busWrite16(core, at + 10, x + side);
+        side += 32;
+    }
+}
+
+// A finger on an icon counts as one in the middle of it, for the hand only opens a game from the upper part.
+static void to_icon(struct mCore *core, const struct tiny_numbers *n, int *x, int *y)
+{
+    if (*y >= ICONS_LOW) return;
+    for (int i = 0; i < PARTS; i++) {
+        uint32_t at = n->parts + i * PART;
+        if (core->busRead32(core, at) != n->icons) continue;
+        int icon = (int16_t)core->busRead16(core, at + 10);
+        if (*x >= icon - ICON_HALF && *x < icon + ICON_HALF) { *x = icon; *y = ICONS_Y; return; }
+    }
+}
+
 unsigned tiny_touch(struct mCore *core, const struct tiny_numbers *n, struct tiny_finger *finger, int touch)
 {
     int frame = ((struct GBA *)core->board)->video.frameCounter, x = touch >> 8, y = touch & 0xFF;
@@ -95,6 +120,7 @@ unsigned tiny_touch(struct mCore *core, const struct tiny_numbers *n, struct tin
                 if (finger->held == 1) finger->beside = x < 57 || x >= 185 || y < 58 || y >= 104;
                 if (!finger->beside) core->busWrite16(core, menu + 14, y >= 82);
             } else if (hand) {
+                to_icon(core, n, &x, &y);
                 core->busWrite16(core, hand + 10, x);
                 core->busWrite16(core, hand + 14, y);
             }

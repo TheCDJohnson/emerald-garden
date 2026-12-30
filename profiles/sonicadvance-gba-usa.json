@@ -99,7 +99,7 @@
     "parts": "0x03003840",
     "hand": "0x020032C5",
     "menu": "0x02001DC5",
-    "linked": "0x0300382C"
+    "icons": "0x0200602D", "linked": "0x0300382C"
   },
   "gba": {
     "why": "what gba/advance.c needs to know about this game, in hexadecimal: where its code and its variables are, and which tiles are the numbers in the corner",

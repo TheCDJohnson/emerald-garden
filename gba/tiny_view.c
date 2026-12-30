@@ -156,16 +156,25 @@ static int shop(const struct look *l)
     return 0;
 }
 
+// The garden's own tree stands where the icons are when they are in the middle, so there is lawn in its place.
+static int lawn(int x, int y, int dot)
+{
+    enum { TREE_X = 79, TREE_END = 105, TREE_LOW = 26, LIGHT = 254, DARK = 246 };
+    return x >= TREE_X && x < TREE_END && y < TREE_LOW ? (x / 8 + y / 8) % 2 ? DARK : LIGHT : dot;
+}
+
+static int middle_of(const struct look *l, bool page) { return within(((page ? l->w - PAGE_W : l->w) - PAGE_X) / 2, 0, LAND_LEFT); }
+
 static int garden(const struct look *l, bool page)
 {
     unfold();
     // The place in the middle that is left for the garden. When the shop slides in, the garden moves over, so that it comes from the side.
-    int room = page ? l->w - PAGE_W : l->w, dy = (l->h - TINY_HEIGHT) / 2, middle = within((room - PAGE_X) / 2, 0, LAND_LEFT), out = shop(l);
+    int dy = (l->h - TINY_HEIGHT) / 2, middle = middle_of(l, page), out = shop(l);
     int dx = middle + (within(dy, 0, middle) - middle) * out / SHOP_W;
     for (int y = 0; y < l->h; y++)
         for (int x = 0; x < l->w; x++) {
             int gx = x - dx, gy = y - dy, c = 0;
-            if (gx >= 0 && gx < LAND_GARDEN_W && gy >= 0 && gy < TINY_HEIGHT) c = layer_dot(l, 3, gx, gy);
+            if (gx >= 0 && gx < LAND_GARDEN_W && gy >= 0 && gy < TINY_HEIGHT) { c = layer_dot(l, 3, gx, gy); if (!page) c = lawn(gx, gy, c); }
             else c = land[within(gy + LAND_TOP, 0, LAND_H - 1) * LAND_W + within(gx + LAND_LEFT, 0, LAND_W - 1)];
             l->to[y * l->stride + x] = color(l, c, 3);
         }
@@ -209,11 +218,39 @@ static void page_alone(const struct look *l)
     for (int y = 0; y < l->h; y += 4) {
         block(l, PAGE_X, 0, EDGE, 4, 0, y);
         block(l, TINY_WIDTH - EDGE, 0, EDGE, 4, l->w - EDGE, y);
-        if (y >= top && y < top + 4 * step - 4) block(l, PAGE_X + 2, 0, 2, 4, l->w / 2 - 1, y);
     }
-    block(l, CELL_X, 0, CELL, NAME, left, 0);
+    // The same dots along the top and the bottom.
+    uint32_t dots = color(l, layer_dot(l, 2, PAGE_X + 2, 1), 2);
+    for (int x = EDGE; x < l->w - EDGE - 2; x += 4) for (int i = 0; i < 4; i++) { dot(l, x + 1 + i % 2, 2 + i / 2, dots); dot(l, x + 1 + i % 2, l->h - 4 + i / 2, dots); }
+    block(l, CELL_X, 4, CELL, NAME - 4, left, 4);
     for (int i = 0; i < 7; i++) block(l, CELL_X, LINES_Y + i * ROW, CELL, ROW, i < 4 ? left : right, top + i % 4 * step);
-    block(l, CELL_X, RING_Y, CELL, ROW, right, l->h - ROW - 4);
+    block(l, CELL_X, RING_Y, CELL, ROW, right, l->h - ROW - 6);
+}
+
+bool tiny_says(struct mCore *core, const struct tiny_numbers *n, int32_t *to)
+{
+    enum { LEVEL = 0x7C, DIGIT = 0x142, LV = 0xEF, FIRST_BEAD = 185, BEAD = 5 };
+    struct look l = look_at(core);
+    if (l.io[GBA_REG(DISPCNT)] & 0x80 || !tiny_in_garden(core, n)) return false;
+    const uint16_t *map = l.vram + (PAGE >> 8 & 31) * 0x400;
+    #define TILE(x, y) (map[(y) * 32 + (x)] & 0x3FF)
+    for (int i = 0; i < 14; i++) *to++ = TILE(1 + i % 7, 1 + i / 7);
+    *to++ = color(&l, layer_dot(&l, 2, PAGE_X + 5 + 12, 20), 2);
+    for (int i = 0; i < 5; i++) {
+        int level = TILE(7, 8 + i * 2) - LEVEL;
+        if (TILE(6, 8 + i * 2) != LV || level < 0 || level > 99) return false;
+        *to++ = level;
+    }
+    int rings = 0, digits = 0;
+    for (int x = 3; x < 8; x++) {
+        int d = TILE(x, 19) - DIGIT;
+        if (d >= 0 && d < 10) { rings = rings * 10 + d; digits++; }
+    }
+    if (!digits) return false;
+    *to++ = rings;
+    #undef TILE
+    for (int i = 0; i < 7; i++) for (int k = 0; k < 10; k++) *to++ = color(&l, layer_dot(&l, 2, FIRST_BEAD + k * BEAD, 42 + i * 16), 2);
+    return true;
 }
 
 // The console's picture in the middle, and around it the background of the game: the same color, or the same squares.
@@ -246,5 +283,7 @@ int tiny_look(struct mCore *core, const struct tiny_numbers *n, const uint32_t *
     if (l.io[GBA_REG(DISPCNT)] & 0x80) return 0;
     if (!tiny_in_garden(core, n)) return part == TINY_PAGE ? 0 : game(&l, picture);
     if (part == TINY_PAGE) { page_alone(&l); return TINY_IN_GARDEN; }
+    // On a screen of its own the garden has the icons in the middle.
+    if (part == TINY_SCENE && core->busRead32(core, n->screen) == n->garden) tiny_icons(core, n, l.w / 2 - middle_of(&l, false));
     return garden(&l, part == TINY_WHOLE);
 }

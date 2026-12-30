@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.text.SpannableString
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -73,10 +74,15 @@ class TinyView(context: Context, private val buttons: Boolean, val part: TinyPar
         return pages[i]?.takeIf { it.width == size.w && it.height == size.h } ?: Bitmap.createBitmap(size.w, size.h, Bitmap.Config.ARGB_8888).also { pages[i] = it }
     }
 
-    fun show(picture: Bitmap, spot: TinySpot) { this.spot = spot; show(picture) }
+    fun show(picture: Bitmap, spot: TinySpot) { this.spot = spot; sheet = null; show(picture) }
+
+    @Volatile private var sheet: TinySheet? = null
+    val hasSheet get() = sheet != null
+    /** The page in fine letters, in place of a picture of it. */
+    fun show(sheet: TinySheet) { this.sheet = sheet; says = null; picture = null; invalidate() }
 
     /** Words in place of the picture. */
-    fun say(text: String) { says = text; picture = null; invalidate() }
+    fun say(text: String) { says = text; sheet = null; picture = null; invalidate() }
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = lay(w.toFloat(), h.toFloat())
 
@@ -225,6 +231,11 @@ class TinyView(context: Context, private val buttons: Boolean, val part: TinyPar
     }
 
     override fun onDraw(c: Canvas) {
+        sheet?.let {
+            it.draw(c, width.toFloat(), height.toFloat(), if (Ui.moving) SystemClock.uptimeMillis() % SPIN_MS / SPIN_MS.toFloat() else 0f)
+            if (Ui.moving) postInvalidateDelayed(33)
+            return
+        }
         val edge = 3 * d
         paint.style = Paint.Style.FILL
         paint.color = Ui.background
@@ -272,6 +283,8 @@ class TinyView(context: Context, private val buttons: Boolean, val part: TinyPar
         /** How much room the buttons take at each side of the picture, or below it, in dp. */
         const val SIDE = 104
         const val BELOW = 124
+        /** The ring on the page shows its face once in this time. */
+        const val SPIN_MS = 1100L
         /** The page with the numbers, and the part of the console's picture beside it, in its dots. */
         const val PAGE_W = 66
         const val GARDEN_W = 174
@@ -333,11 +346,19 @@ class TinyPanel(context: Context, buttons: Boolean, hint: String, out: String, o
 @SuppressLint("ViewConstructor")
 class TinyPage(context: Context, onOut: () -> Unit) : FrameLayout(context) {
     val view = TinyView(context, false, TinyPart.PAGE)
+    private val out = Ui.button(context, "Save and quit", true, onOut)
 
     init {
         setBackgroundColor(Ui.background)
         addView(view)
-        val side = Ui.dp(context, 28)
-        addView(Ui.button(context, "Save and quit", true, onOut), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(side, 0, 0, Ui.dp(context, 14)) })
+        addView(out, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START))
+    }
+
+    /** Below the left column, and inside the border. */
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val w = MeasureSpec.getSize(widthSpec).toFloat()
+        val h = MeasureSpec.getSize(heightSpec).toFloat()
+        (out.layoutParams as LayoutParams).setMargins(TinySheet.left(w, h).toInt(), 0, 0, (TinySheet.unit(w, h) * 7).toInt())
+        super.onMeasure(widthSpec, heightSpec)
     }
 }

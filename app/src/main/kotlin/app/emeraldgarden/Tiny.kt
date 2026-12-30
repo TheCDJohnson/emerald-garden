@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 
 /** Where the Tiny Chao Garden is on the Sonic Advance cartridge, from the profile, in the order of gba/tiny_garden.h. */
 class TinyGame(o: JSONObject) {
-    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "linked").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
+    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "icons", "linked").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
 }
 
 /** The player's Sonic Advance with the garden on it, and the one save that the menu, the levels and the Chao Garden share. */
@@ -59,6 +59,8 @@ object Tiny {
     @JvmStatic external fun inGarden(): Boolean
     /** Draws a [TinyPart] by its number, as wide and high as [picture] is. Gives what [TinySpot] reads, or 0 when there was nothing to draw. */
     @JvmStatic external fun look(part: Int, picture: Bitmap): Int
+    /** What the page says, for [TinySheet]. False while it does not show. */
+    @JvmStatic external fun says(to: IntArray): Boolean
     @JvmStatic external fun rate(): Int
     @JvmStatic external fun save(): Boolean
     @JvmStatic external fun close()
@@ -155,6 +157,8 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
         val track = if (sound) runCatching { speaker(rate) }.getOrNull() else null
         val samples = ShortArray(8192)
         val pictures = Array(3) { Tiny.picture() }
+        val says = IntArray(TinySheet.SIZE)
+        var sheet: TinySheet? = null
         var n = 0
         var next = System.nanoTime()
         var saved = next
@@ -168,6 +172,12 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
             if (plain.size < views.size) {
                 val game = !Tiny.inGarden()
                 for (v in views) if (v.part != TinyPart.CONSOLE) {
+                    if (v.part == TinyPart.PAGE && Tiny.says(says)) {
+                        val same = sheet?.isOf(says) == true
+                        if (!same) sheet = TinySheet(says.copyOf())
+                        val now = sheet!!
+                        if (now.readable) { if (!same || !v.hasSheet) main.post { v.show(now) }; continue }
+                    }
                     val page = v.next(game) ?: continue
                     val how = Tiny.look(v.part.number, page)
                     if (how != 0) main.post { v.show(page, TinySpot(how)) }

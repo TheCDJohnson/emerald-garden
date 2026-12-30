@@ -118,6 +118,17 @@ JNIEXPORT jint JNICALL FN(look)(JNIEnv *env, jclass c, jint part, jobject bitmap
     return how;
 }
 
+JNIEXPORT jboolean JNICALL FN(says)(JNIEnv *env, jclass c, jintArray to)
+{
+    (void)c;
+    int32_t all[TINY_SAYS];
+    if (!core || (*env)->GetArrayLength(env, to) != TINY_SAYS || !tiny_says(core, &numbers, all)) return false;
+    // The console's red comes first, and Android's blue.
+    for (int i = 0; i < TINY_SAYS; i++) if (i == 14 || i >= 21) all[i] = (int32_t)(((uint32_t)all[i] & 0xFF00FF00) | (all[i] & 0xFF) << 16 | (all[i] >> 16 & 0xFF));
+    (*env)->SetIntArrayRegion(env, to, 0, TINY_SAYS, all);
+    return true;
+}
+
 JNIEXPORT jint JNICALL FN(rate)(JNIEnv *env, jclass c) { (void)env; (void)c; return core ? (jint)core->audioSampleRate(core) : 0; }
 
 // Whether all of it is in the save now.
