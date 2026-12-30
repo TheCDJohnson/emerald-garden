@@ -10,7 +10,7 @@ A level, the Chao Garden and the Tiny Chao Garden each run in a process of their
 
 The player's files are in `%LOCALAPPDATA%\Emerald Garden`.
 
-The file dialog is a process of its own too (`"Emerald Garden.exe" --pick`), so that what other programs add to it cannot end the app.
+Files are chosen in the app itself (`Picker.kt`), which also works with a controller. Behind its **Windows picker** button is the dialog of Windows, a process of its own too (`"Emerald Garden.exe" --pick`), so that what other programs add to it cannot end the app.
 
 ## Build it
 

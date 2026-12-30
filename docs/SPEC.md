@@ -74,7 +74,7 @@ Start from a fork of [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which 
 
 ### Windows version
 
-The user asked for a Windows version, and later a separate Linux one. A computer always gets the layout for one screen, in one window: the item slots and menus lie over the game. There is no Screens setting and there are no touch controls; the keyboard, a controller and the mouse work. It is the same Kotlin code as on Android, on a small layer in `desktop/`, with the same cores and the same Dolphin changes plus `garden/patches/windows.patch`. The player's files are in `%LOCALAPPDATA%\Emerald Garden`. A release can hold the APK and the Windows ZIP, and each app looks only for its own. On a computer the update button opens the download page.
+The user asked for a Windows version, and later a separate Linux one. A computer always gets the layout for one screen, in one window: the item slots and menus lie over the game. There is no Screens setting and there are no touch controls; the keyboard, a controller and the mouse work. It is the same Kotlin code as on Android, on a small layer in `desktop/`, with the same cores and the same Dolphin changes plus `garden/patches/windows.patch`. The player's files are in `%LOCALAPPDATA%\Emerald Garden`. A release can hold the APK and the Windows ZIP, and each app looks only for its own. Files are chosen in a picker of the app's own, which works with a controller and shows only what fits; the dialog of Windows is one button away. On a computer the update button opens the download page.
 
 ### Game Boy Advance core
 

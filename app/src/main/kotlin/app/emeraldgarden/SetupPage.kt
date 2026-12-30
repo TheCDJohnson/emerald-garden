@@ -10,6 +10,9 @@ import app.emeraldgarden.Ui.below
 /** The files the player adds. */
 enum class Part { GAMES, DISC, SAVE, BACKUP }
 
+/** Tells the file picker of the computer version which [Part] it is for. Android's takes no notice. */
+const val PART = "app.emeraldgarden.part"
+
 /** What the app says about one of them. [wrong] when the last file did not fit. */
 class PartState(val text: CharSequence, val ready: Boolean, val wrong: Boolean = false, val busy: Boolean = false, /** What a screen reader says, where colors tell something. */ val said: String? = null)
 

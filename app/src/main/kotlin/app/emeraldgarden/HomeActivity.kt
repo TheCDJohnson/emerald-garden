@@ -690,7 +690,7 @@ class HomeActivity : Activity() {
     }
 
     private fun pick(part: Part) = if (part == Part.BACKUP && !mayReplace()) Unit else try {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, part == Part.GAMES || part == Part.SAVE), PICK + part.ordinal)
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, part == Part.GAMES || part == Part.SAVE).putExtra(PART, part.name), PICK + part.ordinal)
     } catch (_: ActivityNotFoundException) { say("This device has no file picker.") }
 
     @Deprecated("Deprecated in Java")

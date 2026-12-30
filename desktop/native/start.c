@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <windows.h>
 #include <initguid.h>
+#include <knownfolders.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -87,7 +89,7 @@ int main(int argc, char **argv) {
     if (!jvm) return no("The runtime folder of Emerald Garden is missing or damaged.");
     SetDllDirectoryA(NULL);
 
-    JavaVMOption o[24];
+    JavaVMOption o[40];
     int count = 0;
     o[count++].optionString = jars;
     static const char *const PLACES[] = {"eg.data=%s\\data", "eg.libs=%s\\lib", "java.library.path=%s\\lib", "skija.library.path=%s\\lib", "org.lwjgl.librarypath=%s\\lib"};
@@ -102,11 +104,23 @@ int main(int argc, char **argv) {
     // What Java writes when something breaks goes beside the player's files, not wherever we were started from.
     const char *local = getenv("LOCALAPPDATA");
     if (local && snprintf(options[6], sizeof options[6], "-XX:ErrorFile=%s\\Emerald Garden\\crash-%%p.txt", local) < (int)sizeof options[6]) o[count++].optionString = options[6];
+    // Where the player keeps things. These can be anywhere, so Windows says it.
+    static char known[3][4 * MAX_PATH + 40];
+    static const KNOWNFOLDERID *const FOLDERS[] = {&FOLDERID_Downloads, &FOLDERID_Documents, &FOLDERID_Desktop};
+    static const char *const NAMES[] = {"downloads", "documents", "desktop"};
+    for (int i = 0; i < 3; i++) {
+        PWSTR wide = NULL;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERS[i], KF_FLAG_DONT_VERIFY, NULL, &wide))) {
+            int from = snprintf(known[i], sizeof known[i], "-Deg.%s=", NAMES[i]);
+            if (WideCharToMultiByte(CP_UTF8, 0, wide, -1, known[i] + from, (int)sizeof known[i] - from, NULL, NULL) > 0) o[count++].optionString = known[i];
+        }
+        CoTaskMemFree(wide);
+    }
     static char *const REST[] = {"-Xms64m", "-Xmx768m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=4", "-Xshare:auto", "-XX:-CreateCoredumpOnCrash", "-Dorg.lwjgl.system.allocator=system"};
     for (size_t i = 0; i < sizeof REST / sizeof *REST; i++) o[count++].optionString = REST[i];
     // -Dname=value goes to Java, for trying things. The rest is for the program.
     int first = 1;
-    for (; first < argc && !strncmp(argv[first], "-D", 2) && count < 24; first++) o[count++].optionString = argv[first];
+    for (; first < argc && !strncmp(argv[first], "-D", 2) && count < 40; first++) o[count++].optionString = argv[first];
 
     JavaVMInitArgs a = {.version = JNI_VERSION_10, .nOptions = count, .options = o, .ignoreUnrecognized = JNI_TRUE};
     JavaVM *vm;

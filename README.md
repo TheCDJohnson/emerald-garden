@@ -4,12 +4,12 @@
 
 <h3>Classic Sonic, with a garden to come home to.</h3>
 
-<p>Emerald Garden is a mashup for dual-screen Android handhelds. Play Sonic's Genesis, Sega CD and Game Boy Advance games on the top screen while items fill up the bottom one, then bring them home to your Chao Garden in Sonic Adventure 2: Battle.</p>
+<p>Emerald Garden is a mashup for dual-screen Android handhelds, and now for Windows too. Play Sonic's Genesis, Sega CD and Game Boy Advance games on the top screen while items fill up the bottom one, then bring them home to your Chao Garden in Sonic Adventure 2: Battle.</p>
 
 <p><b>100% free and open source. No ads. No accounts. No tracking. No game files included.</b></p>
 
 <p>
-  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&logo=android&logoColor=white&label=Download%20APK&labelColor=555555&color=1e9e5c" alt="Download the latest APK"></a>
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&logo=android&logoColor=white&label=Download&labelColor=555555&color=1e9e5c" alt="Download the latest version for Android or Windows"></a>
   <a href="https://discord.gg/64fM2rACRE"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=555555" alt="Join us on Discord"></a>
   <a href="https://www.youtube.com/@CDsRetroCorner"><img src="https://img.shields.io/badge/YouTube-Watch-d61822?style=for-the-badge&logo=youtube&logoColor=white&labelColor=555555" alt="CD's Retro Corner on YouTube"></a>
 </p>
@@ -154,6 +154,8 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
   | AYN Odin 3 Portal (one screen, 16:9) | ✅ Works |
   | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
+- Or a PC with 64-bit Windows 10 or 11 and a graphics card with OpenGL 4. The Windows version is new in 0.80 and an early beta: one window, with a keyboard or a controller
+
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, **Sonic 3**, or **Sonic & Knuckles**, alone or as one file with Sonic 2 or 3 on it. With separate Sonic 3 and Sonic & Knuckles files the app puts them together into Sonic 3 & Knuckles itself. Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
 - **Sonic CD** also counts: the USA disc for the Sega CD, as a `.chd` file. No BIOS needed
 - So do **Sonic Advance**, **Sonic Advance 2** and **Sonic Advance 3**: the original USA versions for the Game Boy Advance, as `.gba` files. These are new in 0.65. The first one also opens the **Tiny Chao Garden**
@@ -162,6 +164,10 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 **No game files are included. Please do not ask for or share them, here or on Discord.**
 
 ## Get started
+
+**On Windows:** download the file ending in `-windows.zip` from [Releases](https://github.com/TheCDJohnson/emerald-garden/releases/latest), unpack all of it into a folder of its own and open **Emerald Garden.exe**. Windows may warn about an unknown program, because it has no paid signature: choose **More info**, then **Run anyway**. Then go on with step 2.
+
+**On Android:**
 
 1. Download the APK from [Releases](https://github.com/TheCDJohnson/emerald-garden/releases/latest) and open it. Android warns about installing unknown apps, as it does for any app from outside an app store.
 2. Open the app and add your game files. It tells you if a file is not the right version.

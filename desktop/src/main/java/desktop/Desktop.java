@@ -510,7 +510,10 @@ public final class Desktop {
     static boolean windows() { return File.separatorChar == '\\'; }
 
     public static void ask(Activity a, Intent i, int code) {
-        main.post(() -> Files3.ask(window, i.ACTION_CREATE_DOCUMENT.equals(i.getAction()), i.getStringExtra(Intent.EXTRA_TITLE), i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false), l -> {
+        main.post(() -> {
+        boolean save = i.ACTION_CREATE_DOCUMENT.equals(i.getAction()), many = i.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+        String name = save ? i.getStringExtra(Intent.EXTRA_TITLE) : null, test = System.getProperty("eg.pick");
+        Consumer<List<File>> then = l -> {
             // Keys that the dialog took are not down any more.
             letGo();
             if (l.isEmpty()) { a.result(code, Activity.RESULT_CANCELED, null); return; }
@@ -519,7 +522,10 @@ public final class Desktop {
             for (File f : l) c.addItem(new ClipData.Item(Uri.fromFile(f)));
             back.setClipData(c);
             a.result(code, Activity.RESULT_OK, back);
-        }));
+        };
+        if (test != null) { List<File> l = new ArrayList<>(); for (String s : test.split(File.pathSeparator)) l.add(new File(s)); then.accept(l); return; }
+        overlay.pick(i.getStringExtra(app.emeraldgarden.SetupPageKt.PART), name, many, chosen -> Files3.system(window, save, name, many, chosen), then);
+        });
     }
     static void later(Runnable r) { main.post(r); glfwPostEmptyEvent(); }
 

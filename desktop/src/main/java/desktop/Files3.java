@@ -7,13 +7,13 @@ import java.util.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.system.*;
 
-/** The system's own file dialog. */
+/** The system's own file dialog, for when the app's own (Picker) does not reach a place. */
 final class Files3 {
     private static boolean asking;
     /** Asks, and hands over the files on the window's thread. None when the player thought better of it. */
-    static void ask(long window, boolean save, String name, boolean many, java.util.function.Consumer<List<File>> then) {
+    static void system(long window, boolean save, String name, boolean many, java.util.function.Consumer<List<File>> then) {
         String exe = System.getProperty("eg.exe");
-        if (exe == null || System.getProperty("eg.pick") != null) { then.accept(ask(window, save, name, many)); return; }
+        if (exe == null) { then.accept(ask(window, save, name, many)); return; }
         if (asking) return;
         asking = true;
         String over = Long.toString(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window));
@@ -42,8 +42,6 @@ final class Files3 {
 
     private static List<File> ask(long window, boolean save, String name, boolean many) {
         List<File> l = new ArrayList<>();
-        String test = System.getProperty("eg.pick");
-        if (test != null) { for (String s : test.split(File.pathSeparator)) l.add(new File(s)); return l; }
         if (NFD_Init() != NFD_OKAY) { Desktop.toast("The file dialog does not open: " + NFD_GetError(), 5000); return l; }
         try (MemoryStack m = MemoryStack.stackPush()) {
             PointerBuffer p = m.mallocPointer(1);

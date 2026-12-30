@@ -1,0 +1,191 @@
+package desktop
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import app.emeraldgarden.App
+import app.emeraldgarden.Backdrop
+import app.emeraldgarden.Part
+import app.emeraldgarden.Ui
+import app.emeraldgarden.Ui.below
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.function.Consumer
+
+/** The app's own way to choose files: works with a controller, and shows only what fits [part]. [save] is the name of a file to
+ *  make, null to open. [system] opens the dialog of Windows instead, for places that this cannot reach. */
+internal class Picker(context: Context, private val part: Part?, private val save: String?, private val many: Boolean, private val system: (Consumer<List<File>>) -> Unit, private val then: (List<File>) -> Unit) : FrameLayout(context) {
+    /** What one folder has in it. */
+    class Inside(val folder: File, val up: File?, val folders: List<File>, val files: List<File>, val wrong: Boolean)
+
+    private val kinds = KINDS[part]
+    private val prefs = context.getSharedPreferences("picker", Context.MODE_PRIVATE)
+    private val key = "last.${part ?: "any"}"
+    private val reader = Executors.newSingleThreadExecutor { Thread(it, "folder").apply { isDaemon = true } }
+    private val ticked = LinkedHashSet<File>()
+    private val rows = HashMap<File, TextView>()
+    private var asked = 0
+    private var here: Inside? = null
+    private var done = false
+
+    private val path = Ui.text(context, "", 13f, Ui.dim).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.START }
+    private val places = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val scroll = ScrollView(context).apply { isFocusable = false; addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+    private val all = Ui.button(context, "Tick all") { tickAll() }
+    private val go = Ui.button(context, if (save != null) "Save here" else "Add", primary = true) { if (save != null) here?.takeIf { !it.wrong }?.let { finish(listOf(free(it.folder, save))) } else if (ticked.isEmpty()) Desktop.toast("Choose a file first.", 2500) else finish(ticked.toList()) }
+
+    init {
+        isClickable = true
+        addView(Backdrop(context, App.runner(context).color), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; val p = Ui.dp(context, 14); setPadding(p, p, p, p) }
+        page.below(Ui.slab(context, Ui.red) {
+            below(Ui.text(context, TITLES[part].takeIf { save == null } ?: "Where should the backup go?", 20f, Ui.accent, true), 0)
+            below(path, 2)
+        }, 0)
+        val middle = LinearLayout(context).apply { isBaselineAligned = false }
+        middle.addView(ScrollView(context).apply { isFocusable = false; addView(places, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 3f))
+        middle.addView(scroll, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 7f).apply { marginStart = Ui.dp(context, 10) })
+        page.addView(middle, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 10) })
+        val buttons = listOfNotNull(Ui.button(context, "Cancel") { finish(emptyList()) }, Ui.button(context, "Windows picker") { system { l -> if (l.isNotEmpty()) finish(l) } }, all.takeIf { many }, go.takeIf { many || save != null })
+        page.below(Ui.row(context, *buttons.toTypedArray()), 10)
+        addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        count()
+        reader.execute {
+            val known = places(part)
+            val last = prefs.getString(key, null)?.let(::File)?.takeIf { it.isDirectory }
+            val first = last ?: known.firstOrNull()?.second ?: File(System.getProperty("user.home"))
+            Desktop.later {
+                if (done) return@later
+                for ((name, folder) in known) places.below(row(name, folder, true) { open(folder) }, if (places.childCount == 0) 0 else 4)
+                open(first)
+            }
+        }
+    }
+
+    private fun open(folder: File) {
+        val mine = ++asked
+        path.text = folder.path
+        reader.execute { val found = look(folder, kinds); Desktop.later { if (!done && mine == asked) show(found) } }
+    }
+
+    private fun show(found: Inside) {
+        here = found
+        rows.clear()
+        list.removeAllViews()
+        fun add(v: View) = list.below(v, if (list.childCount == 0) 0 else 4)
+        found.up?.let { up -> add(row("Up one folder", up, true) { open(up) }) }
+        for (f in found.folders.take(MOST)) add(row(f.name, f, true) { open(f) })
+        for (f in found.files.take(MOST)) add(row(f.name, f, false) { if (save != null) Unit else if (many) tick(f) else finish(listOf(f)) })
+        val says = when {
+            found.wrong -> "This folder does not open."
+            found.folders.size > MOST || found.files.size > MOST -> "There is more in here than fits this list. The Windows picker shows all of it."
+            save == null && found.files.isEmpty() -> "No fitting files here. Looking for: ${kinds?.joinToString(", ") { ".$it" } ?: "any file"}"
+            else -> null
+        }
+        if (says != null) add(Ui.slab(context) { below(Ui.text(context, says, 14f, Ui.dim), 0) })
+        all.isEnabled = found.files.isNotEmpty()
+        scroll.scrollTo(0, 0)
+        post { requestFocus() }
+    }
+
+    private fun row(name: String, file: File, folder: Boolean, click: () -> Unit): View = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = Ui.dp(context, 40)
+        setPadding(Ui.dp(context, 10), Ui.dp(context, 4), Ui.dp(context, 10), Ui.dp(context, 4))
+        Ui.paint(this, Ui.background)
+        isClickable = true
+        isFocusable = true
+        addView(Sign(context, folder), LinearLayout.LayoutParams(Ui.dp(context, 20), Ui.dp(context, 18)))
+        addView(Ui.text(context, name, 14f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 10) })
+        if (!folder && many) addView(Ui.text(context, if (file in ticked) "\u2713" else "", 16f, Ui.safe).also { rows[file] = it }, LinearLayout.LayoutParams(Ui.dp(context, 20), LayoutParams.WRAP_CONTENT))
+        contentDescription = name
+        setOnClickListener { click() }
+    }
+
+    private fun tick(f: File) {
+        if (!ticked.add(f)) ticked.remove(f)
+        rows[f]?.text = if (f in ticked) "\u2713" else ""
+        count()
+    }
+
+    private fun tickAll() {
+        val files = here?.files?.take(MOST).orEmpty()
+        val on = !ticked.containsAll(files)
+        for (f in files) if ((f in ticked) != on) tick(f)
+    }
+
+    private fun count() { if (save == null) { go.text = if (ticked.isEmpty()) "Add" else "Add ${ticked.size}"; go.alpha = if (ticked.isEmpty()) 0.5f else 1f } }
+
+    private fun finish(files: List<File>) {
+        if (done) return
+        done = true
+        reader.shutdownNow()
+        files.firstOrNull()?.absoluteFile?.parentFile?.let { prefs.edit().putString(key, it.path).apply() }
+        then(files)
+    }
+
+    /** The first of the list, not of the places beside it. */
+    override fun requestFocus(way: Int, from: android.graphics.Rect?): Boolean = (0 until list.childCount).map(list::getChildAt).firstOrNull { it.isFocusable }?.requestFocus(way, from) ?: super.requestFocus(way, from)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (super.dispatchKeyEvent(event)) return true
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) return false
+        // The second half of the key, or the screen below would take it.
+        if (event.action == KeyEvent.ACTION_UP) finish(emptyList())
+        return true
+    }
+
+    /** A folder or a sheet of paper. */
+    private class Sign(context: Context, private val folder: Boolean) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (folder) Ui.accent else Ui.dim }
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val p = Path()
+            val points = if (folder) floatArrayOf(0f, .08f, .4f, .08f, .5f, .24f, 1f, .24f, 1f, .95f, 0f, .95f) else floatArrayOf(.18f, 0f, .62f, 0f, .84f, .26f, .84f, 1f, .18f, 1f)
+            for (i in points.indices step 2) if (i == 0) p.moveTo(points[0] * w, points[1] * h) else p.lineTo(points[i] * w, points[i + 1] * h)
+            p.close()
+            canvas.drawPath(p, paint)
+        }
+    }
+
+    companion object {
+        private const val MOST = 300
+        private val KINDS = mapOf(
+            Part.GAMES to listOf("md", "gen", "bin", "smd", "gba", "chd", "zip"),
+            Part.DISC to listOf("iso", "gcm", "rvz", "gcz", "ciso"),
+            Part.SAVE to listOf("gci"),
+            Part.BACKUP to listOf("zip"),
+        )
+        private val TITLES = mapOf(Part.GAMES to "Choose your Sonic games", Part.DISC to "Choose your SA2B disc", Part.SAVE to "Choose your SA2B save files", Part.BACKUP to "Choose a backup")
+
+        fun look(folder: File, kinds: List<String>?): Inside {
+            val inside = folder.listFiles()?.filter { !it.name.startsWith(".") && !it.name.startsWith("$") && !it.isHidden }
+            val (folders, files) = inside.orEmpty().sortedBy { it.name.lowercase() }.partition { it.isDirectory }
+            return Inside(folder, folder.absoluteFile.parentFile, folders, files.filter { kinds == null || it.extension.lowercase() in kinds }, inside == null)
+        }
+
+        /** A name that is not taken yet, so that no backup writes over another. */
+        fun free(folder: File, name: String): File {
+            val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+            return generateSequence(1) { it + 1 }.map { File(folder, if (it == 1) name else "${name.take(dot)} ($it)${name.drop(dot)}") }.first { !it.exists() }
+        }
+
+        private fun places(part: Part?): List<Pair<String, File>> {
+            val home = System.getProperty("user.home")
+            fun known(name: String) = File(System.getProperty("eg.${name.lowercase()}") ?: "$home/$name")
+            val dolphin = if (part != Part.SAVE) emptyList() else listOfNotNull(known("Documents"), System.getenv("APPDATA")?.let(::File)).map { "Dolphin saves" to File(it, "Dolphin Emulator/GC/USA/Card A") }
+            val own = listOf("Downloads", "Documents", "Desktop").map { it to known(it) }
+            return (dolphin + own).filter { it.second.isDirectory } + ("Home" to File(home)) + File.listRoots().orEmpty().map { (if (it.path == "/") "Computer" else "Drive ${it.path.trimEnd('\\')}") to it }
+        }
+    }
+}
