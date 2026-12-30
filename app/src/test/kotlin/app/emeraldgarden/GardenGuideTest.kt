@@ -86,7 +86,35 @@ private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: 
     /** Sonic walks through a door. */
     fun enter(area: Int) { nextArea = area; loadTimer = 30 }
 
+    /** Puts something into the garden, with a place in the save, like the game's own list. */
+    fun lay(category: Int, place: Int, kind: Int, slot: Int, y: Float = 1f): Int {
+        val w = p.world
+        val entry = chaoBss + w.list + (category * w.places + place) * w.stride
+        val task = 0x81400000.toInt() + (category * w.places + place) * 0x100
+        val record = chaoBss + p.saveRecord + p.bought.categories.getValue(category).floor + slot * p.floorStride
+        write(entry + w.task, task, 4)
+        write(entry + w.record, record, 4)
+        write(task + w.work, task + 0x80, 4)
+        write(task + 0x80 + w.size, 700 + place, 4)
+        listOf(10f + place, y, 20f).forEachIndexed { i, v -> write(task + 0x80 + w.position + i * 4, v.toRawBits(), 4) }
+        write(record, kind, 2)
+        write(record + w.area, -1, 2)
+        write(chaoBss + w.count + category * 4, i32(chaoBss + w.count + category * 4) + 1, 4)
+        return record
+    }
+
+    /** What the game does in the pause step, with its mistake: it looks only at as many places as there are things. */
+    private fun note() {
+        val w = p.world
+        for (category in w.categories) for (i in 0 until i32(chaoBss + w.count + category * 4)) {
+            val entry = chaoBss + w.list + (category * w.places + i) * w.stride
+            if (i32(entry + w.task) != 0) write(i32(entry + w.record) + w.area, area, 2)
+        }
+        write(chaoBss + w.noted, 1, 4)
+    }
+
     fun frame() {
+        if (i32(p.topMode) == p.modeStage) if (u16(p.stageStep) == p.pauseStep) note() else write(chaoBss + p.world.noted, 0, 4)
         val a = 0 in pressed; val start = 5 in pressed; val left = 8 in pressed
         pressed.clear()
         when (i32(p.topMode)) {
@@ -480,7 +508,8 @@ class GardenGuideTest {
         val guide = play(game, fields = 4000) { g, n ->
             when (n) {
                 3000 -> g.saveAndLeave()
-                3002 -> { assertEquals(profile.saveStep, game.u16(profile.stageStep)); assertTrue(g.locked); game.write(busy, 1, 4) }
+                3001 -> { assertEquals("so the game notes the floor", profile.pauseStep, game.u16(profile.stageStep)); assertTrue(g.locked) }
+                3003 -> { assertEquals(profile.saveStep, game.u16(profile.stageStep)); assertTrue(g.locked); game.write(busy, 1, 4) }
                 3100 -> { game.write(game.chaoBss + profile.saved, 1, 4); game.write(busy, 0, 4); game.write(profile.stageStep, 21, 2) }
             }
         }
@@ -489,13 +518,53 @@ class GardenGuideTest {
         assertNull(guide.saveProblem)
     }
 
+    @Test fun saveAndQuitKeepsWhatLiesInTheGarden() {
+        val game = FakeGame(profile)
+        val w = profile.world
+        val seed = 7; val hat = 9; val fruit = w.fruit
+        val records = ArrayList<Int>()
+        play(game, fields = 3100) { g, n ->
+            if (n == 2990) {
+                // Gaps in the list, as after a chao put on a hat or ate a fruit. The game itself misses all but the first two.
+                records += listOf(game.lay(seed, 0, 2, 0), game.lay(hat, 1, 4, 0), game.lay(hat, 3, 12, 5), game.lay(fruit, 1, 7, 3), game.lay(hat, 7, 10, 6, y = -500f))
+            }
+            if (n == 3000) g.saveAndLeave()
+        }
+        assertEquals(profile.saveStep, game.u16(profile.stageStep))
+        for (record in records) assertEquals(profile.gardens[0], game.u16(record + w.area))
+        assertEquals(13f, Float.fromBits(game.i32(records[2] + w.at)))
+        assertEquals("a fruit without a size is thrown away", 701, game.u16(records[3] + w.state))
+        assertEquals("a place under the garden is not a place", 0, game.i32(records[4] + w.at + 4))
+        assertEquals("only what was there", 12, game.u16(records[2]))
+    }
+
+    @Test fun saveAndQuitLetsTheGameDropTheAnimalsFirst() {
+        val game = FakeGame(profile)
+        play(game, listOf(3, 4), fields = 3200) { g, n ->
+            when (n) {
+                3000 -> { assertEquals(2, game.i32(profile.stockCount)); g.saveAndLeave() }
+                3090 -> { assertEquals(profile.playStep, game.u16(profile.stageStep)); game.write(profile.stockCount, 0, 4) }
+                3099 -> assertEquals(profile.saveStep, game.u16(profile.stageStep))
+            }
+        }
+    }
+
+    @Test fun savesWhereTheGameNotesNothing() {
+        val game = FakeGame(profile)
+        play(game, fields = 3100) { g, n ->
+            if (n >= 3000) game.write(game.chaoBss + profile.world.noted, 0, 4)
+            if (n == 3000) g.saveAndLeave()
+        }
+        assertEquals(profile.saveStep, game.u16(profile.stageStep))
+    }
+
     @Test fun saveAndQuitWorksFromThePauseMenuAndWaitsForAreaChanges() {
         val game = FakeGame(profile)
         play(game, fields = 3300) { g, n ->
             when (n) {
                 3000 -> { game.write(profile.stageStep, 12, 2); g.saveAndLeave() }
                 3100 -> { assertEquals(12, game.u16(profile.stageStep)); game.write(profile.stageStep, profile.pauseStep, 2) }
-                3102 -> assertEquals(profile.saveStep, game.u16(profile.stageStep))
+                3103 -> assertEquals(profile.saveStep, game.u16(profile.stageStep))
             }
         }
     }

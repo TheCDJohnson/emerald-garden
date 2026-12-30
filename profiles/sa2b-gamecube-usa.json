@@ -17,10 +17,15 @@
     "fileCount": "0x80C", "newFile": "0x816", "choice": "0x829"
   },
   "chaoWorld": {
-    "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 16, "pauseStep": 17, "saveStep": 29, "leaveSteps": [8, 19, 21], "race": 4,
+    "name": "ALMAIN  ", "stageNumber": "0x5A", "sonic": 0, "playStep": 16, "pauseStep": 17, "pauseRows": "0x803AD838", "saveStep": 29, "leaveSteps": [8, 19, 21], "race": 4,
     "currentArea": "0x1C", "lobby": 7, "gardens": [1, 2, 3],
     "saveBusyInBss": "0x3DD8", "savedInBss": "0x3DDC",
     "floor": { "inBss": "0x3E80", "cardStride": "0xCA6C", "items": "0x6B8", "stride": "0x14", "count": 10, "free": -1, "maxKind": 24, "status": "UNVERIFIED: from source" }
+  },
+  "world": {
+    "status": "UNVERIFIED: from source. ChaoMain's WorldEntryList, nbWorldEntry and SaveUpdated, and the fields of ALW_ENTRY_WORK, taskwk and ITEM_SAVE_INFO: everything that lies in a garden, 64 places for each category",
+    "listInBss": "0x44424", "countInBss": "0x50A24", "notedInBss": "0x4441C", "places": 64, "stride": "0x48", "record": "0x08", "task": "0x3C",
+    "work": "0x34", "size": "0x10", "position": "0x14", "area": "0x02", "state": "0x04", "at": "0x08", "categories": [2, 3, 7, 9], "fruit": 3
   },
   "stock": { "count": "0x801E4C58", "firstItem": "0x801E4C08", "stride": 8, "timer": 4, "max": 10 },
   "rings": { "total": "0x801CC204", "max": 9999999, "status": "UNVERIFIED: from source. sa2GameState + 0x9C, the number the black market takes from" },

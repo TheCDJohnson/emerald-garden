@@ -63,6 +63,8 @@ class GardenProfile(json: String) {
     val sonic = chao.getInt("sonic")
     val playStep = chao.getInt("playStep")
     val pauseStep = chao.getInt("pauseStep")
+    /** How many rows the pause menu has. The game sets it as a player opens the menu. */
+    val pauseRows = chao.hex("pauseRows")
     /** What the pause menu sets when the player quits Chao World there. */
     val saveStep = chao.getInt("saveStep")
     val race = chao.getInt("race")
@@ -99,6 +101,28 @@ class GardenProfile(json: String) {
     val floorCount = floor.getInt("count")
     val floorFree = floor.getInt("free")
     val maxKind = floor.getInt("maxKind")
+
+    /** Everything that lies in a garden, and what the game notes about it for the save. */
+    val world = World(root.getJSONObject("world"))
+
+    inner class World(o: JSONObject) {
+        val list = o.hex("listInBss")
+        val count = o.hex("countInBss")
+        /** 1 once the game has noted the garden for the save, in the pause step. */
+        val noted = o.hex("notedInBss")
+        val places = o.getInt("places")
+        val stride = o.hex("stride")
+        val record = o.hex("record")
+        val task = o.hex("task")
+        val work = o.hex("work")
+        val size = o.hex("size")
+        val position = o.hex("position")
+        val area = o.hex("area")
+        val state = o.hex("state")
+        val at = o.hex("at")
+        val categories = o.getJSONArray("categories").let { a -> List(a.length()) { a.getInt(it) } }
+        val fruit = o.getInt("fruit")
+    }
 
     /** What the player bought at the black market and the game has not dropped yet. */
     val bought = Bought(root.getJSONObject("bought"))

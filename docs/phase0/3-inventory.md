@@ -50,6 +50,21 @@ gardens and when Sonic comes from the lobby. Only the first garden of a visit ge
 - The app hands over at most as many items as there are free slots, because the game does not save an item that has none.
 - If a slot holds anything but -1 or a known kind, the address is wrong. Then nothing is handed over and the items stay in the journal.
 
+## What is left on the floor when the player goes
+
+**Status: from source and unit-tested. Not yet confirmed in the running game.**
+
+A place in the save needs three things: a kind, a garden and a position. The kind is written as the item appears. The garden and the
+position are written by `AL_PackageGardenItems`, on every change of area and in the pause step (17). An item without a garden is
+thrown away by `AL_RestoreGardenItemCategory` on the next visit. Two things went wrong:
+
+- Up to 0.66, **Save and quit** went from play (16) straight to the save step (29), so the game never noted what came onto the floor in that visit.
+  Now it goes to the pause step first and on when `SaveUpdated` is 1. It also lets the game drop the animals first.
+- The game itself looks only at as many places of its list (`WorldEntryList`) as there are things in it, and the list has gaps after a fruit
+  is eaten or a chao puts on a hat. Things at the end are missed. `GardenFloor.kt` notes those, during play and in the pause step.
+
+The limits stay the game's own: 40 fruits, 12 seeds and 24 hats in all gardens together, and a fruit goes bad after nine notes.
+
 ## Rings
 
 **Status: from source and unit-tested. Not yet confirmed in the running game.**

@@ -103,6 +103,8 @@ class GardenGuide(
     @Volatile private var inChaoWorld = false
     @Volatile private var lastChange = 0L
     private var saveFields = 0
+    private var noteFields = 0
+    private val floor = GardenFloor(p, memory, log)
     private var menuSettled = 0
     private var menuWithoutSave = 0
     private var saveTries = 0
@@ -237,12 +239,14 @@ class GardenGuide(
             phase(GardenPhase.CHAO_WORLD)
         }
         watch("items carried", stock)
+        // During play for the doors, which the game's own code handles, and in the pause menu, which has the way out.
+        if (ringsKnown && current in p.gardens && (step == p.pauseStep || step == p.playStep && fields % NOTE_EVERY == 0L)) floor.noteMissed(current)
         val bss = memory.i32(p.moduleBss)
         val busy = watch("save busy", memory.i32(bss + p.saveBusy))
         val written = watch("saved", memory.i32(bss + p.saved))
         // "Saved" is only the Chao file. The game stays busy until the main save is written too, and then leaves.
         if (jumped && step in p.leaveSteps && busy == 0) leave(written == 1)
-        else if (saving) save(current, step, busy)
+        else if (saving) save(current, step, busy, memory.i32(bss + p.world.noted) == 1)
     }
 
     /** The save is loaded by now, so the total is the player's own. */
@@ -350,14 +354,24 @@ class GardenGuide(
         if (saving) return
         saveProblem = null
         saveFields = 0
+        noteFields = 0
         saving = true
     }
 
-    private fun save(area: Int, step: Int, busy: Int) {
+    /**
+     * The game notes what lies in the garden, and what the player bought, only in the pause step. So this goes there
+     * first, as a player does, and on to the save step once that is done. Going straight there loses everything that came
+     * onto the floor during this visit. Not every area has something to note, so it does not wait long.
+     */
+    private fun save(area: Int, step: Int, busy: Int, noted: Boolean) {
         if (area == p.race && step != p.saveStep) return stopSaving("The game cannot save during a race. Finish or leave the race first.")
-        // The player's buttons are off, so the pause menu cannot open in between.
-        if (busy == 0 && (step == p.playStep || step == p.pauseStep)) {
-            if (saveFields == 0) log("asked the game to save and leave")
+        // The player's buttons are off, so the pause menu cannot open or close in between.
+        if (busy == 0 && step == p.playStep && (stock <= 0 || area !in p.gardens || saveFields >= DROP_FIELDS)) {
+            log("asked the game to save and leave")
+            memory.write(p.pauseRows, 2, 1)
+            memory.write(p.stageStep, p.pauseStep, 2)
+        } else if (busy == 0 && step == p.pauseStep && (noted || ++noteFields >= NOTE_FIELDS)) {
+            if (!noted) log("the game noted nothing")
             memory.write(p.stageStep, p.saveStep, 2)
         }
         if (++saveFields >= SAVE_FIELDS) stopSaving("The game has not finished saving. Check the game screen, it may be asking something.")
@@ -427,6 +441,10 @@ class GardenGuide(
         /** Five minutes of the console's time. The Thor needed under two. */
         private const val STALL_FIELDS = 1800
         private const val SAVE_FIELDS = 1200
+        /** Sonic still has animals in his hands. The game drops one about every 16 frames, and forgets the rest. */
+        private const val DROP_FIELDS = 400
+        private const val NOTE_FIELDS = 40
+        private const val NOTE_EVERY = 15
         private const val HURRY_FIELDS = 18_000L
         private const val LI_R3_1 = 0x38600001
         private const val BLR = 0x4E800020

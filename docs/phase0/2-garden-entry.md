@@ -66,7 +66,7 @@ The user reports that saving and leaving work as expected. No log yet shows the 
 Rule from the user: the garden ends with a save, and the app never leaves the player in the rest of SA2B.
 
 - **Leaving Chao World** through the lobby: the app closes once both files are written.
-- **Save and quit** on the second screen sets stage step 29. The game's own pause menu does the same for "quit" in Chao World, and so does its rule that a race
+- **Save and quit** on the second screen sets stage step 17, in which the game notes what lies in the garden, and then 29. The game's own pause menu does the same for "quit" in Chao World, and so does its rule that a race
   (area 4) cannot end this way. The game saves, moves to step 21, and the app closes.
 - The player's buttons are off on the main menu and while saving. They come back if the save takes over 20 seconds, in case the game is asking something.
 - A loading screen covers the game until Sonic can move. It lifts early if nothing changes for 30 seconds of game time, so the player can see a question.
