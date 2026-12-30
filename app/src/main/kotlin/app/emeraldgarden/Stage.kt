@@ -31,46 +31,38 @@ class StageSwitches(context: Context, private val get: () -> Stage, private val 
     init {
         orientation = VERTICAL
         line("2.5D look", Stage.ON, { if (it.on) 1 else 0 }) { copy(on = it == 1) }
-        line("Background blur", Stage.BLUR, Stage::blur) { copy(blur = it) }
+        line("Blur", Stage.BLUR, Stage::blur, "Background blur") { copy(blur = it) }
         line("Depth", Stage.DEPTH, Stage::depth) { copy(depth = it) }
-        val shadows = button("Shadows", "Shadows") { copy(shadows = !shadows) }
-        val light = button("Lighting", "Lighting") { copy(light = !light) }
-        val both = Ui.row(context, shadows, light)
-        below(both, 4)
+        val shadows = button("Shadows") { copy(shadows = !shadows) }
+        val light = button("Lighting") { copy(light = !light) }
+        val both = Ui.setting(context, "Effects", listOf(shadows, light))
+        below(both, GAP)
         lights += { stage ->
-            shadows.text = "Shadows: ${Stage.ON[if (stage.shadows) 1 else 0]}"
-            light.text = "Lighting: ${Stage.ON[if (stage.light) 1 else 0]}"
-            Ui.choose(shadows, stage.shadows)
-            Ui.choose(light, stage.light)
+            for ((view, name, on) in listOf(Triple(shadows, "Shadows", stage.shadows), Triple(light, "Lighting", stage.light))) {
+                Ui.pick(view, on)
+                view.text = if (on) "$name \u2713" else name
+                view.contentDescription = "$name: ${Stage.ON[if (on) 1 else 0]}"
+            }
             both.alpha = if (stage.on) 1f else WAITS
         }
         show()
     }
 
-    private fun button(title: String, what: String, change: Stage.() -> Stage) = Ui.button(context, title) { set(get().change()); show() }.apply {
-        textSize = 12f
-        minHeight = Ui.dp(context, 48)
-        maxLines = 1
-        setPadding(Ui.dp(context, 1), Ui.dp(context, 3), Ui.dp(context, 3), Ui.dp(context, 5))
-        if (what != title) contentDescription = what
-    }
+    private fun button(title: String, change: Stage.() -> Stage) = Ui.button(context, title) { set(get().change()); show() }
 
-    private fun line(name: String, values: List<String>, now: (Stage) -> Int, with: Stage.(Int) -> Stage) {
+    private fun line(name: String, values: List<String>, now: (Stage) -> Int, said: String = name, with: Stage.(Int) -> Stage) {
         val main = childCount == 0
-        val buttons = values.mapIndexed { i, title ->
-            button(title, "$name: $title") { with(i) }
-        }
-        val row = Ui.row(context, *buttons.toTypedArray())
-        row.addView(Ui.text(context, name, 12f, if (main) Ui.accent else Ui.ink, true), 0, LayoutParams(Ui.dp(context, 84), LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_VERTICAL })
-        below(row, if (main) 0 else 4)
+        val buttons = values.mapIndexed { i, title -> button(title) { with(i) }.apply { contentDescription = "$said: $title" } }
+        val row = Ui.setting(context, name, buttons)
+        below(row, if (main) 0 else GAP)
         lights += { stage ->
-            buttons.forEachIndexed { i, view -> Ui.choose(view, i == now(stage)) }
+            buttons.forEachIndexed { i, view -> Ui.pick(view, i == now(stage)) }
             // Without the look, the rest changes nothing.
             if (!main) row.alpha = if (stage.on) 1f else WAITS
         }
     }
 
-    private companion object { const val WAITS = 0.45f }
+    private companion object { const val WAITS = 0.45f; const val GAP = 3 }
 
     fun show() { val now = get(); lights.forEach { it(now) } }
 }

@@ -603,7 +603,7 @@ class ScreensTest {
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
             fun settle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
             (find(home, "Graphics")!!.parent as View).performClick(); settle()
-            assertTrue(find(home, "Aspect ratio") != null && find(home, "Single screen") != null && find(home, "Guide, bug report") == null)
+            assertTrue(find(home, "Aspect ratio") != null && find(home, "Frame rate") != null && find(home, "Guide, bug report") == null)
             @Suppress("DEPRECATION") home.onBackPressed(); settle()
             assertTrue(find(home, "Aspect ratio") == null && find(home, "Guide, bug report") != null)
             @Suppress("DEPRECATION") home.onBackPressed(); settle()

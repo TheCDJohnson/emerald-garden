@@ -145,38 +145,30 @@ class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Uni
     private var graphics = GardenGraphics()
     private val speed = Ui.text(context, "", 15f, Ui.ink, true).apply { maxLines = 1 }
     private val lights = ArrayList<() -> Unit>()
-    private val reset = Ui.button(context, "Reset preset") { set(graphics.reset()) }
+    private val reset = Ui.button(context, "Reset") { set(graphics.reset()) }.apply { contentDescription = "Reset preset" }
 
     init {
         orientation = VERTICAL
-        below(Ui.slab(context, Ui.red) { below(Ui.spread(context, Ui.text(context, "Graphics", 26f, Ui.accent, true), speed), 0) }, 0)
+        below(Ui.slab(context, Ui.red) { below(Ui.spread(context, Ui.text(context, "Graphics", 22f, Ui.accent, true), speed), 0) }, 0)
         val presets = Preset.entries.map { p -> p to Ui.button(context, p.title) { set(graphics.with(p)) } }
-        lights += { presets.forEach { (p, view) -> Ui.choose(view, p == graphics.preset) } }
-        below(Ui.row(context, *presets.map { it.second }.toTypedArray()), 8)
-        val options = LinearLayout(context).apply { orientation = VERTICAL }
-        options.option("Resolution", Look.RESOLUTIONS, { if (it == 1) "1x native" else "${it}x" }, { it.resolution }) { copy(resolution = it) }
+        lights += { presets.forEach { (p, view) -> Ui.pick(view, p == graphics.preset) } }
+        val options = Ui.slab(context, Ui.accent) {}
+        options.below(Ui.setting(context, "Preset", presets.map { it.second } + reset, 4), 0)
+        options.option("Resolution", Look.RESOLUTIONS, { if (it == 1) "Native" else "${it}x" }, { it.resolution }) { copy(resolution = it) }
         options.option("Anti-aliasing", Smoothing.entries, { it.title }, { it.smoothing }) { copy(smoothing = it) }
-        options.option("Shadows", Look.SHADOWS, { if (it == 1) "1x native" else "${it}x" }, { it.shadows }) { copy(shadows = it) }
+        options.option("Shadows", Look.SHADOWS, { if (it == 1) "Native" else "${it}x" }, { it.shadows }) { copy(shadows = it) }
         options.option("Depth of field", Blur.entries, { it.title }, { it.blur }) { copy(blur = it) }
-        addView(ScrollView(context).apply { addView(options) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 4) })
-        below(Ui.row(context, Ui.button(context, "Back", true, close), reset), 8)
+        addView(ScrollView(context).apply { addView(options) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+        below(Ui.button(context, "Back", true, close), 8)
         light()
     }
 
     private fun <T> LinearLayout.option(name: String, values: List<T>, title: (T) -> String, now: (Look) -> T, with: Look.(T) -> Look) {
         val buttons = values.map { v ->
-            v to Ui.button(context, title(v)) { set(graphics.with(graphics.look.with(v))) }.apply {
-                textSize = 12f
-                minHeight = Ui.dp(context, 48)
-                maxLines = 1
-                setPadding(Ui.dp(context, 2), Ui.dp(context, 3), Ui.dp(context, 4), Ui.dp(context, 5))
-                contentDescription = "$name ${title(v)}"
-            }
+            v to Ui.button(context, title(v)) { set(graphics.with(graphics.look.with(v))) }.apply { contentDescription = "$name ${title(v)}" }
         }
-        lights += { buttons.forEach { (v, view) -> Ui.choose(view, v == now(graphics.look)) } }
-        val line = Ui.row(context, *buttons.map { it.second }.toTypedArray())
-        line.addView(Ui.text(context, name, 13f, Ui.ink, true), 0, LinearLayout.LayoutParams(Ui.dp(context, 104), WRAP).apply { gravity = Gravity.CENTER_VERTICAL })
-        below(line, 4)
+        lights += { buttons.forEach { (v, view) -> Ui.pick(view, v == now(graphics.look)) } }
+        below(Ui.setting(context, name, buttons.map { it.second }, 4), 3)
     }
 
     fun show(graphics: GardenGraphics) { this.graphics = graphics; light() }
@@ -187,6 +179,8 @@ class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Uni
 
     private fun light() {
         lights.forEach { it() }
-        reset.visibility = if (graphics.custom) VISIBLE else INVISIBLE
+        Ui.pick(reset, false)
+        reset.isEnabled = graphics.custom
+        reset.alpha = if (graphics.custom) 1f else 0.45f
     }
 }

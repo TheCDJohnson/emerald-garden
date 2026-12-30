@@ -35,6 +35,9 @@ object Ui {
 
     internal val heavy = Typeface.create("sans-serif-black", Typeface.NORMAL)
 
+    /** How wide the names of the settings are, in dp. */
+    private const val LABEL = 106
+
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density + 0.5f).toInt()
 
     fun mix(a: Int, b: Int, much: Float): Int {
@@ -60,6 +63,29 @@ object Ui {
             isFocusable = true
             setOnClickListener { onClick() }
         }
+
+    /** One setting: its name at the left, and at the right its choices, in [columns] of the same width, so that all lines of a page stand in the same ones. */
+    fun setting(c: Context, name: String, choices: List<TextView>, columns: Int = 3) = LinearLayout(c).apply {
+        isBaselineAligned = false
+        gravity = Gravity.CENTER_VERTICAL
+        addView(text(c, name, 13f, ink, true), LinearLayout.LayoutParams(dp(c, LABEL), LinearLayout.LayoutParams.WRAP_CONTENT))
+        choices.forEachIndexed { i, v ->
+            v.textSize = 12f
+            v.maxLines = 1
+            v.minHeight = dp(c, 48)
+            v.setPadding(dp(c, 1), dp(c, 3), dp(c, 1), dp(c, 3))
+            if (v.contentDescription == null) v.contentDescription = "$name: ${v.text}"
+            addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(c, 3) })
+        }
+        repeat(columns - choices.size) { addView(View(c), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(c, 3) }) }
+    }
+
+    /** Lights up a choice of [setting]. It lies flat, so that the lines end at the same edge. */
+    fun pick(view: TextView, on: Boolean) {
+        view.background = Slab(view.context, if (on) accent else card, shadow = false)
+        view.defaultFocusHighlightEnabled = false
+        view.setTextColor(if (on) background else ink)
+    }
 
     /** Shows a button as switched on or off. */
     fun choose(view: TextView, on: Boolean) {

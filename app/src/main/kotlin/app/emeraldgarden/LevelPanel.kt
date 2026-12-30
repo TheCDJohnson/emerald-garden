@@ -148,7 +148,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         }
         look.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "2.5D graphics", 26f, Ui.accent, true), 0); below(Ui.text(context, "An experiment. It changes only the picture.", 14f, Ui.dim), 0) }, 0)
-            below(StageSwitches(context, actions::stage) { actions.stage = it }, 8)
+            below(Ui.slab(context, Ui.accent) { below(StageSwitches(context, actions::stage) { actions.stage = it }, 0) }, 8)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.row(context, Ui.button(context, "Options") { turn(options) }, Ui.button(context, "Back to the level", true) { turn(level) }), 8)
         }

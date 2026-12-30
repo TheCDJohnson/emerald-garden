@@ -6,14 +6,13 @@ enum class Smoothing(val title: String, val samples: Int, val everySample: Boole
     OFF("Off", 1, false, false),
     /** A filter over the finished picture. Cheap, and a little soft. */
     FXAA("FXAA", 1, false, true),
-    MSAA2("MSAA 2x", 2, false, false),
     MSAA4("MSAA 4x", 4, false, false),
     /** Works out every sample in full, inside textures too. */
     SSAA("SSAA 4x", 4, true, false),
 }
 
 /** The largest blur, as a part of the picture's height. */
-enum class Blur(val title: String, val radius: Float) { OFF("Off", 0f), SOFT("Soft", 0.006f), STRONG("Strong", 0.013f) }
+enum class Blur(val title: String, val radius: Float) { OFF("Off", 0f), SOFT("Soft", 0.006f), MEDIUM("Medium", 0.0095f), STRONG("Strong", 0.013f) }
 
 /** How the garden is drawn. [resolution] and [shadows] are times the console's own. */
 data class Look(val resolution: Int, val smoothing: Smoothing, val shadows: Int, val blur: Blur) {
@@ -23,10 +22,10 @@ data class Look(val resolution: Int, val smoothing: Smoothing, val shadows: Int,
     companion object {
         val RESOLUTIONS = listOf(1, 2, 3, 4)
         val SHADOWS = listOf(1, 2, 4, 8)
-        /** Null for anything this version does not offer. */
+        /** MSAA 2x was a choice up to version 0.65. Null for anything this version does not offer. */
         fun of(saved: String?): Look? = runCatching {
             val (resolution, smoothing, shadows, blur) = saved!!.split(",")
-            Look(resolution.toInt(), Smoothing.valueOf(smoothing), shadows.toInt(), Blur.valueOf(blur)).takeIf { it.resolution in RESOLUTIONS && it.shadows in SHADOWS }
+            Look(resolution.toInt(), Smoothing.valueOf(if (smoothing == "MSAA2") "MSAA4" else smoothing), shadows.toInt(), Blur.valueOf(blur)).takeIf { it.resolution in RESOLUTIONS && it.shadows in SHADOWS }
         }.getOrNull()
     }
 }

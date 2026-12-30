@@ -189,8 +189,8 @@ class HomeActivity : Activity() {
         rates = listOf("original" to "Original", "60" to "60", "120" to "120").map { (rate, name) ->
             rate to Ui.button(this, name) { prefs.edit().putString("rate", rate).apply(); refresh() }
         }
-        screens = listOf("auto" to "Automatic", "dual" to "Dual screen", "single" to "Single screen").map { (how, name) ->
-            how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }.apply { textSize = 12f; setPadding(Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 7), Ui.dp(context, 9)) }
+        screens = listOf("auto" to "Automatic", "dual" to "Dual", "single" to "Single").map { (how, name) ->
+            how to Ui.button(this, name) { prefs.edit().putString("screens", how).apply(); beside(); refresh() }
         }
         runners = Runner.entries.map { runner -> runner to Ui.button(this, runner.label) { chooseRunner(runner) }.apply { setPadding(Ui.dp(context, 3), Ui.dp(context, 5), Ui.dp(context, 6), Ui.dp(context, 8)) } }
         pixels = listOf(true to "Sharp", false to "Smooth").map { (on, name) ->
@@ -275,17 +275,20 @@ class HomeActivity : Activity() {
         slabs[Part.SAVE] = part("SA2B save", saveText, choose("Choose save files", Part.SAVE), Ui.accent)
         slabs[Part.BACKUP] = part("Backup", backupText, gray(Ui.button(this, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)), Ui.blue)
         val gamesPage = group("Games", listOf(slabs.getValue(Part.GAMES), slabs.getValue(Part.DISC)), listOf(slabs.getValue(Part.SAVE), slabs.getValue(Part.BACKUP)))
-        screensText = says("")
         val generalPage = group("General",
             listOf(part("Menu music", null, options(tunes), Ui.accent)),
             listOf(part("Cheats", says("Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it."), options(unlocks), Ui.accent)))
+        fun list(name: String, says: View, vararg lines: View) = Ui.slab(this, Ui.accent) {
+            below(Ui.text(context, name, 17f, Ui.accent, true), 0)
+            lines.forEachIndexed { i, line -> below(line, if (i == 0) 6 else 3) }
+            below(says, 6)
+        }
+        fun small(text: String) = Ui.text(this, text, 13f, Ui.dim)
+        fun <T> line(name: String, all: List<Pair<T, TextView>>) = Ui.setting(this, name, all.map { it.second })
+        screensText = small("")
         val graphicsPage = group("Graphics",
-            listOf(part("Screens", screensText, options(screens), Ui.accent),
-                part("Aspect ratio", says("For every game. Automatic takes what fits the screen the game is on. 16:9 shows more of the world at both sides."), options(pictures), Ui.accent),
-                part("Frame rate", says("For every game, at its normal speed. The Sonic games run at 60 by themselves, and 120 draws an extra picture between every two. The Chao Garden stays at 60."), options(rates), Ui.accent)),
-            listOf(part("Picture", says("For the Sonic games. Sharp keeps the edges of every pixel. Smooth blends them, like an old TV."), options(pixels), Ui.accent),
-                part("2.5D graphics (experimental)", says("For the Sonic games. The background goes out of focus, things cast shadows and light, and Depth gives the level sides. The game itself stays the same. You can also change it during a level, under Options."), stage, Ui.accent),
-                part("Chao Garden", says("Its graphics have their own page: visit the garden and open Settings, then Graphics."), null, Ui.accent)))
+            listOf(list("All games", screensText, line("Screens", screens), line("Aspect ratio", pictures), line("Frame rate", rates))),
+            listOf(list("Sonic games", small("The 2.5D look is an experiment and changes only the picture. The Chao Garden has its own graphics, under Settings in the garden."), line("Picture", pixels), stage)))
         val inputPage = group("Input",
             listOf(part("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches), Ui.accent)),
             listOf(part("Controller", says("Works by itself, built in or connected. Select opens the options in a level and in the garden. With one screen, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), null, Ui.accent)))
@@ -791,18 +794,15 @@ class HomeActivity : Activity() {
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else if (part == Part.BACKUP) Ui.blue else Ui.accent, shadow = false)
         }
         setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this))
-        pixels.forEach { (on, view) -> Ui.choose(view, on == App.sharp(this)) }
+        pixels.forEach { (on, view) -> Ui.pick(view, on == App.sharp(this)) }
         touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
         stage.show()
-        pictures.forEach { (wide, view) -> Ui.choose(view, wide == App.wide(this)) }
-        screens.forEach { (how, view) -> Ui.choose(view, how == App.screens(this)) }
+        pictures.forEach { (wide, view) -> Ui.pick(view, wide == App.wide(this)) }
+        screens.forEach { (how, view) -> Ui.pick(view, how == App.screens(this)) }
         val two = SecondScreen.find(this) != null
-        screensText.text = "This device has ${if (two) "two screens" else "one screen"}. " + when {
-            App.screens(this) == "dual" && !two -> "The app uses the second one as soon as there is one. Until then it plays on this one."
-            App.screens(this) == "single" || !two -> "The game gets all of one, and Options or Select opens the menu over it."
-            else -> "The game is on one and the menu on the other. The controls always stay with the game."
-        }
-        rates.forEach { (rate, view) -> Ui.choose(view, rate == App.rate(this)) }
+        screensText.text = "This device has ${if (two) "two screens" else "one screen"}." + (if (App.screens(this) == "dual" && !two) " The app uses a second one as soon as there is one." else "") +
+            " 120 is for the Sonic games. The Chao Garden stays at 60."
+        rates.forEach { (rate, view) -> Ui.pick(view, rate == App.rate(this)) }
         unlocks.forEach { (on, view) -> Ui.choose(view, on == App.allLevels(this)) }
         val fresh = newer?.let { "Version ${it.version} is out." }
         settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
