@@ -347,11 +347,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val s = status ?: return
         val g = game ?: return
         reported = SystemClock.uptimeMillis()
-        Report.write(this, core(g.profile), picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\nPixels: ${if (sharp) "sharp" else "smooth"}\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
+        Report.write(this, core(g.profile), picture + (if (smooth) Report.smoothness(runCatching { Core.smoothness() }.getOrNull()) else ", frame rate: $rate") + "\n${DiscIcons.state(this)}\nPixels: ${if (sharp) "sharp" else "smooth"}\n2.5D look: $stage${runCatching { Core.effectsProblem() }.getOrNull()?.let { ", not possible here: $it" } ?: ""}" + "\nNo slowdown: ${if (started) "on" else "off"}; the game fell behind in ${engine?.behind ?: 0} frames", g.rom, g.profile, invincible, s)
     }
 
     override fun onStart() {
         super.onStart()
+        // They may have come from the disc only now.
+        if (!DiscIcons.ready) DiscIcons.load(this)
         engine?.running = !waits
         hidden = false
         Crash.running(this, true)

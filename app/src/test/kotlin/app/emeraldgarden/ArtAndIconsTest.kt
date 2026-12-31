@@ -35,6 +35,11 @@ class ArtAndIconsTest {
     private fun gvm(pictures: List<ByteArray>) = ByteArrayOutputStream().apply {
         write("GVMH".toByteArray()); le32(24); be16(0); be16(pictures.size); write(ByteArray(20)); pictures.forEach(::write)
     }.toByteArray()
+    /** With names in front, and room between the pictures that is no round number. */
+    private fun named(pictures: List<ByteArray>, order: List<Int>) = ByteArrayOutputStream().apply {
+        write("GVMH".toByteArray()); le32(4 + 30 * pictures.size); be16(1); be16(pictures.size)
+        order.forEach { be16(it); write(ByteArray(28)) }; pictures.forEach { write(ByteArray(3)); write(it) }
+    }.toByteArray()
     /** Everything as it is, which is a way to pack too. */
     private fun prs(bytes: ByteArray) = ByteArrayOutputStream().apply {
         val bits = ArrayList<Pair<Int, ByteArray>>()
@@ -64,6 +69,7 @@ class ArtAndIconsTest {
         assertTrue(DiscIcons.wanted(app))
         DiscIcons.fetch(app) { names -> assertEquals(listOf("AL_PANEL.PRS", ""), names); listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it })) }
         assertFalse(DiscIcons.wanted(app)); assertNull(DiscIcons.problem(app))
+        assertFalse("the next version does not read it again", App.prefs(app).getString("discIcons", "")!!.contains(Updates.installed(app)))
         DiscIcons.load(app)
         val config = App.config(app.assets)
         val animal = Item(ItemType.ANIMAL, "penguin")
@@ -74,6 +80,12 @@ class ArtAndIconsTest {
         DiscIcons.fetch(app) { listOf(null, null) }
         assertNotNull(DiscIcons.problem(app)); assertFalse(DiscIcons.wanted(app))
         DiscIcons.load(app); assertFalse(DiscIcons.ready)
+    }
+
+    @Test fun theArchiveSaysWhichIsWhich() {
+        val got = Gvm.read(named(List(3) { flat(0x8000 or it) }, listOf(2, 0, 1)))
+        assertEquals(listOf(2, 0, 1), got.map { it.pixels!!.colors[0] shr 3 and 3 })
+        assertEquals("0/5, 8 x 8", got[0].form)
     }
 
     @Test fun packedBytesComeBack() {
@@ -89,7 +101,7 @@ class ArtAndIconsTest {
     }
 
     @Test fun formsOfPictures() {
-        fun one(form: Int, flags: Int, data: ByteArray) = Gvm.read(gvm(listOf(picture(form, flags, data))))[0]
+        fun one(form: Int, flags: Int, data: ByteArray) = Gvm.read(gvm(listOf(picture(form, flags, data))))[0].pixels
         // A packed block: red and black, the left half red.
         val block = byteArrayOf(0xF8.toByte(), 0, 0, 0, 0x05, 0x05, 0x05, 0x05)
         one(14, 0, block + block + block + block)!!.colors.let { assertEquals(0xFFFF0000.toInt(), it[0]); assertEquals(0xFFFF0000.toInt(), it[1]); assertEquals(0xFF000000.toInt(), it[2]) }
@@ -131,6 +143,25 @@ class ArtAndIconsTest {
         assertFalse("not with the other settings, which a backup takes along", App.prefs(app).all.toString().contains("a&b"))
         covers.unlink()
         assertTrue(covers.linked == null && covers.count() == 0)
+    }
+
+    /** A game of fans had the name and the console of Sonic 3, and its picture was on the card. */
+    @Test fun notTheOneOfFans() {
+        fun one(name: String, id: String, date: Long?) = """{"name":"$name","cover":{"image_id":"$id"},"platforms":[{"name":"Sega Mega Drive/Genesis"}]${date?.let { ",\"first_release_date\":$it" } ?: ""}}"""
+        fun pick(vararg all: String) = Covers.pickIgdb(JSONArray(all.joinToString(",", "[", "]")))[GameInfo.SONIC3]
+        val name = "Sonic the Hedgehog 3"
+        val fans = one(name, "fans", 1_650_000_000); val real = one(name, "real", 760_000_000); val undated = one(name, "undated", null)
+        assertEquals("real", pick(fans, undated, real)); assertEquals("undated", pick(fans, undated)); assertNull("rather our own drawing", pick(fans))
+        // Who has the wrong one gets the right one without doing anything.
+        var games = "[$fans]".replace("1650000000", "760000000")
+        val web = Fake { a, _, _ -> if ("oauth2" in a) answer("""{"access_token":"t"}""") else if ("api.igdb" in a) answer(games) else Web.Answer(200, png) }
+        val covers = Covers(app, web)
+        covers.link(ArtSource.IGDB, "a", "b")
+        web.asked.clear(); assertFalse(covers.renew()); assertTrue(web.asked.isEmpty())
+        app.getSharedPreferences("artwork", 0).edit().remove("rules").commit()
+        games = "[${real.replace(name, "Sonic the Hedgehog 2")}]"
+        assertTrue(covers.renew()); assertFalse(covers.has(GameInfo.SONIC3)); assertTrue(covers.has(GameInfo.SONIC2)); assertFalse(covers.renew())
+        covers.unlink()
     }
 
     @Test fun whatCanGoWrong() {

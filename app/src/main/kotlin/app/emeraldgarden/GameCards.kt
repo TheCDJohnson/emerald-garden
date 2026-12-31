@@ -1,17 +1,12 @@
 package app.emeraldgarden
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.view.MotionEvent
 import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import app.emeraldgarden.Ui.below
 
@@ -67,20 +62,23 @@ class GameCard(context: Context, val title: String, onClick: (GameCard) -> Unit)
 
     private fun frame() = setBackgroundColor(if (isFocused) Ui.accent else if (here) Ui.safe else Ui.card)
 
-    /** What the words under the picture take, whose lines never break. */
-    fun textHeight(): Int { name.textSize = NAME; words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); return words.measuredHeight }
-
-    /** A long name gets smaller letters rather than an end that is missing. */
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val room = MeasureSpec.getSize(widthSpec) - 2 * edge - words.paddingLeft - words.paddingRight - Ui.dp(context, 2)
-        for ((view, size) in listOf(name to NAME, about to 13f, says to 13f)) {
-            view.textSize = size
-            view.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-            val wide = view.measuredWidth
-            if (room > 0 && wide > room) view.textSize = maxOf(9.5f, size * 0.985f * room / wide)
+    private var nameSize = NAME
+    private var lineSize = LINE
+    /** The largest letters with which the name and the lines under it fit into a card of this width. */
+    fun sizes(wide: Int): Pair<Float, Float> {
+        val room = wide - 2 * edge - words.paddingLeft - words.paddingRight - Ui.dp(context, 2)
+        fun size(most: Float, vararg all: android.widget.TextView) = all.minOf { v ->
+            v.textSize = most
+            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            if (room > 0 && v.measuredWidth > room) maxOf(9.5f, most * 0.985f * room / v.measuredWidth) else most
         }
-        super.onMeasure(widthSpec, heightSpec)
+        return size(NAME, name) to size(LINE, about, says)
     }
+    /** The row gives all cards the same letters. */
+    fun letters(name: Float, lines: Float) { nameSize = name; lineSize = lines; this.name.textSize = name; about.textSize = lines; says.textSize = lines }
+
+    /** What the words under the picture take, whose lines never break. */
+    fun textHeight(): Int { letters(nameSize, lineSize); words.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); return words.measuredHeight }
 
     /** [mark] is the check mark that may still light up. [part] of the levels are cleared. */
     fun show(here: Boolean, says: String, part: Float, mark: CharSequence) {
@@ -95,53 +93,5 @@ class GameCard(context: Context, val title: String, onClick: (GameCard) -> Unit)
         picture.invalidate()
     }
 
-    private companion object { const val NAME = 18f }
-}
-
-/** The pattern of a chosen game grows from its card until it fills the screen, and then gives way to the game's levels. */
-class Zoom(context: Context) : View(context) {
-    private val from = RectF()
-    private val box = RectF()
-    private var at = 0f
-    private var art: GameArt? = null
-    var busy = false
-        private set
-
-    // Not gone, which would leave it without a size.
-    init { visibility = INVISIBLE }
-
-    fun over(card: GameCard, change: () -> Unit) {
-        if (busy) return
-        if (!Ui.moving || width == 0) return change()
-        val a = IntArray(2).also(card.picture::getLocationInWindow)
-        val b = IntArray(2).also(::getLocationInWindow)
-        from.set((a[0] - b[0]).toFloat(), (a[1] - b[1]).toFloat(), (a[0] - b[0] + card.picture.width).toFloat(), (a[1] - b[1] + card.picture.height).toFloat())
-        art = card.art
-        busy = true
-        alpha = 1f
-        at = 0f
-        visibility = VISIBLE
-        run(0f, 1f, 340) {
-            change()
-            run(1f, 0f, 260, fade = true) { visibility = INVISIBLE; art = null; busy = false }
-        }
-    }
-
-    private fun run(a: Float, b: Float, ms: Long, fade: Boolean = false, then: () -> Unit) = ValueAnimator.ofFloat(a, b).apply {
-        duration = ms
-        interpolator = AccelerateDecelerateInterpolator()
-        addUpdateListener { val v = it.animatedValue as Float; if (fade) alpha = v else at = v; invalidate() }
-        addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(animation: Animator) = then() })
-        start()
-    }
-
-    override fun onDraw(c: Canvas) {
-        val go = { x: Float, y: Float -> x + (y - x) * at }
-        box.set(go(from.left, 0f), go(from.top, 0f), go(from.right, width.toFloat()), go(from.bottom, height.toFloat()))
-        art?.draw(c, box, here = true, plain = true)
-    }
-
-    /** Nothing under it can be pressed twice. */
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent) = true
+    companion object { const val NAME = 18f; const val LINE = 13f }
 }

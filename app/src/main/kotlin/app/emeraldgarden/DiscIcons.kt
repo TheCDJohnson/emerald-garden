@@ -51,12 +51,18 @@ object DiscIcons {
         used = bounds(all.values)
     }
 
-    /** Whether the disc still has to be read. It is tried once for each disc and version of the app. */
-    fun wanted(c: Context) = App.disc(c).let { it != null && note(c)?.first != stamp(c, it) }
+    /** Whether the disc still has to be read. Once is enough: what was found stays, also in later versions of the app. Only a disc that could not be read gets another try with each of them. */
+    fun wanted(c: Context) = App.disc(c).let { disc -> disc != null && when (note(c)?.first) { done(disc) -> !File(c.noBackupFilesDir, KEPT).exists(); failed(c, disc) -> false; else -> true } }
     /** Why there are none, or null. */
     fun problem(c: Context) = note(c)?.second?.ifEmpty { null }
 
-    private fun stamp(c: Context, disc: Uri) = "${Updates.installed(c)} $disc"
+    /** For the reports. */
+    fun state(c: Context) = "Icons from the disc: " + (if (ready) "yes" else problem(c) ?: "not read")
+
+    /** Goes up only when what is kept would come out differently. */
+    private const val READER = 2
+    private fun done(disc: Uri) = "read $READER $disc"
+    private fun failed(c: Context, disc: Uri) = "${Updates.installed(c)} $disc"
     private fun note(c: Context) = App.prefs(c).getString(NOTE, null)?.split("\n")?.let { it[0] to it.getOrElse(1) { "" } }
 
     /** Reads the disc and keeps what it finds. Not on the main thread. [open] reads a file of the disc by its name, or its program with "". */
@@ -68,13 +74,13 @@ object DiscIcons {
         val problem = try {
             val o = JSONObject(App.asset(c.assets, GardenActivity.PROFILE))
             val (archive, program) = open(listOf(o.getJSONObject("icons").getString("file"), ""))
-            val found = find(o, archive ?: throw IOException("the file with the icons is missing"), program ?: throw IOException("the program is missing"))
+            val found = find(o, archive ?: throw IOException(if (program == null) "Dolphin cannot open the disc" else "the file with the icons is missing"), program ?: throw IOException("the program is missing"))
             val fresh = File(file.path + ".new")
             keep(fresh, found)
             if (!fresh.moveTo(file)) throw IOException("they could not be kept")
             ""
-        } catch (e: Exception) { file.delete(); (e.message ?: e.javaClass.simpleName).replace('\n', ' ').take(120) } catch (e: LinkageError) { file.delete(); "Dolphin did not start" }
-        App.prefs(c).edit().putString(NOTE, stamp(c, disc) + "\n" + problem).commit()
+        } catch (e: Exception) { file.delete(); (e.message ?: e.javaClass.simpleName).replace('\n', ' ').take(200) } catch (e: LinkageError) { file.delete(); "Dolphin did not start" }
+        App.prefs(c).edit().putString(NOTE, (if (problem.isEmpty()) done(disc) else failed(c, disc)) + "\n" + problem).commit()
     }
 
     /** The pictures in [archive], by the item that each belongs to. The game's own table in [program] says which is which. */
@@ -83,8 +89,8 @@ object DiscIcons {
         val names = kinds.keys().asSequence().associateBy(kinds::getInt)
         val table = Dol.words(program, profile.getJSONObject("icons").getString("table").removePrefix("0x").toLong(16), names.size) ?: throw IOException("the program has no table there")
         val pictures = Gvm.read(if (Gvm.isOne(archive)) archive else Prs.unpack(archive))
-        if (table.toSet().size != names.size || table.any { it !in pictures.indices }) throw IOException("the table does not fit ${pictures.size} pictures")
-        return names.map { (kind, name) -> name to (pictures[table[kind]] ?: throw IOException("the picture of $name has a form the app does not know")) }.toMap()
+        if (table.toSet().size < names.size / 2 || table.any { it !in pictures.indices }) throw IOException("the table ${table.joinToString(" ")} does not fit ${pictures.size} pictures")
+        return names.map { (kind, name) -> name to (pictures[table[kind]].let { it.pixels ?: throw IOException("the picture of $name has the form ${it.form}, which the app does not know") }) }.toMap()
     }
 
     private fun bounds(all: Collection<Pixels>): Rect {
@@ -164,19 +170,27 @@ object Prs {
 object Gvm {
     fun isOne(bytes: ByteArray) = bytes.says("GVMH", 0)
 
-    /** All in their order. Null for one in a form the app does not know. */
-    fun read(bytes: ByteArray): List<Pixels?> {
-        if (!isOne(bytes) || bytes.size < 12) throw IOException("the file with the icons is of another kind")
+    /** [pixels] is null when the app does not know its [form]. */
+    class Entry(val pixels: Pixels?, val form: String)
+
+    /** All as the game counts them. */
+    fun read(bytes: ByteArray): List<Entry> {
+        if (!isOne(bytes) || bytes.size < 12) throw IOException("the file with the icons is of another kind: " + bytes.take(8).joinToString(" ") { "%02x".format(it) })
         val count = bytes.u16(10)
-        var at = 8 + bytes.little(4)
-        return List(count) {
-            // Each starts at a round place, and some have their number in front.
-            while (at >= 0 && at + 16 <= bytes.size && !bytes.says("GVRT", at)) at += 4
-            if (at < 0 || at + 16 > bytes.size) throw IOException("the file with the icons has too few pictures")
+        val flags = bytes.u16(8)
+        // The list in front says for each number where among the pictures its own comes. It can hold more about them.
+        val step = 2 + (if (flags and 1 != 0) 28 else 0) + (if (flags and 2 != 0) 2 else 0) + (if (flags and 4 != 0) 2 else 0) + (if (flags and 8 != 0) 4 else 0)
+        val order = if (12 + count * step > bytes.size) null else List(count) { bytes.u16(12 + it * step) }.takeIf { it.sorted() == List(count) { i -> i } }
+        var at = 8 + bytes.little(4).coerceIn(0, bytes.size)
+        val all = List(count) { i ->
+            // Some have their number in front, or room to a round place.
+            while (at + 16 <= bytes.size && !bytes.says("GVRT", at)) at++
+            if (at + 16 > bytes.size) throw IOException("the file with the icons has $i pictures and not $count")
             val start = at
             at += 8 + bytes.little(start + 4).coerceIn(8, bytes.size)
-            runCatching { picture(bytes, start) }.getOrNull()
+            Entry(runCatching { picture(bytes, start) }.getOrNull(), "${bytes.u8(start + 10)}/${bytes.u8(start + 11)}, ${bytes.u16(start + 12)} x ${bytes.u16(start + 14)}")
         }
+        return if (order == null) all else order.map(all::get)
     }
 
     private fun picture(b: ByteArray, start: Int): Pixels? {

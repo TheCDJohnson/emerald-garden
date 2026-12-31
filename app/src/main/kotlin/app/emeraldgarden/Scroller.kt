@@ -73,12 +73,26 @@ class CardRow(context: Context) : ViewGroup(context) {
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val width = MeasureSpec.getSize(widthSpec)
         val cards = (0 until childCount).map { getChildAt(it) as GameCard }
-        val text = cards.maxOfOrNull { it.textHeight() } ?: 0
         // Without a height of its own it takes the least that still looks good, and the page scrolls when even that is too much.
         val given = if (MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED) 0 else MeasureSpec.getSize(heightSpec)
-        val side = (given - text - under).coerceIn(Ui.dp(context, 132), Ui.dp(context, 330).coerceAtMost(maxOf(width * 3 / 4, Ui.dp(context, 132))))
-        for (card in cards) card.measure(MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(side + text, MeasureSpec.EXACTLY))
-        wide = cards.size * (side + gap) - gap
+        // Our own pictures are square, until boxes stand next to them.
+        val usual = if (cards.any { it.art.cover != null }) GameArt.BOX else 1f
+        val edges = Ui.dp(context, 8)
+        fun wide(card: GameCard, side: Int) = Math.round((side - edges) * (card.art.shape ?: usual)) + edges
+        var text = 0
+        var side = 0
+        fun lay() {
+            text = cards.maxOfOrNull { it.textHeight() } ?: 0
+            side = (given - text - under).coerceIn(Ui.dp(context, 132), Ui.dp(context, 330).coerceAtMost(maxOf(width * 3 / 4, Ui.dp(context, 132))))
+        }
+        for (card in cards) card.letters(GameCard.NAME, GameCard.LINE)
+        lay()
+        // The longest name decides for all, and what smaller letters leave goes to the pictures.
+        val sizes = cards.map { it.sizes(wide(it, side)) }
+        if (sizes.isNotEmpty()) for (card in cards) card.letters(sizes.minOf { it.first }, sizes.minOf { it.second })
+        lay()
+        for (card in cards) card.measure(MeasureSpec.makeMeasureSpec(wide(card, side), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(side + text, MeasureSpec.EXACTLY))
+        wide = cards.sumOf { it.measuredWidth + gap } - gap
         setMeasuredDimension(width, maxOf(given, side + text + under))
     }
 

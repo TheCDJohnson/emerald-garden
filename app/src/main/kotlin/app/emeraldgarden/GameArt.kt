@@ -38,28 +38,32 @@ class GameArt(private val info: GameInfo) {
     private val round = RectF()
     private var gray = false
     var cover: Bitmap? = null
+    /** How wide the box is for its height. Most are alike, and then their cards are too. */
+    val shape get() = cover?.let { it.width.toFloat() / it.height }?.let { if (it in 0.69f..0.81f) BOX else it.coerceIn(0.6f, 1.1f) }
 
-    /** Fills [box]. With [plain] it is the pattern alone, for when it grows to the whole screen. */
-    fun draw(c: Canvas, box: RectF, here: Boolean, plain: Boolean = false) {
+    /** Fills [box]. */
+    fun draw(c: Canvas, box: RectF, here: Boolean) {
         gray = !here
         val w = box.width()
         val h = box.height()
         val u = maxOf(w, h)
+        val cover = cover
+        if (cover == null) {
+            c.save()
+            c.clipRect(box)
+            c.translate(box.left + (w - u) / 2, box.top + (h - u) / 2)
+            pattern(c, u)
+            c.restore()
+            return logo(c, box)
+        }
+        // It fills the card, whose shape is that of the box ([shape]). What little may be over is cut off.
+        val fit = maxOf(w / cover.width, h / cover.height)
+        round.set(box.centerX() - cover.width * fit / 2, box.centerY() - cover.height * fit / 2, box.centerX() + cover.width * fit / 2, box.centerY() + cover.height * fit / 2)
+        words.color = Color.WHITE
         c.save()
         c.clipRect(box)
-        c.translate(box.left + (w - u) / 2, box.top + (h - u) / 2)
-        pattern(c, u)
-        c.restore()
-        if (plain) return
-        val cover = cover
-        if (cover == null) return logo(c, box)
-        val fit = minOf(w * 0.94f / cover.width, h * 0.94f / cover.height)
-        round.set(box.centerX() - cover.width * fit / 2, box.centerY() - cover.height * fit / 2, box.centerX() + cover.width * fit / 2, box.centerY() + cover.height * fit / 2)
-        paint.color = Color.argb(110, 0, 0, 0)
-        val off = w * 0.012f
-        c.drawRect(round.left + off, round.top + off, round.right + off, round.bottom + off, paint)
-        words.color = Color.WHITE
         c.drawBitmap(cover, null, round, words)
+        c.restore()
         if (!here) { paint.color = Color.argb(150, 30, 31, 46); c.drawRect(box, paint) }
     }
 
@@ -270,5 +274,5 @@ class GameArt(private val info: GameInfo) {
         paint.color = tone(color.toInt()); c.drawPath(path, paint)
     }
 
-    private companion object { const val CAP = 0.72f }
+    companion object { private const val CAP = 0.72f; const val BOX = 0.75f }
 }

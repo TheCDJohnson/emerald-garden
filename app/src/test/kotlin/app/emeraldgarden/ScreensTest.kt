@@ -616,6 +616,32 @@ class ScreensTest {
         }
     }
 
+    /** On its way over the screen, for each character. */
+    @Test fun wipe() = Runner.entries.forEach { runner ->
+        screen(sizes.first { it.name == "4x3" }, "wipe-${runner.id}", settle = false) { c ->
+            android.widget.FrameLayout(c).apply { setBackgroundColor(-1); addView(Wipe(c).apply {
+                visibility = View.VISIBLE
+                layout(0, 0, 100, 100)
+                over(color = runner.color) {}
+                Wipe::class.java.getDeclaredField("at").run { isAccessible = true; setFloat(this@apply, 0.55f) }
+            }) }
+        }
+    }
+
+    /** With boxes of made-up colors for some of the games. */
+    @Test fun boxes() = sizes.forEach { size ->
+        screen(size, "home-games-boxes") { c ->
+            CardRow(c).apply {
+                setBackgroundColor(0xFF2470E6.toInt())
+                for (g in GameInfo.entries.sortedByDescending { it.title.length }) addView(GameCard(c, g.title) {}.apply {
+                    val here = g != GameInfo.CD
+                    show(here, if (here) "12 of 20 levels cleared" else "Choose your game file", 0.6f, if (here) " \u2713" else "")
+                    if (g != GameInfo.KNUCKLES2) art.cover = Bitmap.createBitmap(if (g == GameInfo.ADVANCE2) 100 else 75, 100, Bitmap.Config.ARGB_8888).also { b -> for (y in 0 until 100) for (x in 0 until b.width) b.setPixel(x, y, if (x < 4 || y < 4 || x >= b.width - 4 || y >= 96) -1 else 0xFFB02040.toInt() + y * 256) }
+                })
+            }
+        }
+    }
+
     /** A controller goes through all games, and the row goes along until the last one is in sight. */
     @Test fun rowGoesAlong() = sizes.forEach { size ->
         org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(false)

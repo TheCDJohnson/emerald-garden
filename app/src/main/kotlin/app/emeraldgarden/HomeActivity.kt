@@ -133,7 +133,6 @@ class HomeActivity : Activity() {
     private lateinit var shelfNote: View
     private lateinit var levels: LinearLayout
     private var open: Game? = null
-    private lateinit var zoom: Zoom
     private var pad = Pad()
     private lateinit var tests: List<PadTest>
     private lateinit var focuses: List<Pair<String?, TextView>>
@@ -394,7 +393,6 @@ class HomeActivity : Activity() {
         val art = ArtPage(this, title("Game art") { artFrom }, covers, ::visit, { task -> thread { task() } }) { if (!isDestroyed) { dress(); refresh() } }
         backdrop = Backdrop(this, App.runner(this).color)
         wipe = Wipe(this)
-        zoom = Zoom(this)
         pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(shelf, 1100), Page.ACTS to sheet(levels, 1100), Page.PAD to sheet(padPage, 760), Page.SETTINGS to sheet(overview, 1100),
             *listOf(Page.GAMES to gamesPage, Page.GENERAL to generalPage, Page.GRAPHICS to graphicsPage, Page.INPUT to inputPage, Page.HELP to helpPage, Page.ABOUT to aboutPage).map { (to, view) -> to to sheet(view, if (Ui.wide(this) || to != Page.GRAPHICS) 1100 else 560) }.toTypedArray(),
             Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760), Page.UPDATE to sheet(update, 680), Page.ART to sheet(art, 760))
@@ -403,7 +401,6 @@ class HomeActivity : Activity() {
             addView(backdrop)
             pages.values.forEach { addView(it) }
             addView(wipe)
-            addView(zoom)
             setOnApplyWindowInsetsListener { _, insets ->
                 if (android.os.Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).let { pages.values.forEach { p -> p.setPadding(it.left, it.top, it.right, it.bottom) } }
                 insets
@@ -549,7 +546,7 @@ class HomeActivity : Activity() {
     /** Something is missing for what the player chose. */
     private fun setUp(chosen: View) { setup.start(); go(Page.SETUP, chosen) }
 
-    private val turning get() = wipe.busy || zoom.busy
+    private val turning get() = wipe.busy
 
     private fun go(to: Page, chosen: View? = null) {
         if (turning) return
@@ -696,8 +693,12 @@ class HomeActivity : Activity() {
 
     /** Puts the box art on the cards that have some. */
     private fun dress() = thread {
-        val all = cards.map { it to covers.picture(GameInfo.of(it.title)) }
-        runOnUiThread { for ((card, cover) in all) { card.art.cover = cover; card.picture.invalidate() } }
+        fun wear() {
+            val all = cards.map { it to covers.picture(GameInfo.of(it.title)) }
+            runOnUiThread { for ((card, cover) in all) { card.art.cover = cover; card.picture.invalidate(); card.requestLayout() }; row.requestLayout() }
+        }
+        wear()
+        if (covers.renew()) wear()
     }
 
     private var reads = false
@@ -707,9 +708,20 @@ class HomeActivity : Activity() {
         reads = true
         refresh()
         val app = applicationContext
+        val said = Toast.makeText(this, "Reading the animal and Chaos Drive icons from your SA2B disc", Toast.LENGTH_LONG).apply { show() }
+        val since = android.os.SystemClock.uptimeMillis()
         thread {
             DiscIcons.fetch(app)
-            runOnUiThread { reads = false; DiscIcons.load(app); if (!isDestroyed) refresh() }
+            // Long enough to read what it says.
+            Thread.sleep((2500 - (android.os.SystemClock.uptimeMillis() - since)).coerceIn(0, 2500))
+            runOnUiThread {
+                reads = false
+                DiscIcons.load(app)
+                said.cancel()
+                if (isDestroyed) return@runOnUiThread
+                say(if (DiscIcons.ready) "Done. The icons from your disc are in place." else "Could not read the disc's icons. The reason is under Settings, Games.")
+                refresh()
+            }
         }
     }
 
@@ -740,7 +752,7 @@ class HomeActivity : Activity() {
         open = game
         listed = null
         refresh()
-        zoom.over(card) { (pages.getValue(Page.ACTS) as ScrollView).scrollTo(0, 0); show(Page.ACTS); flyIn(Page.ACTS) }
+        wipe.over(color = App.runner(this).color) { (pages.getValue(Page.ACTS) as ScrollView).scrollTo(0, 0); show(Page.ACTS); flyIn(Page.ACTS) }
     }
 
     /** Every level of the game that is [open], by zone. The ones in [cleared] can be played again, and the others wait. The ones in [out] are off the random list. */

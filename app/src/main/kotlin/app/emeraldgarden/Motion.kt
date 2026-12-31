@@ -159,15 +159,17 @@ class Wipe(context: Context) : View(context) {
     private val path = Path()
     /** 0 is open, 1 is covered, and 2 open again on the other side. */
     private var at = 0f
+    private var bands = BANDS
     private var running: Animator? = null
     /** The screen is or will be covered. */
     val busy get() = running != null
 
     init { visibility = GONE }
 
-    /** Covers the screen, does [change], and opens it again unless [stay]. */
-    fun over(stay: Boolean = false, change: () -> Unit) {
+    /** Covers the screen, does [change], and opens it again unless [stay]. With a [color], all bands are of it. */
+    fun over(stay: Boolean = false, color: Int? = null, change: () -> Unit) {
         if (busy) return
+        bands = color?.let { listOf(mix(it, Color.WHITE, 0.45f), mix(it, Color.BLACK, 0.35f), it) } ?: BANDS
         if (!Ui.moving || width == 0) return change()
         go(0f, 1f) {
             change()
@@ -198,7 +200,7 @@ class Wipe(context: Context) : View(context) {
         val h = height.toFloat()
         val by = h * Slab.SLANT
         val way = width + by
-        BANDS.forEachIndexed { i, color ->
+        bands.forEachIndexed { i, color ->
             // The bands come one after the other and leave the same way, the dark one covering all of it.
             val late = i * 0.14f
             val front = ((at - late) / (1 - BANDS.lastIndex * 0.14f)).coerceIn(0f, 1f)
@@ -212,6 +214,11 @@ class Wipe(context: Context) : View(context) {
     /** Nothing under it can be pressed twice. */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent) = true
+
+    private fun mix(a: Int, b: Int, part: Float): Int {
+        fun one(shift: Int) = (a shr shift and 255) + (((b shr shift and 255) - (a shr shift and 255)) * part).toInt()
+        return Color.rgb(one(16), one(8), one(0))
+    }
 
     private companion object {
         const val HALF_MS = 260L

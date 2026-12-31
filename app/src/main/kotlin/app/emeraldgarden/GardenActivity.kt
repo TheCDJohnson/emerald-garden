@@ -678,6 +678,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             appendLine("Picture: ${if (wide) "16:9" else "4:3"}")
             appendLine("Disc: $discName")
             appendLine("Profile: ${profile.id}")
+            appendLine(DiscIcons.state(this@GardenActivity))
             appendLine("Character: ${hero.title}, chosen ${chosenHero.title}")
             appendLine("Graphics: $graphics")
             appendLine(IntArray(4).also(Dolphin::graphicsWork).let { "Graphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows, sharp at %.1f".format(lastSharp) })

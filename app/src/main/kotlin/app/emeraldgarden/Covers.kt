@@ -25,6 +25,12 @@ class Covers(private val c: Context, private val web: Web = Web()) {
 
     /** The source that is linked, or null. */
     val linked: ArtSource? get() = prefs.getString("source", null)?.let { name -> ArtSource.entries.firstOrNull { it.name == name } }
+    /** Gets the pictures again if an earlier version of the app picked them. Tells whether it did. Not on the main thread. */
+    fun renew(): Boolean {
+        val source = linked?.takeIf { prefs.getInt("rules", 1) < RULES } ?: return false
+        val (first, second) = account(source)
+        return runCatching { link(source, first, second) }.isSuccess
+    }
     /** The two fields of the account, as the player typed them. */
     fun account(source: ArtSource) = prefs.run { getString("${source.name}1", "")!! to getString("${source.name}2", "")!! }
 
@@ -66,7 +72,9 @@ class Covers(private val c: Context, private val web: Web = Web()) {
             if (fresh.moveTo(file(game))) done++
         }
         if (done == 0) throw IOException("The pictures could not be downloaded. Check your internet connection and try again.")
-        prefs.edit().putString("source", source.name).putString("${source.name}1", first.trim()).putString("${source.name}2", second.trim()).commit()
+        // What it has no picture for any more was the wrong one.
+        for (game in GameInfo.entries) if (game !in from) file(game).delete()
+        prefs.edit().putInt("rules", RULES).putString("source", source.name).putString("${source.name}1", first.trim()).putString("${source.name}2", second.trim()).commit()
         return done
     }
 
@@ -79,7 +87,7 @@ class Covers(private val c: Context, private val web: Web = Web()) {
         if (login.status in listOf(400, 401, 403)) throw IOException("Twitch does not know this Client ID and Secret. Copy both again, and take care that nothing is missing.")
         val token = login.json("Twitch").getString("access_token")
         val names = GameInfo.entries.flatMap { it.names }.joinToString(" | ") { "name ~ \"$it\"" }
-        val answer = web.post("https://api.igdb.com/v4/games", "fields name,cover.image_id,platforms.name; where cover != null & ($names); limit 200;", mapOf("Client-ID" to id, "Authorization" to "Bearer $token", "Accept" to "application/json", "Content-Type" to "text/plain"))
+        val answer = web.post("https://api.igdb.com/v4/games", "fields name,cover.image_id,platforms.name,first_release_date; where cover != null & ($names); limit 200;", mapOf("Client-ID" to id, "Authorization" to "Bearer $token", "Accept" to "application/json", "Content-Type" to "text/plain"))
         if (answer.status in listOf(401, 403)) throw IOException("IGDB did not let this account in. Check the application on Twitch and try again.")
         return pickIgdb(org.json.JSONArray(answer.text("IGDB"))).mapValues { "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/${it.value}.jpg" }
     }
@@ -111,12 +119,20 @@ class Covers(private val c: Context, private val web: Web = Web()) {
             when (system) { "Genesis" -> "Genesis" in p || "Mega Drive" in p; "Sega CD" -> "Sega CD" in p || "Mega-CD" in p || "Mega CD" in p; else -> p == "Game Boy Advance" }
         }
 
-        /** The number of the picture for each game: the same name, and on the same console where there are several. */
+        /** This many years off is still the same game, on its way from one country to another. */
+        private const val NEAR = 3
+        /** Goes up when the app picks the pictures differently, so that it gets them again. */
+        private const val RULES = 2
+        private fun year(game: JSONObject) = game.optLong("first_release_date").takeIf { it != 0L }?.let { java.time.Instant.ofEpochSecond(it).atOffset(java.time.ZoneOffset.UTC).year }
+
+        /** The number of the picture for each game: the same name, on the same console, and from the same time. */
         internal fun pickIgdb(all: org.json.JSONArray): Map<GameInfo, String> {
             val games = (0 until all.length()).map(all::getJSONObject).filter { it.optJSONObject("cover")?.optString("image_id").orEmpty().matches(Regex("[A-Za-z0-9_]+")) }
             return GameInfo.entries.mapNotNull { game ->
                 val named = game.names.firstNotNullOfOrNull { name -> games.filter { plain(it.optString("name")) == plain(name) }.ifEmpty { null } } ?: return@mapNotNull null
-                val best = named.firstOrNull { g -> fits(game.system, g.optJSONArray("platforms")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") } }.orEmpty()) }
+                val best = named.filter { g -> fits(game.system, g.optJSONArray("platforms")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") } }.orEmpty()) }
+                    // Fans make games of the same name for the same console, decades later. One without a date is the last choice.
+                    .map { it to (year(it)?.let { y -> kotlin.math.abs(y - game.year) } ?: NEAR) }.filter { it.second <= NEAR }.minByOrNull { it.second }?.first
                 best?.let { game to it.getJSONObject("cover").getString("image_id") }
             }.toMap()
         }

@@ -452,14 +452,35 @@ static std::unique_ptr<DiscIO::Volume> OpenDisc(JNIEnv* env, jint fd)
   return DiscIO::CreateVolume(DISC);
 }
 
-// The file with this name in the disc's top folder, in any capitals, or with "" its program. Null when it is not there.
+// The first file with this name, in capitals, in this folder or one inside it.
+static std::unique_ptr<DiscIO::FileInfo> FindOnDisc(const DiscIO::FileInfo& folder, const std::string& wanted, int depth)
+{
+  for (const DiscIO::FileInfo& file : folder)
+  {
+    std::string name = file.GetName();
+    Common::ToUpper(&name);
+    if (!file.IsDirectory() && name == wanted)
+      return file.clone();
+  }
+  for (const DiscIO::FileInfo& file : folder)
+  {
+    if (!file.IsDirectory() || depth == 0)
+      continue;
+    if (auto found = FindOnDisc(file, wanted, depth - 1))
+      return found;
+  }
+  return nullptr;
+}
+
+// The file with this name on the disc, in any capitals, or with "" its program. Null when it is not there.
 JNIEXPORT jbyteArray JNICALL FN(discFile)(JNIEnv* env, jclass, jint fd, jstring name)
 {
   constexpr u64 MOST = 32 << 20;
   const auto volume = OpenDisc(env, fd);
   if (!volume)
     return nullptr;
-  const std::string wanted = JString(env, name);
+  std::string wanted = JString(env, name);
+  Common::ToUpper(&wanted);
   std::vector<u8> out;
   if (wanted.empty())
   {
@@ -476,7 +497,7 @@ JNIEXPORT jbyteArray JNICALL FN(discFile)(JNIEnv* env, jclass, jint fd, jstring 
     const DiscIO::FileSystem* const files = volume->GetFileSystem(DiscIO::PARTITION_NONE);
     if (!files || !files->IsValid())
       return nullptr;
-    const std::unique_ptr<DiscIO::FileInfo> file = files->FindFileInfo(wanted);
+    const std::unique_ptr<DiscIO::FileInfo> file = FindOnDisc(files->GetRoot(), wanted, 8);
     if (!file || file->IsDirectory() || file->GetSize() == 0 || file->GetSize() > MOST)
       return nullptr;
     out.resize(file->GetSize());
