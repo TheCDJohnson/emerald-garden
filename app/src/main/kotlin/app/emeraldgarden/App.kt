@@ -60,8 +60,8 @@ object App {
     fun focus(c: Context): String? = prefs(c).getString("focus", null)
     fun focus(c: Context, trait: String?) = prefs(c).edit().putString("focus", trait).apply()
     /** Where the four round buttons of the controller stand. */
-    fun pad(c: Context) = Pad.of(prefs(c).getString("pad", null))
-    fun pad(c: Context, pad: Pad) = prefs(c).edit().putString("pad", pad.toString()).apply()
+    fun pad(c: Context) = Pad.of(prefs(c).getString("controller", null))
+    fun pad(c: Context, pad: Pad) = prefs(c).edit().putString("controller", pad.toString()).apply()
     /** The act that comes next for a player who takes the levels of [p] in order. */
     fun inOrder(c: Context, p: Profile): Act = p.inOrder(runner(c)).let { all -> prefs(c).getString("order:${p.game}", null).let { key -> all.firstOrNull { it.key == key } } ?: all.first() }
     /** Another process looks at it right after this one has ended. */
@@ -86,11 +86,6 @@ object App {
 
     /** Every game the app can play, by its short name. */
     fun titles(assets: AssetManager): List<String> = PROFILES.map { JSONObject(asset(assets, it)).getString("title") }.distinct()
-
-    /** The colors of each game's zones, by its short name. */
-    fun colors(assets: AssetManager): Map<String, List<Int>> = PROFILES.map { JSONObject(asset(assets, it)) }.associate { o ->
-        o.getString("title") to o.getJSONArray("acts").let { a -> (0 until a.length()).map { i -> android.graphics.Color.parseColor(a.getJSONObject(i).getString("color")) } }.distinct()
-    }
 
     /** The game that another one has in it, by their titles: whole to part. */
     fun parts(assets: AssetManager): Map<String, String> = PROFILES.map { JSONObject(asset(assets, it)) }.filter { it.has("holds") }.associate { it.getString("title") to it.getString("holds") }

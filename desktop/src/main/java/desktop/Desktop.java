@@ -69,6 +69,8 @@ public final class Desktop {
     public static void wake() { if (awake) glfwPostEmptyEvent(); }
     public static void layoutAgain() { layout = true; draw = true; wake(); }
     public static void drawAgain() { draw = true; wake(); }
+    public static String clipboard() { return glfwGetClipboardString(window); }
+    private static android.widget.EditText writing() { return top() != null && !hidden && root().findFocus() instanceof android.widget.EditText t ? t : null; }
     public static void clipboard(String s) { glfwSetClipboardString(window, s); }
     public static void toast(String text, long ms) { Runnable r = () -> { if (overlay != null) overlay.toast(text, ms); }; if (Looper.myLooper() != null) r.run(); else main.post(r); }
     public static void dialog(Activity on, String title, String text, String yes, Runnable onYes, String no, Runnable onNo) { overlay.dialog(title, text, yes, onYes, no, onNo); }
@@ -574,13 +576,22 @@ public final class Desktop {
             if (action == GLFW_PRESS && (key == GLFW_KEY_F11 || key == GLFW_KEY_ENTER && (mods & GLFW_MOD_ALT) != 0)) { full(!full); return; }
             // Alt belongs to the system: Alt and Tab, Alt and F4.
             if ((mods & GLFW_MOD_ALT) != 0 && action != GLFW_RELEASE) return;
-            if (action == GLFW_PRESS) held.add(key); else if (action == GLFW_RELEASE) held.remove(key);
+            android.widget.EditText field = writing();
+            if (field != null && action != GLFW_RELEASE) {
+                if (key == GLFW_KEY_BACKSPACE) { field.rubOut(); return; }
+                if (key == GLFW_KEY_V && (mods & GLFW_MOD_CONTROL) != 0) { field.paste(clipboard()); return; }
+                // The letters come through the other callback, and only the arrows, Enter and Escape are still keys.
+                if (key < GLFW_KEY_ESCAPE) return;
+            }
+            // A key that went down as a letter in a field does not come up as a button.
+            if (action == GLFW_PRESS) held.add(key); else if (action == GLFW_RELEASE && !held.remove(key)) return;
             Integer to = KEYS.get(key);
             // In the garden the arrows are the stick. In its menus nobody takes the stick, and so it becomes arrows again.
             if (garden && (STICKS.containsKey(key) || to != null && to >= 19 && to <= 22)) { sticks(true); return; }
             if (to == null) return;
             if (action == GLFW_RELEASE) key(KeyEvent.ACTION_UP, to, 0); else key(KeyEvent.ACTION_DOWN, to, action == GLFW_REPEAT ? repeats.merge(to, 1, Integer::sum) : first(to));
         });
+        glfwSetCharCallback(window, (w, letter) -> { android.widget.EditText field = writing(); if (field != null) field.type(letter); });
         glfwSetCursorPosCallback(window, (w, x, y) -> {
             int[] a = new int[1], b = new int[1];
             glfwGetWindowSize(window, a, b);

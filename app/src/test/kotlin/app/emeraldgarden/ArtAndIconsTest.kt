@@ -1,0 +1,154 @@
+package app.emeraldgarden
+
+import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.ItemType
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+class ArtAndIconsTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+
+    // ---- the icons on the disc, with a disc of our own making ----
+
+    private fun ByteArrayOutputStream.be16(v: Int) { write(v shr 8); write(v) }
+    private fun ByteArrayOutputStream.be32(v: Int) { be16(v ushr 16); be16(v) }
+    private fun ByteArrayOutputStream.le32(v: Int) = be32(Integer.reverseBytes(v))
+
+    /** A picture of 8 x 8 where every pixel is [color], in RGB5A3. */
+    private fun flat(color: Int) = picture(5, 0, ByteArrayOutputStream().apply { repeat(64) { be16(color) } }.toByteArray())
+    private fun picture(form: Int, flags: Int, data: ByteArray, size: Int = 8) = ByteArrayOutputStream().apply {
+        write("GVRT".toByteArray()); le32(8 + data.size); be16(0); write(flags); write(form); be16(size); be16(size); write(data)
+    }.toByteArray()
+    private fun gvm(pictures: List<ByteArray>) = ByteArrayOutputStream().apply {
+        write("GVMH".toByteArray()); le32(24); be16(0); be16(pictures.size); write(ByteArray(20)); pictures.forEach(::write)
+    }.toByteArray()
+    /** Everything as it is, which is a way to pack too. */
+    private fun prs(bytes: ByteArray) = ByteArrayOutputStream().apply {
+        val bits = ArrayList<Pair<Int, ByteArray>>()
+        for (b in bytes) bits += 1 to byteArrayOf(b)
+        bits += 0 to ByteArray(0); bits += 1 to byteArrayOf(0, 0)
+        for (eight in bits.chunked(8)) { write(eight.foldIndexed(0) { i, all, (bit, _) -> all or (bit shl i) }); eight.forEach { write(it.second) } }
+    }.toByteArray()
+    private fun dol(address: Int, words: List<Int>) = ByteArrayOutputStream().apply {
+        val head = IntArray(64); head[7] = 0x100; head[18 + 7] = address - 8; head[36 + 7] = 8 + 4 * words.size
+        head.forEach { be32(it) }; be32(1); be32(2); words.forEach { be32(it) }
+    }.toByteArray()
+
+    @Test fun everyIconGoesToItsItem() {
+        val profile = JSONObject(File("../profiles/sa2b-gamecube-usa.json").readText())
+        // The picture for kind k is at 24 - k and has k as its blue.
+        val archive = prs(gvm(List(25) { flat(0x8000 or (24 - it)) }))
+        val found = DiscIcons.find(profile, archive, dol(0x80173FD0.toInt(), List(25) { 24 - it }))
+        assertEquals(25, found.size)
+        val kinds = profile.getJSONObject("kinds")
+        for ((name, p) in found) { val k = kinds.getInt(name); assertEquals(name, 0xFF000000.toInt() or (k shl 3 or (k shr 2)), p.colors[37]) }
+        for (bad in listOf(List(25) { 0 }, List(25) { it + 9 })) assertTrue("a table that does not fit", runCatching { DiscIcons.find(profile, archive, dol(0x80173FD0.toInt(), bad)) }.exceptionOrNull() is IOException)
+        assertTrue("another program", runCatching { DiscIcons.find(profile, archive, dol(0x80100000.toInt(), List(25) { it })) }.exceptionOrNull() is IOException)
+    }
+
+    @Test fun iconsAreKeptAndForgotten() {
+        App.prefs(app).edit().putString("disc", "content://disc").commit()
+        assertTrue(DiscIcons.wanted(app))
+        DiscIcons.fetch(app) { names -> assertEquals(listOf("AL_PANEL.PRS", ""), names); listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it })) }
+        assertFalse(DiscIcons.wanted(app)); assertNull(DiscIcons.problem(app))
+        DiscIcons.load(app)
+        val config = App.config(app.assets)
+        val animal = Item(ItemType.ANIMAL, "penguin")
+        assertTrue(DiscIcons.ready && DiscIcons.has(animal) && config.maxRings > 0)
+        // Another disc without them.
+        App.prefs(app).edit().putString("disc", "content://other").commit()
+        assertTrue(DiscIcons.wanted(app))
+        DiscIcons.fetch(app) { listOf(null, null) }
+        assertNotNull(DiscIcons.problem(app)); assertFalse(DiscIcons.wanted(app))
+        DiscIcons.load(app); assertFalse(DiscIcons.ready)
+    }
+
+    @Test fun packedBytesComeBack() {
+        val bytes = ByteArray(500) { (it * 7).toByte() }
+        assertTrue(bytes.contentEquals(Prs.unpack(prs(bytes))))
+        // "A", then eleven more from one place back with a long copy, then four more with a short one.
+        val out = ByteArrayOutputStream()
+        // The bits: 1 (as it is), 0 1 (long), 0 0 (short) 1 0 (four of them), 0 | 1 (the end).
+        out.write(0b00100101); val word = 0x1FFF shl 3
+        out.write('A'.code); out.write(word and 255); out.write(word shr 8 and 255); out.write(10); out.write(0xFF); out.write(1); out.write(0); out.write(0)
+        assertEquals("A".repeat(1 + 11 + 4), String(Prs.unpack(out.toByteArray())))
+        for (cut in 1..6) assertTrue(runCatching { Prs.unpack(out.toByteArray().copyOf(cut)) }.exceptionOrNull() is IOException)
+    }
+
+    @Test fun formsOfPictures() {
+        fun one(form: Int, flags: Int, data: ByteArray) = Gvm.read(gvm(listOf(picture(form, flags, data))))[0]
+        // A packed block: red and black, the left half red.
+        val block = byteArrayOf(0xF8.toByte(), 0, 0, 0, 0x05, 0x05, 0x05, 0x05)
+        one(14, 0, block + block + block + block)!!.colors.let { assertEquals(0xFFFF0000.toInt(), it[0]); assertEquals(0xFFFF0000.toInt(), it[1]); assertEquals(0xFF000000.toInt(), it[2]) }
+        // 16 colors in front, then half a byte for each pixel.
+        val palette = ByteArrayOutputStream().apply { be16(0); be16(0xFFFF); repeat(14) { be16(0x801F) } }.toByteArray()
+        one(8, 0x28, palette + ByteArray(32) { 0x12 })!!.colors.let { assertEquals(-1, it[0]); assertEquals(0xFF0000FF.toInt(), it[1]) }
+        assertNull("its colors are somewhere else", one(8, 2, palette))
+        one(6, 0, ByteArray(256) { if (it % 64 < 32) (if (it % 2 == 0) 0x80 else 0x11).toByte() else (if (it % 2 == 0) 0x22 else 0x33).toByte() })!!.colors.let { assertEquals(0x80112233.toInt(), it[63]) }
+        assertNull(one(12, 0, ByteArray(64)))
+    }
+
+    // ---- the box art ----
+
+    private val png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAABgAAAAgCAIAAACHPC9vAAAAJElEQVR4nGNQSLhAFcQwatCoQaMGjRo0atCoQaMGjRo0PAwCAAaK8C5ywOl9AAAAAElFTkSuQmCC")
+    private class Fake(val asked: ArrayList<String> = ArrayList(), val say: (String, String?, Map<String, String>) -> Answer) : Web() {
+        override fun ask(address: String, body: String?, headers: Map<String, String>): Answer { asked += address; return say(address, body, headers) }
+    }
+    private fun answer(text: String, status: Int = 200) = Web.Answer(status, text.toByteArray())
+
+    @Test fun igdb() {
+        val games = JSONArray("""[{"name":"Sonic the Hedgehog","cover":{"image_id":"wrong"},"platforms":[{"name":"Xbox 360"}]},
+            {"name":"Sonic the Hedgehog","cover":{"image_id":"co1"},"platforms":[{"name":"Sega Mega Drive/Genesis"}]},
+            {"name":"Sonic Advance 2","cover":{"image_id":"co2"},"platforms":[{"name":"Game Boy Advance"}]},
+            {"name":"Sonic CD","cover":{"image_id":"../x"},"platforms":[{"name":"Sega CD"}]}]""")
+        assertEquals(mapOf(GameInfo.SONIC1 to "co1", GameInfo.ADVANCE2 to "co2"), Covers.pickIgdb(games))
+        val web = Fake { address, body, headers ->
+            when {
+                "oauth2" in address -> { assertTrue(body!!.contains("client_id=my+id") && body.contains("client_secret=a%26b")); answer("""{"access_token":"tok","expires_in":9}""") }
+                "api.igdb" in address -> { assertEquals("Bearer tok", headers["Authorization"]); answer(games.toString()) }
+                else -> Web.Answer(200, png)
+            }
+        }
+        val covers = Covers(app, web)
+        assertNull(covers.linked)
+        assertEquals(2, covers.link(ArtSource.IGDB, " my id ", "a&b"))
+        assertEquals(ArtSource.IGDB, covers.linked)
+        assertTrue(covers.has(GameInfo.SONIC1) && covers.picture(GameInfo.SONIC1) != null && !covers.has(GameInfo.CD))
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1.jpg", web.asked[2])
+        assertFalse("not with the other settings, which a backup takes along", App.prefs(app).all.toString().contains("a&b"))
+        covers.unlink()
+        assertTrue(covers.linked == null && covers.count() == 0)
+    }
+
+    @Test fun whatCanGoWrong() {
+        fun why(web: Web, first: String = "a", second: String = "b") = runCatching { Covers(app, web).link(ArtSource.IGDB, first, second) }.exceptionOrNull()!!.message!!
+        assertTrue("both fields" in why(Fake { _, _, _ -> error("nothing to ask") }, second = " "))
+        assertTrue("does not know this Client ID" in why(Fake { _, _, _ -> answer("{}", 400) }))
+        assertTrue("does not understand" in why(Fake { _, _, _ -> answer("<html>") }))
+        assertTrue("answered 500" in why(Fake { a, _, _ -> if ("oauth2" in a) answer("""{"access_token":"t"}""") else answer("", 500) }))
+        assertNull(Covers(app).linked)
+        assertFalse("needs its makers' word first", Covers(app).open(ArtSource.SCREENSCRAPER))
+    }
+
+    @Test fun screenScraper() {
+        val answer = JSONObject("""{"response":{"jeux":[{"noms":[{"region":"us","text":"Sonic Spinball"}]},{"noms":[{"region":"eu","text":"Sonic The Hedgehog 2"}],
+            "medias":[{"type":"box-2D","region":"jp","url":"https://a/jp"},{"type":"box-2D","region":"us","url":"https://a/us"},{"type":"wheel","region":"us","url":"https://a/w"}]}]}}""")
+        assertEquals("https://a/us", Covers.pickScreenScraper(answer, GameInfo.SONIC2))
+        assertNull(Covers.pickScreenScraper(answer, GameInfo.SONIC1))
+    }
+
+    @Test fun everyGameHasItsCard() = assertEquals(App.titles(app.assets).toSet(), GameInfo.entries.map { it.title }.toSet())
+}

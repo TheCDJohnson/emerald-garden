@@ -71,6 +71,7 @@ class LoadingCover(context: Context) : FrameLayout(context) {
             "Did you know? You can change the graphics options in the main menu, under Settings.",
             "Want every level right away? Turn on \"Unlock all levels\" under Settings, General, Cheats.",
             "Have you tried the Tiny Chao Garden yet? Your rings are shared between the two gardens.",
+            "Want the real box art on your game cards? Link an IGDB account under Settings, General, Game art.",
         )
     }
 }

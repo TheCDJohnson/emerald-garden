@@ -126,7 +126,8 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 - Random levels that do not repeat until you have cleared them all, and a level select for the rest
 - Play a whole game in order, and it remembers where you left off
 - Pick a trait for your chao, and enemies drop more of what raises it
-- Test and swap the buttons of your controller
+- Xbox and Nintendo button layouts, with a test for your controller
+- Official box art on the game cards, if you link your own free IGDB account
 - Cheats: Invincible Sonic, and unlock all levels
 
 **The Chao Garden**

@@ -43,7 +43,7 @@ class ChaoPage(context: Context, private val actions: GardenActions, close: () -
             if (traits.size > 1) group("Drops in the levels", Ui.purple, *traits.map { it.second.apply { textSize = 13f; setPadding(Ui.dp(context, 2), paddingTop, Ui.dp(context, 4), paddingBottom) } }.toTypedArray())
             group("Growing up (for testing)", Ui.green, *speeds.map { it.second }.toTypedArray())
         }
-        addView(ScrollView(context).apply { addView(content) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+        addView(Scroller(context).apply { addView(content) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
         below(Ui.slab(context, Ui.blue) { below(told, 0) }, 8)
         tell(null)
         below(Ui.button(context, "Back", true, close), 8)
@@ -87,7 +87,7 @@ class JukeboxPage(context: Context, private val play: (Int?) -> Unit, close: () 
     private val now = Ui.text(context, "", 16f).apply { maxLines = 1 }
     private val tabs = Songs.groups.mapIndexed { i, (name, _) -> Ui.button(context, name) { group = i; list(); scroll.scrollTo(0, 0) }.apply { textSize = 13f } }
     private val rows = LinearLayout(context).apply { orientation = VERTICAL }
-    private val scroll: ScrollView = ScrollView(context).apply { addView(rows) }
+    private val scroll: Scroller = Scroller(context).apply { addView(rows) }
     private val own = Ui.button(context, "Garden music") { choose(null) }
     private var shown = emptyMap<Int, TextView>()
 
@@ -192,7 +192,7 @@ class GraphicsPage(context: Context, private val change: (GardenGraphics) -> Uni
         options.option("Anti-aliasing", Smoothing.entries, { it.title }, { it.smoothing }) { copy(smoothing = it) }
         options.option("Shadows", Look.SHADOWS, { if (it == 1) "Native" else "${it}x" }, { it.shadows }) { copy(shadows = it) }
         options.option("Depth of field", Blur.entries, { it.title }, { it.blur }) { copy(blur = it) }
-        addView(ScrollView(context).apply { addView(options) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
+        addView(Scroller(context).apply { addView(options) }, LayoutParams(FULL, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
         below(Ui.button(context, "Back", true, close), 8)
         light()
     }

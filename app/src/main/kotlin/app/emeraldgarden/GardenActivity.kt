@@ -140,6 +140,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscIcons.load(this)
         profile = GardenProfile(assets.open(PROFILE).bufferedReader().readText())
         // A visit that ended in a crash is settled first, so nothing is delivered twice.
         journal.visitEnded(files.mark())

@@ -10,13 +10,19 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ButtonsAndOrderTest {
-    @Test fun buttonsGoByWhereTheyStand() {
-        assertTrue(Pad.of(null).usual && Pad.of("1,2").usual && Pad.of("96,96,99,100").usual)
-        val swapped = Pad().swapped(0, 1)
-        assertTrue(swapped.swapsAB && !swapped.swapsXY && !swapped.usual)
-        assertEquals("the right one sends A there", 1, swapped.place(96))
-        assertEquals(swapped.toString(), Pad.of(swapped.toString()).toString())
-        assertTrue(swapped.swapped(0, 1).usual)
+    @Test fun buttonsGoByTheirLetters() {
+        val a = 96; val b = 97; val x = 99; val y = 100
+        assertTrue(Pad.of(null).usual && Pad.of("1,2").usual && Pad.of("NINTENDO:96,96,99,100").usual)
+        // Below, right, left, above.
+        assertEquals(listOf(a, b, x, y), (0..3).map { at -> listOf(a, b, x, y).first { Pad.of(PadLayout.XBOX).place(it) == at } })
+        val nintendo = Pad.of(PadLayout.NINTENDO)
+        assertEquals(listOf(b, a, y, x), (0..3).map { at -> listOf(a, b, x, y).first { nintendo.place(it) == at } })
+        assertEquals(nintendo.toString(), Pad.of(nintendo.toString()).toString())
+        // One with A at the right that sends B there.
+        val other = Pad(PadLayout.NINTENDO, listOf(b, a, y, x))
+        assertEquals("it stands at the right", 1, other.place(b))
+        assertEquals("and is an A", a, other.fix(android.view.KeyEvent(0, b)).keyCode)
+        assertTrue(!other.usual && Pad.of(other.toString()).letter(b) == 0)
         assertFalse("a shoulder button", Pad.isRound(102))
     }
 

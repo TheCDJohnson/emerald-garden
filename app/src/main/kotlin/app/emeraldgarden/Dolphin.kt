@@ -2,7 +2,7 @@ package app.emeraldgarden
 
 import android.view.Surface
 
-/** Dolphin, through libgarden.so (garden/src/main/cpp/garden_jni.cpp). Loaded only in the garden's own process. */
+/** Dolphin, through libgarden.so (garden/src/main/cpp/garden_jni.cpp). The garden runs it in its own process. [DiscIcons] only reads files of the disc with it. */
 object Dolphin {
     /** Called once per video field on the emulated CPU's thread. */
     @Volatile var fieldListener: (() -> Unit)? = null
@@ -18,6 +18,8 @@ object Dolphin {
     @JvmStatic external fun init(userDir: String, sysDir: String, card: String, backend: String, wide: Boolean)
     /** "id revision title" for a disc Dolphin can read, else null. */
     @JvmStatic external fun setDisc(fd: Int): String?
+    /** The file with this [name] in the top folder of a disc, or its program with "". Null when it is not there. Not while a disc runs. */
+    @JvmStatic external fun discFile(fd: Int, name: String): ByteArray?
     @JvmStatic external fun setSurface(surface: Surface?)
     /** Boots the disc and runs it on this thread until [stop]. 0 after a stop, 1 when it did not boot. */
     @JvmStatic external fun run(): Int

@@ -36,3 +36,6 @@ __pycache__/
 /emerald-garden-*-windows.zip
 hs_err_pid*
 tools/sprites/out/
+
+# Access for the app itself, from ScreenScraper
+screenscraper.properties

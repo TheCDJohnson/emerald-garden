@@ -50,6 +50,8 @@
 #include "Core/Host.h"
 #include "Core/HotkeyManager.h"
 #include "Core/System.h"
+#include "DiscIO/DiscUtils.h"
+#include "DiscIO/Filesystem.h"
 #include "DiscIO/Volume.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/Touch/InputOverrider.h"
@@ -439,8 +441,7 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
     Touch::SetControlState(0, static_cast<Touch::ControlID>(i), 0);
 }
 
-// "GSNE8P 0 title" (id, revision, title) for a disc Dolphin can read, else null. The descriptor stays ours.
-JNIEXPORT jstring JNICALL FN(setDisc)(JNIEnv* env, jclass, jint fd)
+static std::unique_ptr<DiscIO::Volume> OpenDisc(JNIEnv* env, jint fd)
 {
   s_disc_fd = fd;
 #ifdef EG_DESKTOP
@@ -448,7 +449,50 @@ JNIEXPORT jstring JNICALL FN(setDisc)(JNIEnv* env, jclass, jint fd)
   jclass files = env->FindClass("android/os/ParcelFileDescriptor");
   DISC = JString(env, static_cast<jstring>(env->CallStaticObjectMethod(files, env->GetStaticMethodID(files, "path", "(I)Ljava/lang/String;"), fd)));
 #endif
-  const auto volume = DiscIO::CreateVolume(DISC);
+  return DiscIO::CreateVolume(DISC);
+}
+
+// The file with this name in the disc's top folder, in any capitals, or with "" its program. Null when it is not there.
+JNIEXPORT jbyteArray JNICALL FN(discFile)(JNIEnv* env, jclass, jint fd, jstring name)
+{
+  constexpr u64 MOST = 32 << 20;
+  const auto volume = OpenDisc(env, fd);
+  if (!volume)
+    return nullptr;
+  const std::string wanted = JString(env, name);
+  std::vector<u8> out;
+  if (wanted.empty())
+  {
+    const auto at = DiscIO::GetBootDOLOffset(*volume, DiscIO::PARTITION_NONE);
+    const auto size = at ? DiscIO::GetBootDOLSize(*volume, DiscIO::PARTITION_NONE, *at) : std::nullopt;
+    if (!size || *size == 0 || *size > MOST)
+      return nullptr;
+    out.resize(*size);
+    if (!volume->Read(*at, *size, out.data(), DiscIO::PARTITION_NONE))
+      return nullptr;
+  }
+  else
+  {
+    const DiscIO::FileSystem* const files = volume->GetFileSystem(DiscIO::PARTITION_NONE);
+    if (!files || !files->IsValid())
+      return nullptr;
+    const std::unique_ptr<DiscIO::FileInfo> file = files->FindFileInfo(wanted);
+    if (!file || file->IsDirectory() || file->GetSize() == 0 || file->GetSize() > MOST)
+      return nullptr;
+    out.resize(file->GetSize());
+    if (!volume->Read(file->GetOffset(), out.size(), out.data(), DiscIO::PARTITION_NONE))
+      return nullptr;
+  }
+  const jbyteArray array = env->NewByteArray(static_cast<jsize>(out.size()));
+  if (array)
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(out.size()), reinterpret_cast<const jbyte*>(out.data()));
+  return array;
+}
+
+// "GSNE8P 0 title" (id, revision, title) for a disc Dolphin can read, else null. The descriptor stays ours.
+JNIEXPORT jstring JNICALL FN(setDisc)(JNIEnv* env, jclass, jint fd)
+{
+  const auto volume = OpenDisc(env, fd);
   if (!volume)
     return nullptr;
   const std::string out = volume->GetGameID() + " " + std::to_string(volume->GetRevision().value_or(0)) + " " + volume->GetInternalName();

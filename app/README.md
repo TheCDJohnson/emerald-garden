@@ -23,7 +23,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - With one screen, your items lie in a bar along the bottom of the level. **Options** in the bottom right corner of the game opens what the second screen would show, and so do Select and Back on the device. With two screens, Select turns the second one to the options. A level waits meanwhile; the garden goes on. The D-pad or the stick moves through the menu, A chooses and locks items, and B goes back. **Resume**, Select, or B on its first page closes it.
 - On one screen, picking up a chao brings two cards over the game: its stats at the left, in place of the game's own box, and its life at the right.
-- If A and B, or X and Y, are the wrong way round on your controller: Settings > Input > **Test and swap buttons**. The setup guide has it too.
+- Tell the app which controller you have: Settings > Input > **Xbox or Nintendo buttons**. If the wrong button lights up there, tap **Learn buttons**. The setup guide has it too.
 - **Drops for your chao** under Settings > General makes most enemies drop what raises one trait: swim, fly, run or power.
 - With two screens, the D-pad moves through the bottom screen in the Chao Garden. A chooses and B goes back there. Move the left stick, and A and B are for Sonic again.
 - **Touch controls** puts buttons on the game: a D-pad and Jump in a level, a stick, A, B, X, Y and the camera (drag on a free place) in the garden. It is off at first. Switch it in the setup guide, under Settings, or in the options of a level or the garden.

@@ -13,6 +13,7 @@ public class ScrollView extends FrameLayout {
     public void setFillViewport(boolean on) { fill = on; requestLayout(); }
     public boolean isFillViewport() { return fill; }
     public void setVerticalScrollBarEnabled(boolean on) { }
+    public boolean isVerticalScrollBarEnabled() { return false; }
     public void setOverScrollMode(int m) { }
     @Override protected void measureChildWithMargins(View v, int w, int usedW, int h, int usedH) {
         MarginLayoutParams p = (MarginLayoutParams) v.getLayoutParams();
@@ -83,13 +84,5 @@ public class ScrollView extends FrameLayout {
         if (e.getAction() != MotionEvent.ACTION_SCROLL || range() == 0) return super.onGenericMotionEvent(e);
         smoothScrollBy(0, Math.round(-e.getAxisValue(MotionEvent.AXIS_VSCROLL) * getHeight() / 6f));
         return true;
-    }
-    @Override protected void dispatchDraw(Canvas c) {
-        super.dispatchDraw(c);
-        int range = range(), h = getHeight();
-        if (range == 0) return;
-        Paint p = new Paint(1); p.setColor(0x66FFFFFF);
-        float long_ = (float) h * h / (h + range), y = getScrollY() + (h - long_) * getScrollY() / range;
-        c.drawRect(getWidth() - 9, y, getWidth() - 3, y + long_, p);
     }
 }

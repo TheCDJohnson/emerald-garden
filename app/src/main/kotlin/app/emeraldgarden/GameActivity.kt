@@ -73,6 +73,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscIcons.load(this)
         config = App.config(assets)
         emblems = journal.emblems
         games = App.games(this)

@@ -128,7 +128,7 @@ class HomeActivity : Activity() {
     /** All games the app can play, and the levels of the one that is [open]. */
     private lateinit var cards: List<GameCard>
     private var sorted = emptyList<GameCard>()
-    private lateinit var shelves: LinearLayout
+    private lateinit var row: CardRow
     private lateinit var shelfText: TextView
     private lateinit var shelfNote: View
     private lateinit var levels: LinearLayout
@@ -142,6 +142,10 @@ class HomeActivity : Activity() {
     private lateinit var sonicList: GameList
     private lateinit var discText: TextView
     private lateinit var saveText: TextView
+    private val covers by lazy { Covers(this) }
+    private lateinit var artText: TextView
+    /** Where the page about the box art was opened from. */
+    private var artFrom = Page.GENERAL
     private lateinit var backupText: TextView
     /** What became of the last backup, and when the player was told that a restored one replaces their progress. */
     private var backupSays: String? = null
@@ -188,10 +192,11 @@ class HomeActivity : Activity() {
     /** The group of settings that was open last. */
     private var bucket = Page.GAMES
 
-    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), ACTS(Ui.blue), SETTINGS(Ui.purple), GAMES(Ui.green), GENERAL(Ui.red), GRAPHICS(Ui.blue), INPUT(Ui.purple), HELP(Ui.sun), ABOUT(TEAL), PAD(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue), UPDATE(Ui.green) }
+    private enum class Page(val color: Int) { HOME(Ui.sun), LEVELS(Ui.blue), ACTS(Ui.blue), SETTINGS(Ui.purple), GAMES(Ui.green), GENERAL(Ui.red), GRAPHICS(Ui.blue), INPUT(Ui.purple), ART(Ui.red), HELP(Ui.sun), ABOUT(TEAL), PAD(Ui.purple), SETUP(Ui.green), CREDITS(Ui.blue), LICENSE(Ui.blue), UPDATE(Ui.green) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscIcons.load(this)
         play = Tile(this, R.drawable.shuffle, "Random level", Ui.red) { if (games.isNotEmpty()) leave(it) { App.play(this) } else setUp(it) }
         pick = Tile(this, R.drawable.levels, "Level select", Ui.blue) { go(Page.LEVELS, it) }
         visit = Tile(this, R.drawable.sprout, "Chao Garden", Ui.green, half = true) { if (App.disc(this) != null) leave(it) { App.garden(this) } else setUp(it) }
@@ -305,10 +310,12 @@ class HomeActivity : Activity() {
         slabs[Part.SAVE] = box("SA2B save", saveText, choose("Choose save files", Part.SAVE))
         slabs[Part.BACKUP] = box("Backup", backupText, gray(Ui.button(this, "Back up") { makeBackup() }, choose("Restore", Part.BACKUP)))
         val gamesPage = group("Games", *listOf(Part.GAMES, Part.DISC, Part.SAVE, Part.BACKUP).map(slabs::getValue).toTypedArray())
+        artText = says("")
         val generalPage = group("General",
             box("Menu music", says("The tune in the menus of the app. The games keep their own sound."), options(tunes)),
             box("Cheats", says("Unlock all levels: play any level from the level select. A level still counts as cleared only once you clear it."), options(unlocks)),
-            box("Drops for your chao", says("Pick a trait to raise, and most enemies drop the animals and chaos drives for it. Any keeps everything equally likely. It counts from the next level on."), options(focuses)))
+            box("Drops for your chao", says("Pick a trait to raise, and most enemies drop the animals and chaos drives for it. Any keeps everything equally likely. It counts from the next level on."), options(focuses)),
+            box("Game art", artText, gray(Ui.button(this, "Link IGDB or ScreenScraper") { artFrom = Page.GENERAL; go(Page.ART) })))
         fun list(name: String, says: View, vararg lines: View) = Ui.slab(this, Ui.accent) {
             below(Ui.text(context, name, 17f, Ui.accent, true), 0)
             lines.forEachIndexed { i, line -> below(line, if (i == 0) 6 else 3) }
@@ -328,7 +335,7 @@ class HomeActivity : Activity() {
         }
         val inputPage = group("Input",
             if (Platform.COMPUTER) box("Keyboard", says(Platform.KEYS), null) else box("Touch controls", says("Buttons on the screen, over the Sonic games and the Chao Garden. In the garden, drag on a free place to turn the camera."), options(touches)),
-            box("Controller", says("Works by itself, ${if (Platform.COMPUTER) "as soon as you connect it" else "built in or connected"}. Select opens the options in a level and in the garden. ${if (Platform.COMPUTER) "There" else "With one screen"}, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), gray(Ui.button(this, "Test and swap buttons") { go(Page.PAD) })))
+            box("Controller", says("Works by itself, ${if (Platform.COMPUTER) "as soon as you connect it" else "built in or connected"}. Select opens the options in a level and in the garden. ${if (Platform.COMPUTER) "There" else "With one screen"}, the D-pad moves through them, A chooses and B goes back. In the garden, the right stick turns the camera."), gray(Ui.button(this, "Xbox or Nintendo buttons") { go(Page.PAD) })))
         shareBox = box("Share results", says("Sends the report of your last level or garden visit to another app, for example a chat."), gray(shareSonic, shareGarden))
         val helpPage = group("Help",
             box("Setup guide", says("Goes through ${if (Platform.COMPUTER) "" else "your screen, "}the controls and your files, one step at a time."), gray(Ui.button(this, "Open the guide") { setup.start(); go(Page.SETUP) })),
@@ -356,12 +363,12 @@ class HomeActivity : Activity() {
             newer?.let { prefs.edit().putString("skipped", it.version).apply() }
             go(Page.HOME)
         }
-        setup = SetupPage(this, ::pick, ::shape, { App.touch(this, it); refresh() }, { SecondScreen.wanted(this) == null }, tests[1], { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
+        setup = SetupPage(this, ::pick, ::shape, { App.touch(this, it); refresh() }, { SecondScreen.wanted(this) == null }, tests[1], { artFrom = Page.SETUP; go(Page.ART) }, { setupDone(); leave(setup) { App.play(this) } }, { setupDone(); go(Page.HOME) })
         val padPage = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             below(title("Controller", to = Page.INPUT), 0)
             below(tests[0], 8)
-            below(Ui.slab(context) { below(says("The app goes by where a button stands, not by the letter on it: the lower one jumps and chooses, the right one goes back. On this page the right one only lights up."), 0) }, 8)
+            below(Ui.slab(context) { below(says("The app goes by the letters: A jumps and chooses, and B goes back. On this page B only lights up."), 0) }, 8)
         }
         val credits = CreditsPage(this, title("Credits and licenses", to = Page.ABOUT), { visit(SOURCE) }) { credit ->
             licenseTitle.text = credit.name
@@ -384,12 +391,13 @@ class HomeActivity : Activity() {
                 below(licenseText, 6)
             }, 8)
         }
+        val art = ArtPage(this, title("Game art") { artFrom }, covers, ::visit, { task -> thread { task() } }) { if (!isDestroyed) { dress(); refresh() } }
         backdrop = Backdrop(this, App.runner(this).color)
         wipe = Wipe(this)
         zoom = Zoom(this)
         pages = mapOf(Page.HOME to sheet(home, 1100), Page.LEVELS to sheet(shelf, 1100), Page.ACTS to sheet(levels, 1100), Page.PAD to sheet(padPage, 760), Page.SETTINGS to sheet(overview, 1100),
             *listOf(Page.GAMES to gamesPage, Page.GENERAL to generalPage, Page.GRAPHICS to graphicsPage, Page.INPUT to inputPage, Page.HELP to helpPage, Page.ABOUT to aboutPage).map { (to, view) -> to to sheet(view, if (Ui.wide(this) || to != Page.GRAPHICS) 1100 else 560) }.toTypedArray(),
-            Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760), Page.UPDATE to sheet(update, 680))
+            Page.SETUP to sheet(setup, 620), Page.CREDITS to sheet(credits, 1100), Page.LICENSE to sheet(license, 760), Page.UPDATE to sheet(update, 680), Page.ART to sheet(art, 760))
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Ui.background)
             addView(backdrop)
@@ -401,9 +409,11 @@ class HomeActivity : Activity() {
                 insets
             }
         })
-        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") && it != Page.UPDATE && it != Page.ACTS } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
+        show(Page.entries.firstOrNull { it.name == savedInstanceState?.getString("page") && it != Page.UPDATE && it != Page.ART && it != Page.ACTS } ?: if (App.hasGame(this) || prefs.getBoolean("setupDone", false)) Page.HOME else Page.SETUP)
         refresh()
         if (App.hasGame(this)) work(Part.GAMES, "Could not read the saved games.") { games = App.games(this) }
+        dress()
+        readDisc()
         if (!Updates.looked) lookForUpdate(asked = false)
     }
 
@@ -523,7 +533,7 @@ class HomeActivity : Activity() {
         }
     }
 
-    /** The buttons by where they stand, as in the games. While one of the [tests] is there, it sees them first. */
+    /** The buttons by the letters on them, as in the games. While one of the [tests] is there, it sees them first. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (tests.firstOrNull { it.isShown }?.key(event) == true) return true
         val fixed = pad.fix(event)
@@ -557,7 +567,7 @@ class HomeActivity : Activity() {
     }
 
     /** [content] in the middle, at most [most] dp wide, scrolling when it is too tall. */
-    private fun sheet(content: View, most: Int) = ScrollView(this).apply {
+    private fun sheet(content: View, most: Int) = Scroller(this).apply {
         isFillViewport = true
         defaultFocusHighlightEnabled = false
         clipChildren = false
@@ -605,11 +615,12 @@ class HomeActivity : Activity() {
         visit(bug.address)
     }
 
-    private fun title(text: String, vararg last: View, to: Page = Page.HOME) = Ui.slab(this, if (text == "General") Ui.accent else Ui.red) {
+    private fun title(text: String, vararg last: View, to: Page = Page.HOME) = title(text, *last) { to }
+    private fun title(text: String, vararg last: View, to: () -> Page) = Ui.slab(this, if (text == "General") Ui.accent else Ui.red) {
         setPadding(Ui.dp(context, 12), Ui.dp(context, 4), Ui.dp(context, 12), Ui.dp(context, 4))
         below(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(Ui.button(context, "Back") { go(to) }.apply { Ui.paint(this, Ui.card) })
+            addView(Ui.button(context, "Back") { go(to()) }.apply { Ui.paint(this, Ui.card) })
             addView(Ui.spread(context, Ui.text(context, text, 23f, Ui.ink, true), *last), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 14) })
         }, 0)
     }
@@ -620,7 +631,7 @@ class HomeActivity : Activity() {
         pages.forEach { (p, view) -> view.visibility = if (p == to) View.VISIBLE else View.GONE }
         // For players who use the pad here. A touch screen shows no selection.
         if (to in buckets) bucket = to
-        if (to == Page.HOME) play.requestFocus() else if (to == Page.LEVELS) (cards.firstOrNull { it.title == open?.profile?.title } ?: cards.firstOrNull { it.here } ?: cards.first()).requestFocus() else if (to == Page.SETTINGS) buckets.getValue(bucket).requestFocus() else pages.getValue(to).requestFocus()
+        if (to == Page.HOME) play.requestFocus() else if (to == Page.LEVELS) (cards.firstOrNull { it.title == open?.profile?.title } ?: cards.firstOrNull { it.here } ?: cards.first()).let { row.show(it); it.requestFocus() } else if (to == Page.SETTINGS) buckets.getValue(bucket).requestFocus() else pages.getValue(to).requestFocus()
     }
 
     @Deprecated("Deprecated in Java")
@@ -630,6 +641,7 @@ class HomeActivity : Activity() {
         Page.CREDITS -> go(Page.ABOUT)
         Page.ACTS -> go(Page.LEVELS)
         Page.PAD -> go(Page.INPUT)
+        Page.ART -> go(artFrom)
         in buckets -> go(Page.SETTINGS)
         Page.LICENSE -> go(Page.CREDITS)
         else -> go(Page.HOME)
@@ -659,16 +671,15 @@ class HomeActivity : Activity() {
 
     private fun setupDone() = prefs.edit().putBoolean("setupDone", true).apply()
 
-    /** The first page of the level select: a card for every game the app can play. */
+    /** The first page of the level select: every game the app can play, side by side. */
     private fun shelf() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         below(title("Choose a game"), 0)
-        val colors = App.colors(assets)
-        cards = lineup.mapIndexed { i, name -> GameCard(context, name, Landscape(colors.getValue(name), i, true), Landscape(colors.getValue(name), i, false), ::chooseGame) }
+        cards = lineup.map { GameCard(context, it, ::chooseGame) }
         shelfText = Ui.text(context, "", 14f, Ui.dim)
         shelfNote = Ui.slab(context) { below(shelfText, 0) }.also { below(it, 8) }
-        shelves = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
-        below(shelves, 0)
+        row = CardRow(context)
+        addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 8) })
         clipChildren = false
     }
 
@@ -677,17 +688,29 @@ class HomeActivity : Activity() {
         val now = cards.sortedBy { !it.here }
         if (now == sorted) return
         val focused = now.firstOrNull { it.isFocused }
-        sorted.forEach { (it.parent as? ViewGroup)?.removeView(it) }
-        shelves.removeAllViews()
+        row.removeAllViews()
         sorted = now
-        val across = if (resources.displayMetrics.run { widthPixels / density } >= 600) 3 else 2
-        now.chunked(across).forEach { line ->
-            shelves.addView(LinearLayout(this).apply {
-                clipChildren = false
-                (line + List(across - line.size) { Space(context) }).forEachIndexed { i, v -> addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) marginStart = Ui.dp(context, 8) }) }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 104)).apply { topMargin = Ui.dp(this@HomeActivity, 8) })
-        }
+        now.forEach(row::addView)
         focused?.requestFocus()
+    }
+
+    /** Puts the box art on the cards that have some. */
+    private fun dress() = thread {
+        val all = cards.map { it to covers.picture(GameInfo.of(it.title)) }
+        runOnUiThread { for ((card, cover) in all) { card.art.cover = cover; card.picture.invalidate() } }
+    }
+
+    private var reads = false
+    /** Gets the icons of the animals and chaos drives from the player's disc, once. */
+    private fun readDisc() {
+        if (reads || !DiscIcons.wanted(this)) return
+        reads = true
+        refresh()
+        val app = applicationContext
+        thread {
+            DiscIcons.fetch(app)
+            runOnUiThread { reads = false; DiscIcons.load(app); if (!isDestroyed) refresh() }
+        }
     }
 
     private fun showShelf(cleared: Set<String>) {
@@ -706,9 +729,9 @@ class HomeActivity : Activity() {
         }
         sortCards()
         val problem = problems[Part.GAMES]
-        shelfText.text = if (reading == Part.GAMES) "Reading" else problem ?: "Clear a level to play it here whenever you like. The gray games are not added yet. Choose one to add your own copy."
+        shelfText.text = if (reading == Part.GAMES) "Reading" else problem ?: ""
         shelfText.setTextColor(if (problem != null) Ui.warn else Ui.dim)
-        shelfNote.visibility = if (problem == null && reading != Part.GAMES && missingGames().isEmpty()) View.GONE else View.VISIBLE
+        shelfNote.visibility = if (problem == null && reading != Part.GAMES) View.GONE else View.VISIBLE
     }
 
     private fun chooseGame(card: GameCard) {
@@ -838,7 +861,7 @@ class HomeActivity : Activity() {
                 contentResolver.openInputStream(uri)!!.use { Disc.problem(it, name(uri), discId) }?.let { throw IllegalArgumentException(it) }
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 prefs.edit().putString("disc", uri.toString()).putString("discName", name(uri)).apply()
-                runOnUiThread { shine(listOf(DISC)) }
+                runOnUiThread { shine(listOf(DISC)); readDisc() }
             }
             Part.SAVE -> work(part, "Could not read those files.") {
                 val files = uris.map { SaveFile(name(it), readSave(it)) }
@@ -904,7 +927,7 @@ class HomeActivity : Activity() {
         override fun run() {
             if (isDestroyed) return
             if (android.os.SystemClock.uptimeMillis() > shineEnd) { shining.clear(); refresh(); return }
-            sonicList.again(); cards.forEach(View::invalidate); discText.invalidate(); setup.again()
+            sonicList.again(); cards.forEach { it.invalidate() }; discText.invalidate(); setup.again()
             heading.postOnAnimation(this)
         }
     }
@@ -951,7 +974,7 @@ class HomeActivity : Activity() {
         showShelf(cleared)
         val states = mapOf(
             Part.GAMES to state(Part.GAMES, ready, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
-            Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC)) else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
+            Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC), if (reads) "\nReading its item icons" else if (DiscIcons.ready) "\nAnimals and chaos drives show the icons from this disc." else DiscIcons.problem(this)?.let { "\nThe app keeps its drawn icons: $it." } ?: "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()?.lines()?.let { (if (it.size == 1) it[0] else "${it.size} save files") + " \u2713" }
             ?: "None yet. ${Platform.SAVES} The app works on copies."),
             Part.BACKUP to state(Part.BACKUP, backupSays != null, backupSays ?: "Your chao, progress and settings in one file, for a new device or a new version of the app. Your games and disc are not in it."),
@@ -963,7 +986,8 @@ class HomeActivity : Activity() {
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else Ui.accent, shadow = false)
         }
         sonicList.show(here().let { now -> lineup.map { GameLine(if (it in now) android.text.TextUtils.concat(it, mark(it)) else it, it in now) } }, MISSING)
-        setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this))
+        setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this), covers.count() > 0)
+        artText.text = covers.linked?.let { "Linked with ${it.label}. ${covers.count()} of ${GameInfo.entries.size} games have their official box art." } ?: "Puts the official box art on your game cards. Link a free account of your own, and the app gets the art from there."
         pixels.forEach { (on, view) -> Ui.pick(view, on == App.sharp(this)) }
         touches.forEach { (on, view) -> Ui.choose(view, on == App.touch(this)) }
         stage.show()
@@ -979,7 +1003,7 @@ class HomeActivity : Activity() {
         settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
         val files = listOfNotNull(if (ready) "${here().size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
         val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
-        for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music, cheats, drops",
+        for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music, cheats, game art",
             Page.GRAPHICS to if (Platform.COMPUTER) "Picture, FPS" else "Screens, picture, FPS",
             Page.INPUT to if (Platform.COMPUTER) "Keyboard, controller" else "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         if (page == Page.HOME) backdrop.turnTo(runner.color)

@@ -70,7 +70,7 @@ class ScreensTest {
         if (v.hasOnClickListeners() && v.resources.displayMetrics.density.let { v.height < 47 * it || v.width < 47 * it || it < size.density * 0.7f }) problems += "too small to tap: $what ${v.width}x${v.height}"
         // Everything to press leans, and Android adds no upright box when a gamepad selects it.
         if (v.hasOnClickListeners() && (v.background !is Slab && v !is GameCard || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
-        if (v.hasOnClickListeners() && generateSequence(v.parent) { it.parent }.none { it is android.widget.ScrollView } &&
+        if (v.hasOnClickListeners() && generateSequence(v.parent) { it.parent }.none { it is android.widget.ScrollView || it is CardRow } &&
             (at[0] < 0 || at[1] < 0 || at[0] + v.width > size.width || at[1] + v.height > size.height)) problems += "off the screen: $what"
         if (v is TextView && v.hasOnClickListeners() && (0 until (v.layout?.lineCount ?: 1) - 1).any { v.text[v.layout.getLineEnd(it) - 1] != ' ' }) problems += "splits a word: $what"
         if (v is TextView && v.text.isNotEmpty()) {
@@ -78,7 +78,8 @@ class ScreensTest {
             if (l == null || l.height > v.height - v.paddingTop - v.paddingBottom + 1) problems += "cut off: $what"
             else if ((0 until l.lineCount).any { l.getLineMax(it) > l.width + 1 }) problems += "too wide: $what"
         }
-        if (at[0] < 0 || at[0] + v.width > size.width) problems += "past the edge: $what"
+        // The games lie in a row that goes on to the side.
+        if ((at[0] < 0 || at[0] + v.width > size.width) && generateSequence(v.parent) { it.parent }.none { it is CardRow }) problems += "past the edge: $what"
         if (v is ViewGroup) for (i in 0 until v.childCount) inspect(v.getChildAt(i), size, problems)
     }
 
@@ -606,6 +607,37 @@ class ScreensTest {
         }
     }
 
+    /** All games as their cards show them, with and without the game. */
+    @Test fun gameArt() = screen(sizes.first { it.name == "16x9" }, "game-art") { c ->
+        object : View(c) {
+            override fun onDraw(canvas: android.graphics.Canvas) = GameInfo.entries.forEachIndexed { i, game ->
+                for (here in listOf(true, false)) (width / 7f).let { u -> val x = i % 5; val y = i / 5 + if (here) 0 else 2; GameArt(game).draw(canvas, android.graphics.RectF(x * u * 1.05f, y * u * 0.97f, x * u * 1.05f + u * 0.95f, y * u * 0.97f + u * 0.95f), here) }
+            }
+        }
+    }
+
+    /** A controller goes through all games, and the row goes along until the last one is in sight. */
+    @Test fun rowGoesAlong() = sizes.forEach { size ->
+        org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(false)
+        lateinit var row: CardRow
+        screen(size, "home-games-row") { c ->
+            row = CardRow(c).apply { for (g in GameInfo.entries) addView(GameCard(c, g.title) {}.apply { show(true, "0 of 9 levels cleared", 0f, "") }) }
+            c.setContentView(row)
+            val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+            row.measure(exact(size.width), exact(size.height)); row.layout(0, 0, size.width, size.height)
+            row.getChildAt(0).requestFocus()
+            for (i in 1 until row.childCount) {
+                val next = row.getChildAt(i - 1).focusSearch(View.FOCUS_RIGHT)
+                assertEquals("after ${i - 1}", row.getChildAt(i), next)
+                next.requestFocus()
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+                assertTrue("$i is in sight: at ${next.left}..${next.right}, scrolled ${row.scrollX}, ${row.width} wide, touch ${row.isInTouchMode}, asks for a layout ${row.isLayoutRequested}, moving ${Ui.moving}", next.right - row.scrollX <= row.width && next.left >= row.scrollX)
+            }
+            row
+        }
+        org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(true)
+    }
+
     @Test fun home() = sizes.forEach { size ->
         RuntimeEnvironment.setQualifiers("w${(size.width / size.density).toInt()}dp-h${(size.height / size.density).toInt()}dp-${(size.density * 160).toInt()}dpi")
         // The smallest file the app takes for Sonic 2. There is no game in it.
@@ -660,7 +692,7 @@ class ScreensTest {
             assertFalse(App.touch(app))
             press(home.window.decorView, "Next"); check(home, size, "setup-games", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
-        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Next"); press(home.window.decorView, "Next"); press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        page("setup-disc", "Start") {}.let { home -> press(home.window.decorView, "Next"); press(home.window.decorView, "Next"); press(home.window.decorView, "Skip for now"); check(home, size, "setup-art", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)); press(home.window.decorView, "Skip for now"); check(home, size, "setup-disc", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-save", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Skip for now"); check(home, size, "setup-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
             press(home.window.decorView, "Main menu") }
@@ -691,19 +723,22 @@ class ScreensTest {
             @Suppress("DEPRECATION") home.onBackPressed(); settle()
             assertTrue(find(home, "Guide, bug report") == null && find(home, "Level select") != null)
         }
-        page("settings-pad", "Settings > Input > Test and swap buttons") {}.let { home ->
+        page("settings-pad", "Settings > Input > Xbox or Nintendo buttons") {}.let { home ->
             fun send(code: Int) = listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { home.dispatchKeyEvent(android.view.KeyEvent(it, code)) }
-            press2(home, "Detect buttons")
-            for (code in listOf(97, 96, 99)) send(code)
+            press2(home, "Nintendo")
+            assertEquals(PadLayout.NINTENDO, App.pad(app).layout)
+            send(96)
+            check(home, size, "settings-pad-nintendo", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press2(home, "Learn buttons")
+            for (code in listOf(97, 96, 100)) send(code)
             check(home, size, "settings-pad-asks", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
-            send(99); send(100)
-            assertTrue("A and B were swapped", App.pad(app).run { swapsAB && !swapsXY })
-            check(home, size, "settings-pad-done", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
-            press2(home, "Swap A/B")
-            assertTrue(App.pad(app).usual)
-            press2(home, "Swap X/Y"); assertTrue(App.pad(app).swapsXY)
+            send(100); send(99)
+            assertTrue("A and B, X and Y were the other way round", App.pad(app).run { letter(97) == 0 && letter(99) == 3 && layout == PadLayout.NINTENDO })
+            press2(home, "Xbox")
+            assertTrue(App.pad(app).usual && App.pad(app).layout == PadLayout.XBOX)
         }
-        App.prefs(app).edit().remove("pad").commit()
+        page("settings-art", "Settings > General > Link IGDB or ScreenScraper") {}
+        App.prefs(app).edit().remove("controller").commit()
         for (group in listOf("Games", "General", "Graphics", "Input", "Help", "About")) page("settings-${group.lowercase()}", "Settings > $group") {}
         page("credits", "Settings > About") {}.let { home ->
             press(home.window.decorView, "Credits and licenses")

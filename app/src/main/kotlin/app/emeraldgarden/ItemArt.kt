@@ -7,7 +7,7 @@ import android.graphics.Path
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.ItemType
 
-/** Draws the animals and items from [Sprite]. Nothing comes from the game's files. */
+/** Draws the animals and items: the animals and chaos drives as on the player's disc once [DiscIcons] has read it, and everything else from [Sprite]. */
 object ItemArt {
     /** The crystals, and the bars of the stats they raise. */
     private val crystals = mapOf("green" to 0xFF18C456, "yellow" to 0xFFF5B400, "purple" to 0xFF9250F2, "red" to 0xFFF03434)
@@ -20,9 +20,13 @@ object ItemArt {
     fun color(stat: ChaoStat) = (statCrystals[stat]?.let(crystals::getValue) ?: STAMINA).toInt()
 
     /** The sign of a stat: the crystal that raises it. No crystal raises stamina, so that has a heart. */
-    fun stat(c: Canvas, stat: ChaoStat, x: Float, y: Float, size: Float) = Sprite.of("crystal:" + (statCrystals[stat] ?: "stamina"))!!.draw(c, x, y, size * 1.1f)
+    fun stat(c: Canvas, stat: ChaoStat, x: Float, y: Float, size: Float) {
+        val crystal = statCrystals[stat]
+        if (crystal != null && DiscIcons.draw(c, Item(ItemType.CRYSTAL, crystal), x, y, size * 1.12f)) return
+        Sprite.of("crystal:" + (crystal ?: "stamina"))!!.draw(c, x, y, size * 1.1f)
+    }
 
-    fun draw(c: Canvas, item: Item, x: Float, y: Float, size: Float) = picture(item)?.draw(c, x, y, size * 1.1f) ?: Unit
+    fun draw(c: Canvas, item: Item, x: Float, y: Float, size: Float) { if (!DiscIcons.draw(c, item, x, y, size * 1.12f)) picture(item)?.draw(c, x, y, size * 1.1f) }
 
     fun ring(c: Canvas, x: Float, y: Float, r: Float) = Picture.of("sign:ring")!!.draw(c, x, y, r * 2)
 

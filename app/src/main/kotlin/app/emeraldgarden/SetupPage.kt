@@ -21,14 +21,15 @@ class ShapeState(val fits: Boolean, val chosen: Boolean)
 
 /** Takes a new player through adding their files, one step at a time. Every step can wait. */
 @SuppressLint("ViewConstructor")
-class SetupPage(context: Context, private val choose: (Part) -> Unit, private val shape: (Boolean) -> Unit, private val touch: (Boolean) -> Unit, private val oneScreen: () -> Boolean, private val test: PadTest, private val play: () -> Unit, private val close: () -> Unit) : LinearLayout(context) {
-    private class Step(val title: String, val part: Part?, val says: String, val button: String = "", val shape: Boolean = false, val touch: Boolean = false, val buttons: Boolean = false)
+class SetupPage(context: Context, private val choose: (Part) -> Unit, private val shape: (Boolean) -> Unit, private val touch: (Boolean) -> Unit, private val oneScreen: () -> Boolean, private val test: PadTest, private val art: () -> Unit, private val play: () -> Unit, private val close: () -> Unit) : LinearLayout(context) {
+    private class Step(val title: String, val part: Part?, val says: String, val button: String = "", val shape: Boolean = false, val touch: Boolean = false, val buttons: Boolean = false, val art: Boolean = false)
     private val steps = listOfNotNull(
         Step("Welcome", Part.BACKUP, "$TWO Then take it all to the Chao Garden.\n\nThe app comes without any games. You add your own copies, and they never leave this device.", "Restore a backup"),
         // A window has any shape, and Automatic follows it.
         if (Platform.COMPUTER) null else Step("Your screen", null, "", shape = true),
         if (Platform.COMPUTER) Step("Controls", null, "A controller works as soon as you connect it. With a keyboard:\n\n" + Platform.KEYS, buttons = true) else Step("Controls", null, "How do you want to play? Touch controls put a D-pad and buttons on the game itself. Most handhelds do not need them.\n\nYou can switch at any time, also in the middle of a level or in the garden.", touch = true, buttons = true),
         Step("Sonic games", Part.GAMES, "Choose the games you own: Genesis games as .md, .gen or .bin files, the USA versions of Sonic Advance as .gba, also in a ZIP, and Sonic CD (USA) as a .chd. One is enough to start, and you can choose several at once.", "Add game file"),
+        Step("Game art", null, ART, "Link an account", art = true),
         Step("Chao Garden", Part.DISC, "Choose your copy of Sonic Adventure 2: Battle, the USA version for the GameCube. The app reads the disc where it is, so leave the file in its place.\n\nWithout it you can still play, and everything you catch waits for you.", "Choose disc file"),
         Step("Your chao", Part.SAVE, "Do you already have chao? Then bring them along in your SA2B save.\n\nNo save? Skip this. The app makes a new one for you on your first visit.", "Choose save files"),
         Step("All set", null, ""),
@@ -41,9 +42,10 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
     private val says = Ui.text(context, "", 16f, Ui.ink)
     private val found = Ui.text(context, "", 16f, Ui.dim)
     private val foundSlab = Ui.slab(context, Ui.accent) { below(found, 0) }
-    private val pick = Ui.button(context, "") { steps[at].part?.let(choose) }
+    private val pick = Ui.button(context, "") { steps[at].run { if (art) this@SetupPage.art() else part?.let(choose) } }
     private val shapes = listOf(true, false).map { wide -> wide to PickCard(context, if (wide) "16:9" else "4:3", LittlePicture(context, if (wide) LittlePicture.Kind.WIDE else LittlePicture.Kind.CLASSIC)) { shape(wide) } }
     private var touching = false
+    private var hasArt = false
     private val ways = listOf(false, true).map { on -> on to PickCard(context, if (on) "Touch" else "Buttons", LittlePicture(context, if (on) LittlePicture.Kind.TOUCH else LittlePicture.Kind.BUTTONS)) { touch(on) } }
     private val wayRow = Ui.row(context, *ways.map { it.second }.toTypedArray())
     private val shapeRow = Ui.row(context, *shapes.map { it.second }.toTypedArray())
@@ -79,7 +81,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         next.requestFocus()
     }
 
-    fun show(states: Map<Part, PartState>, picture: ShapeState, touching: Boolean) { this.states = states; this.touching = touching; this.picture = picture; show() }
+    fun show(states: Map<Part, PartState>, picture: ShapeState, touching: Boolean, hasArt: Boolean) { this.hasArt = hasArt; this.states = states; this.touching = touching; this.picture = picture; show() }
 
     /** The back button of the device. False when there is no step before this one. */
     fun back(): Boolean = (at > 0).also { if (it) go(at - 1) }
@@ -91,7 +93,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         title.text = step.title
         count.text = "${at + 1} / ${steps.size}"
         count.gravity = Gravity.END
-        says.text = Ui.checks(if (last) summary() else if (step.shape) shapeText() else if (at == 0 && oneScreen()) step.says.replace(TWO, ONE) else step.says)
+        says.text = Ui.checks(if (last) summary() else if (step.shape) shapeText() else if (at == 0 && oneScreen()) step.says.replace(TWO, ONE) else if (step.art && hasArt) "$ART\n\n\u2713  Your account is linked." else step.says)
         shapeRow.visibility = if (step.shape) VISIBLE else GONE
         for ((wide, card) in shapes) card.show(wide == picture.chosen, if (wide == picture.fits) "Fits your screen" else if (wide) "Wider view" else "Classic view")
         wayRow.visibility = if (step.touch) VISIBLE else GONE
@@ -102,7 +104,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         found.contentDescription = state?.said
         foundSlab.background = Slab(context, Ui.background, if (state?.ready == true) Ui.safe else Ui.accent, shadow = false)
         found.setTextColor(if (state?.wrong == true) Ui.warn else if (state?.ready == true) Ui.safe else Ui.dim)
-        pick.visibility = if (step.part != null) VISIBLE else GONE
+        pick.visibility = if (step.part != null || step.art) VISIBLE else GONE
         pick.text = step.button
         pick.isEnabled = state?.busy != true
         next.isEnabled = state?.busy != true
@@ -110,6 +112,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         next.text = when {
             at == 0 -> "Start"
             last -> if (states[Part.GAMES]?.ready == true) "Play" else "Main menu"
+            step.art && !hasArt -> "Skip for now"
             step.part == null || state?.ready == true -> "Next"
             else -> "Skip for now"
         }
@@ -125,6 +128,7 @@ class SetupPage(context: Context, private val choose: (Part) -> Unit, private va
         " You can add or change your files at any time under Settings."
 
     private companion object {
+        const val ART = "Do you want the official box art on your game cards? Link a free account of your own with IGDB, or with ScreenScraper once that is open for this app, and the app gets the art from there.\n\nWithout it, every game has a drawing in the colors of its box. You can do this later under Settings, General, Game art."
         const val TWO = "Play Sonic on one screen and catch what the badniks drop on the other."
         const val ONE = "Play Sonic and catch what the badniks drop."
     }

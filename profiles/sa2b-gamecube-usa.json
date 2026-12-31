@@ -143,6 +143,11 @@
       "EC4300B2 00000000"
     ]
   },
+  "icons": {
+    "status": "UNVERIFIED with a real disc: the file's name and the table that gives each kind its picture come from the decompilation (AL_PANEL, stockItemTextureIds). The app checks both and keeps its own drawings when they do not fit",
+    "file": "AL_PANEL.PRS",
+    "table": "0x80173FD0"
+  },
   "kinds": {
     "animal:penguin": 0, "animal:seal": 1, "animal:otter": 2, "animal:rabbit": 3, "animal:cheetah": 4, "animal:warthog": 5, "animal:bear": 6,
     "animal:tiger": 7, "animal:gorilla": 8, "animal:peacock": 9, "animal:parrot": 10, "animal:condor": 11, "animal:skunk": 12, "animal:sheep": 13,

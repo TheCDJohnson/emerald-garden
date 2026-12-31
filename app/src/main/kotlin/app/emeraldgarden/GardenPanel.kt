@@ -152,7 +152,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         }
         details.apply {
             below(Ui.slab(context, Ui.red) { below(speed, 0); below(saved, 2) }, 0)
-            addView(Ui.slab(context) { addView(ScrollView(context).apply { addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; below(items, 0); below(events, 8) }) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
+            addView(Ui.slab(context) { addView(Scroller(context).apply { addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; below(items, 0); below(events, 8) }) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = gap })
             below(Ui.row(context, Ui.button(context, "Back", true) { turn(settings) }, Ui.button(context, "Share results", onClick = actions::shareResults)), 8)
         }

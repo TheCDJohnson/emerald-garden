@@ -246,7 +246,7 @@ The layout must adapt to 4:3 and wider bottom screens. Touch targets are at leas
 
 During the garden visit, the bottom screen shows one chao at a time with its five main stats, a bar with its way from child to adult to its last cocoon, and a second page with its needs, its side and the form it would take. Below that are the items no chao has used yet and a “Save and quit” button. What the visit brought stands in the visit details. Leaving the garden always goes back to the main menu. While the garden loads, the bottom screen takes no touches. OpenGL draws the garden. Vulkan is left out, because the AYN Thor’s Vulkan driver stopped on first visits. When the memory card has no SA2B save, the app has the game make a new one behind the loading screen.
 
-Use original artwork for items and icons, or read it from the user’s own disc at runtime.
+Use original artwork for items and icons, or read it from the user’s own disc at runtime. The app does the latter for the animals and chaos drives: once a disc is chosen, it reads the game’s own icons (`AL_PANEL.PRS`) and the table that assigns them, and keeps them on the device. If that fails, it shows its own drawings. Not yet confirmed with a real disc.
 
 ### Wide picture
 
@@ -291,7 +291,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 
 | Choice | What it does |
 | --- | --- |
-| Level select | First a card for every game the app can play. The ones the user has not added are gray, and open the file picker. A game that is there opens its levels by zone. Levels the player has cleared can be chosen. The others are greyed out |
+| Level select | First a row of large square cards, one for every game the app can play, that scrolls sideways with a bar underneath. Each has a pattern in the colors of the game’s box with the name in one style, and under it the name, the console, the year and the levels cleared. The ones the user has not added are gray, and open the file picker. A game that is there opens its levels by zone. Levels the player has cleared can be chosen. The others are greyed out |
 | Random level | Starts an act at random that is still on the knockout list, from all added games |
 | Chao Garden | Opens the garden as the chosen character with no level first, for as long as the player likes |
 
@@ -303,10 +303,12 @@ The app opens on a home screen with three ways to play: play a random level, cho
 - The menus use bold, straight shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music fades in over a few seconds, and can be switched off.
 - Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X, Patreon and Buy Me a Coffee pages. X shows once its address is known. While the player is in the menus, the bottom screen shows a chao on the garden’s green, with drifting stripes. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it. “Copy report” copies the same report for pasting into Discord.
 - A new player gets a setup guide with one step each for the aspect ratio, the Sonic games, the SA2B disc and the save. Every step can wait. The aspect ratio step shows a little 16:9 and a little 4:3 screen, with the one that fits the device already chosen. A file that does not fit gets a clear reason. The guide can be opened again from the settings.
-- The setup guide and the Input settings show the controller and light up what is pressed. “Detect buttons” asks for the four round buttons one by one and learns where they stand. A and B, and X and Y, can also be swapped by hand. This counts in the menus, the levels and both gardens.
+- The setup guide and the Input settings ask which layout the controller has, Xbox (A below, B at the right) or Nintendo (B below, A at the right), draw it that way and light up what is pressed. The app goes by the letters: A jumps and chooses, B goes back. “Learn buttons” asks for A, B, X and Y one by one, for a controller that sends other letters than the ones printed on it. This counts for the menus, the Sonic games and both gardens.
 - Tips turn up on the loading screens.
 - **Backup** in the settings, and on the guide’s first page, puts the chao, the progress and the settings in one file, and restores them on another device or in another copy of the app. It never holds a game or the disc. What a restored backup replaces stays on the device.
 - “Credits and licenses” in the settings names PokeDaisy, the emulators and every library in the app, with the text of each license.
+- Every menu that has more than fits shows a see-through scroll bar at its right edge.
+- **Official box art** is never part of the app or the repository. The app downloads it only after the player links an account of their own under Settings, General, Game art (also a step of the setup guide). IGDB works with the player’s own Twitch Client ID and Secret. ScreenScraper needs developer access for the app itself, which goes into `config/screenscraper.properties` (`devid`, `devpassword`, never committed). Until then the app says that it is not available. The account and the pictures stay on the device and out of backups and reports.
 - Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.
 - A **Reroll** button on the bottom screen gives up the current level for another random one. It never brings back a level the player just turned down while others are left. After 10 seconds of play, or with items not yet banked, it asks for a second tap. Unbanked items are lost. A level left sooner than that does not count as played. The very first level cannot be rerolled, nor can the last one on the list.
 - Only games the user has added and that have a tested profile appear. A game without a profile is shown as “not supported yet”.
