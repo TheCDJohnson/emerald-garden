@@ -27,6 +27,7 @@ public class ScrollView extends FrameLayout {
         if (v.getMeasuredHeight() < room) v.measure(getChildMeasureSpec(ws, mPaddingLeft + mPaddingRight + p.leftMargin + p.rightMargin, p.width), MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY));
     }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) { super.onLayout(changed, l, t, r, b); scrollTo(0, getScrollY()); }
+    @Override public boolean canScrollVertically(int way) { return way < 0 ? getScrollY() > 0 : getScrollY() < range(); }
     private int range() { return getChildCount() == 0 ? 0 : Math.max(0, getChildAt(0).getHeight() - (getHeight() - mPaddingTop - mPaddingBottom)); }
     @Override public void scrollTo(int x, int y) { super.scrollTo(x, Math.max(0, Math.min(range(), y))); }
     public void smoothScrollTo(int x, int y) { goal = Math.max(0, Math.min(range(), y)); postOnAnimation(this::glide); }

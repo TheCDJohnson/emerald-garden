@@ -310,6 +310,8 @@ public class View implements Drawable.Callback {
     public OnFocusChangeListener getOnFocusChangeListener() { return onFocus; }
     public void addFocusables(ArrayList<View> to, int way) { addFocusables(to, way, isInTouchMode() ? FOCUSABLES_TOUCH_MODE : FOCUSABLES_ALL); }
     public void addFocusables(ArrayList<View> to, int way, int mode) { if (focusable && enabled && visibility == VISIBLE && getWidth() > 0 && getHeight() > 0 && (mode == FOCUSABLES_ALL || touchFocusable)) to.add(this); }
+    /** Whether there is more to see below, or with a negative way above. */
+    public boolean canScrollVertically(int way) { return false; }
     public ArrayList<View> getFocusables(int way) { ArrayList<View> l = new ArrayList<>(); addFocusables(l, way); return l; }
     public View focusSearch(int way) { return FocusFinder.next(getRootView(), this, way); }
 

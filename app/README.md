@@ -25,6 +25,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 - On one screen, picking up a chao brings two cards over the game: its stats at the left, in place of the game's own box, and its life at the right.
 - If A and B, or X and Y, are the wrong way round on your controller: Settings > Input > **Test and swap buttons**. The setup guide has it too.
 - **Drops for your chao** under Settings > General makes most enemies drop what raises one trait: swim, fly, run or power.
+- With two screens, the D-pad moves through the bottom screen in the Chao Garden. A chooses and B goes back there. Move the left stick, and A and B are for Sonic again.
 - **Touch controls** puts buttons on the game: a D-pad and Jump in a level, a stick, A, B, X, Y and the camera (drag on a free place) in the garden. It is off at first. Switch it in the setup guide, under Settings, or in the options of a level or the garden.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.

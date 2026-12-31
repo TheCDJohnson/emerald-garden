@@ -172,7 +172,10 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         for (button in listOfNotNull(quit, more, tiny)) { button.isEnabled = !on; button.alpha = if (on) 0.4f else 1f }
     }
 
-    override fun onInterceptTouchEvent(event: MotionEvent) = locked || super.onInterceptTouchEvent(event)
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) letGo()
+        return locked || super.onInterceptTouchEvent(event)
+    }
     @SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(event: MotionEvent) = locked || super.onTouchEvent(event)
 
     private fun page() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; fit(this) }
@@ -196,7 +199,35 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
         if (page === tinyPage) actions.tiny?.open(listOf(tinyPanel.view)) else actions.tiny?.close()
         arrive(page)
     }
-    private fun arrive(page: View) = steering.arrive(page, if (page === visit) resume else null)
+    private fun arrive(page: View) {
+        // The tiny garden takes the buttons itself.
+        if (page === tinyPage && resume == null) findFocus()?.clearFocus() else steering.arrive(page, if (page === visit) resume ?: more else null)
+    }
+
+    /** On its own screen: the D-pad has something selected here, so A and B are for this panel too. */
+    val steered get() = resume == null && steering.on
+
+    /** The D-pad was pressed, toward [way]. The first time it only shows where it is. */
+    fun move(way: Int) {
+        if (locked || wipe.busy) return
+        val page = pages.firstOrNull { it.visibility == VISIBLE } ?: return
+        if (steered) { if (!inTiny) steering.move(page, way); return }
+        descendantFocusability = FOCUS_AFTER_DESCENDANTS
+        steering.on = true
+        steering.forget()
+        arrive(page)
+    }
+
+    /** A while [steered]. */
+    fun choose() { if (!locked && !wipe.busy) findFocus()?.performClick() }
+
+    /** The game has all buttons again. */
+    fun letGo() {
+        if (!steered) return
+        steering.on = false
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        findFocus()?.clearFocus()
+    }
 
     override fun opened() {
         steering.on = SelectHint.controller()

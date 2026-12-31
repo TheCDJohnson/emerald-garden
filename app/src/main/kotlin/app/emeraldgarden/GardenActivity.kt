@@ -85,6 +85,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var picture: android.graphics.Bitmap? = null
     /** The player paused. Dolphin stands still, and the game knows nothing of it. */
     private var paused = false
+    /** Sonic walks in the lobby or a garden, for the thread of the screens. */
+    @Volatile private var roams = false
     /** Between the player's wish to save and the start of it. */
     private var ending = false
     private var stickY = 0
@@ -210,6 +212,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             Dolphin.fieldListener = {
                 val before = guide.phase
                 guide.onField()
+                roams = guide.walking && !guide.locked
                 camera.onField(guide.walking)
                 jukebox.onField(guide.walking)
                 val sharpAt = if (guide.walking && graphics.look.blur != Blur.OFF) focus.distance() else 0f
@@ -756,9 +759,64 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override val menu get() = panel
 
+    /** The keys that are down and went to the panel on the second screen. */
+    private val panelKeys = HashSet<Int>()
+    private val letGo = Runnable { panel?.letGo() }
+
+    /**
+     * With two screens the D-pad moves through the panel. While something is selected there, A chooses and B goes back. The left stick, another button or a
+     * few seconds without a press give everything back to Sonic. True when [event] was for the panel. In the game's own menus and races the game keeps the D-pad.
+     */
+    private fun panelKey(event: KeyEvent): Boolean {
+        val p = panel ?: return false
+        val code = event.keyCode
+        if (event.action != KeyEvent.ACTION_DOWN) {
+            if (!panelKeys.remove(code)) return false
+            if (tinyPad and Tiny.key(code) != 0) { tinyPad = tinyPad and Tiny.key(code).inv(); tinyInput() }
+            return true
+        }
+        val way = WAYS[code]
+        if (event.repeatCount > 0) {
+            if (code !in panelKeys) return false
+            if (way != null && !p.inTiny) { p.move(way); stay() }
+            return true
+        }
+        if (one != null || paused || ending) return false
+        if (!roams || way == null && !(p.steered && (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B))) {
+            if (code != KeyEvent.KEYCODE_BACK) p.letGo()
+            return false
+        }
+        panelKeys += code
+        stay()
+        if (p.inTiny) {
+            if (!p.steered) p.move(way!!)
+            tinyPad = tinyPad or Tiny.key(code)
+            tinyInput()
+        } else if (way != null) p.move(way)
+        else if (code == KeyEvent.KEYCODE_BUTTON_A) p.choose()
+        else if (!p.back()) p.letGo()
+        return true
+    }
+
+    private fun stay() { main.removeCallbacks(letGo); main.postDelayed(letGo, STEER_MS) }
+
+    /** One direction of a D-pad that comes as a stick. It has no repeats of its own. */
+    private fun hat(on: Boolean, was: Boolean, control: Int, code: Int) {
+        if (on == was) return
+        val mine = panelKey(KeyEvent(if (on) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code))
+        if (!mine) Dolphin.setControl(control, if (on) 1f else 0f)
+        main.removeCallbacks(hatAgain)
+        if (mine && on) { hatCode = code; main.postDelayed(hatAgain, 400) }
+    }
+    private var hatCode = 0
+    private val hatAgain: Runnable = object : Runnable {
+        override fun run() { if (hatCode in panelKeys) { panelKey(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, hatCode, 1)); main.postDelayed(this, 130) } }
+    }
+
     override fun dispatchKeyEvent(sent: KeyEvent): Boolean {
         val event = pad.fix(sent)
         if (select(event)) return true
+        if (panelKey(event)) return true
         if (paused && !menuOpen) return pauseKey(event)
         if (!menuOpen && over != Overlay.GAME && guide.mayPause && (event.keyCode == KeyEvent.KEYCODE_BUTTON_START || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pause()
@@ -794,6 +852,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         if (menuOpen) return super.dispatchGenericMotionEvent(event)
         if (paused) { pauseStick(event); return true }
         val axis = { which: Int -> if (guide.locked) 0f else event.getAxisValue(which) }
+        if (maxOf(Math.abs(axis(MotionEvent.AXIS_X)), Math.abs(axis(MotionEvent.AXIS_Y))) > 0.4f) panel?.letGo()
         Dolphin.setControl(14, axis(MotionEvent.AXIS_X))
         Dolphin.setControl(15, -axis(MotionEvent.AXIS_Y))
         // The game does not use its second stick, so it turns the camera.
@@ -804,12 +863,22 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         // Only on a change, so a pad that sends its D-pad as keys keeps working.
         val x = axis(MotionEvent.AXIS_HAT_X)
         val y = axis(MotionEvent.AXIS_HAT_Y)
-        if (x != hatX) { hatX = x; Dolphin.setControl(8, if (x < -0.5f) 1f else 0f); Dolphin.setControl(9, if (x > 0.5f) 1f else 0f) }
-        if (y != hatY) { hatY = y; Dolphin.setControl(6, if (y < -0.5f) 1f else 0f); Dolphin.setControl(7, if (y > 0.5f) 1f else 0f) }
+        val (oldX, oldY) = hatX to hatY
+        hatX = x
+        hatY = y
+        // What is let go first, so that it cannot end the repeats of what comes after it.
+        val all = listOf(HatWay(x < -0.5f, oldX < -0.5f, 8, KeyEvent.KEYCODE_DPAD_LEFT), HatWay(x > 0.5f, oldX > 0.5f, 9, KeyEvent.KEYCODE_DPAD_RIGHT),
+            HatWay(y < -0.5f, oldY < -0.5f, 6, KeyEvent.KEYCODE_DPAD_UP), HatWay(y > 0.5f, oldY > 0.5f, 7, KeyEvent.KEYCODE_DPAD_DOWN))
+        for (way in all.sortedBy { it.on }) hat(way.on, way.was, way.control, way.code)
         return true
     }
 
+    private class HatWay(val on: Boolean, val was: Boolean, val control: Int, val code: Int)
+
     companion object {
+        /** So long the panel on the second screen keeps the buttons after a press. */
+        private const val STEER_MS = 8000L
+        private val WAYS = mapOf(KeyEvent.KEYCODE_DPAD_UP to View.FOCUS_UP, KeyEvent.KEYCODE_DPAD_DOWN to View.FOCUS_DOWN, KeyEvent.KEYCODE_DPAD_LEFT to View.FOCUS_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT to View.FOCUS_RIGHT)
         /** How many video fields lie between two looks at the chao. */
         private const val CHAO_FIELDS = 30L
         private const val LIVE_FIELDS = 6L

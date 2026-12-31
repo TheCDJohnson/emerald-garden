@@ -410,6 +410,49 @@ class ScreensTest {
         }
     }
 
+    /** With two screens the D-pad moves through the garden's panel, after a touch and without one. The stick gives the buttons back. */
+    @Test fun theDpadMovesThroughTheGardenPanel() {
+        val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        val exact = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+        for (touched in listOf(true, false)) for (size in sizes) {
+            org.robolectric.shadows.ShadowInstrumentation.getInstrumentation().setInTouchMode(touched)
+            screen(size, "two-garden-dpad") { c -> GardenPanel(c, 3, Doors()).apply {
+                c.setContentView(this)
+                show(garden(GardenPhase.CHAO_WORLD, emptyList(), ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), ""))
+                fun lay() { looper.idleFor(java.time.Duration.ofSeconds(1)); measure(exact(size.width), exact(size.height)); layout(0, 0, size.width, size.height) }
+                fun at() = (findFocus() as? TextView)?.text?.toString()
+                lay()
+                assertFalse(steered)
+                move(View.FOCUS_LEFT)
+                assertTrue(steered); assertEquals("not on the way out", "Settings", at())
+                move(View.FOCUS_LEFT); assertEquals("Save and quit", at()); move(View.FOCUS_RIGHT); assertEquals("Settings", at())
+                choose(); lay()
+                assertTrue("something is selected on the next page", at() != null)
+                // Every button of the page can be reached.
+                val seen = HashSet<String?>()
+                repeat(8) { move(View.FOCUS_UP) }
+                repeat(8) { seen += at(); move(View.FOCUS_LEFT); seen += at(); repeat(3) { move(View.FOCUS_RIGHT); seen += at() }; move(View.FOCUS_LEFT); move(View.FOCUS_DOWN) }
+                val want = listOf("Visit details", "Graphics", "Character", "Jukebox", "Chao settings", "Swap screens", "New", "GameCube", "Off", "Back to the garden")
+                assertEquals("on ${size.name}", emptyList<String>(), want.filter { it !in seen })
+                repeat(9) { move(View.FOCUS_UP) }
+                for (name in listOf("Chao settings", "Jukebox")) {
+                    press(this, name); lay()
+                    assertTrue(name, findFocus() != null)
+                    repeat(60) { move(View.FOCUS_DOWN) }
+                    if (at() != "Back") move(View.FOCUS_LEFT)
+                    if (at() != "Back") move(View.FOCUS_RIGHT)
+                    if (at() != "Back") move(View.FOCUS_RIGHT)
+                    assertEquals("the end of $name", "Back", at())
+                    assertTrue(back()); lay()
+                }
+                assertTrue(back()); lay(); assertFalse(back())
+                letGo()
+                assertFalse(steered); assertEquals(null, findFocus())
+                move(View.FOCUS_UP); assertEquals("Settings", at())
+            } }
+        }
+    }
+
     /** With two screens the panel never takes the controls from the game, also after Select. */
     @Test fun theGameKeepsTheControlsOnTwoScreens() {
         for (touched in listOf(true, false)) {
