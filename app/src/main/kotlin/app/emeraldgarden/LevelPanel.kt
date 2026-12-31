@@ -74,6 +74,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val cheats = page()
     private val options = page()
     private val look = page()
+    private val leave = page()
+    private val stay = Ui.button(context, "Keep playing", true) { turn(level) }
     private val end = page()
     private val wipe = Wipe(context).also { addView(it) }
     private val endTitle = Ui.text(context, "", 24f, Ui.accent, true)
@@ -94,7 +96,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val levelButtons = Ui.row(context, *listOfNotNull(
         Ui.button(context, "Cheats") { turn(cheats) }, if (actions.canReroll) reroll else null,
         Ui.button(context, "Options") { turn(options) },
-        Ui.button(context, "Quit", onClick = actions::home),
+        Ui.button(context, "Quit") { turn(leave) },
     ).toTypedArray())
     private val endHead = Ui.slab(context, Ui.red) { below(Ui.spread(context, endTitle, tallies[1]), 0); below(endText, 2) }
     private val endMiddle = LinearLayout(context).apply {
@@ -145,6 +147,12 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.row(context, Ui.button(context, "Options") { turn(options) }, Ui.button(context, "Back to the level", true) { turn(level) }), 8)
         }
+        leave.apply {
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Are you sure?", 26f, Ui.accent, true), 0) }, 0)
+            below(Ui.slab(context) { below(Ui.text(context, "Items from your last checkpoint are safe for your next try at this act. Everything after it is lost.", 16f, Ui.dim), 0) }, 10)
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            below(Ui.row(context, Ui.button(context, "Quit level", onClick = actions::home), stay), 12)
+        }
         end.apply {
             below(endHead, 0)
             addView(endMiddle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
@@ -162,13 +170,13 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     }
 
     private fun show(page: View) {
-        val all = listOf(level, cheats, options, look, end)
+        val all = listOf(level, cheats, options, look, leave, end)
         all.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
         for (p in all) p.visibility = if (p === page) View.VISIBLE else View.GONE
         arrive(page)
     }
 
-    private fun arrive(page: View) = steering.arrive(page, if (page === level) resume else if (page === end) endChoices.getChildAt(0) else null)
+    private fun arrive(page: View) = steering.arrive(page, if (page === level) resume else if (page === end) endChoices.getChildAt(0) else if (page === leave) stay else null)
 
     override fun opened() {
         steering.on = SelectHint.controller()
@@ -178,11 +186,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     override fun steer() {
         steering.on = true
-        listOf(level, cheats, options, look, end).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
+        listOf(level, cheats, options, look, leave, end).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
     }
 
     override fun back(): Boolean {
-        turn(if (look.visibility == VISIBLE) options else if (options.visibility == VISIBLE || cheats.visibility == VISIBLE) level else return false)
+        turn(if (look.visibility == VISIBLE) options else if (listOf(options, cheats, leave).any { it.visibility == VISIBLE }) level else return false)
         return true
     }
 

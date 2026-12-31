@@ -18,6 +18,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <limits>
+#include <functional>
 #include <mutex>
 #include <utility>
 #include <span>
@@ -51,7 +52,6 @@
 #include "Core/HotkeyManager.h"
 #include "Core/System.h"
 #include "DiscIO/DiscUtils.h"
-#include "DiscIO/Filesystem.h"
 #include "DiscIO/Volume.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/Touch/InputOverrider.h"
@@ -452,35 +452,45 @@ static std::unique_ptr<DiscIO::Volume> OpenDisc(JNIEnv* env, jint fd)
   return DiscIO::CreateVolume(DISC);
 }
 
-// The first file with this name, in capitals, in this folder or one inside it.
-static std::unique_ptr<DiscIO::FileInfo> FindOnDisc(const DiscIO::FileInfo& folder, const std::string& wanted, int depth)
+// Goes through the disc's own list of files, in all folders: name, offset, size. Ends when it gets true.
+// Dolphin's list turns every name from Japanese text to UTF-8 first, which Android cannot do: there, all names come out empty.
+static void EachFile(const DiscIO::Volume& volume, const std::function<bool(const std::string&, u64, u32)>& one)
 {
-  for (const DiscIO::FileInfo& file : folder)
+  constexpr u64 ENTRY = 12;
+  const auto at = DiscIO::GetFSTOffset(volume, DiscIO::PARTITION_NONE);
+  const auto size = DiscIO::GetFSTSize(volume, DiscIO::PARTITION_NONE);
+  if (!at || !size || *size < ENTRY || *size > (16 << 20))
+    return;
+  std::vector<u8> list(*size);
+  if (!volume.Read(*at, list.size(), list.data(), DiscIO::PARTITION_NONE))
+    return;
+  const auto word = [&](u64 i) { return u32(list[i]) << 24 | u32(list[i + 1]) << 16 | u32(list[i + 2]) << 8 | u32(list[i + 3]); };
+  const u64 count = word(8), names = count * ENTRY;
+  if (names > list.size())
+    return;
+  for (u64 i = 1; i < count; ++i)
   {
-    std::string name = file.GetName();
-    Common::ToUpper(&name);
-    if (!file.IsDirectory() && name == wanted)
-      return file.clone();
-  }
-  for (const DiscIO::FileInfo& file : folder)
-  {
-    if (!file.IsDirectory() || depth == 0)
+    const u32 name = word(i * ENTRY);
+    // The top byte says folder.
+    if (name >> 24 != 0)
       continue;
-    if (auto found = FindOnDisc(file, wanted, depth - 1))
-      return found;
+    std::string text;
+    for (u64 c = names + name; c < list.size() && list[c] != 0; ++c)
+      text += list[c] >= 'a' && list[c] <= 'z' ? char(list[c] - 32) : char(list[c]);
+    if (one(text, u64(word(i * ENTRY + 4)), word(i * ENTRY + 8)))
+      return;
   }
-  return nullptr;
 }
 
-// The file with this name on the disc, in any capitals, or with "" its program. Null when it is not there.
+// The file with this name on the disc, in any folder, or with "" its program. Null when it is not there.
+// With "*" it is the names of all files, in capitals, one in each line. A wanted name is in capitals too.
 JNIEXPORT jbyteArray JNICALL FN(discFile)(JNIEnv* env, jclass, jint fd, jstring name)
 {
   constexpr u64 MOST = 32 << 20;
   const auto volume = OpenDisc(env, fd);
   if (!volume)
     return nullptr;
-  std::string wanted = JString(env, name);
-  Common::ToUpper(&wanted);
+  const std::string wanted = JString(env, name);
   std::vector<u8> out;
   if (wanted.empty())
   {
@@ -492,16 +502,25 @@ JNIEXPORT jbyteArray JNICALL FN(discFile)(JNIEnv* env, jclass, jint fd, jstring 
     if (!volume->Read(*at, *size, out.data(), DiscIO::PARTITION_NONE))
       return nullptr;
   }
+  else if (wanted == "*")
+  {
+    EachFile(*volume, [&](const std::string& file, u64, u32) {
+      out.insert(out.end(), file.begin(), file.end());
+      out.push_back('\n');
+      return false;
+    });
+  }
   else
   {
-    const DiscIO::FileSystem* const files = volume->GetFileSystem(DiscIO::PARTITION_NONE);
-    if (!files || !files->IsValid())
-      return nullptr;
-    const std::unique_ptr<DiscIO::FileInfo> file = FindOnDisc(files->GetRoot(), wanted, 8);
-    if (!file || file->IsDirectory() || file->GetSize() == 0 || file->GetSize() > MOST)
-      return nullptr;
-    out.resize(file->GetSize());
-    if (!volume->Read(file->GetOffset(), out.size(), out.data(), DiscIO::PARTITION_NONE))
+    bool read = false;
+    EachFile(*volume, [&](const std::string& file, u64 at, u32 size) {
+      if (file != wanted || size == 0 || size > MOST)
+        return false;
+      out.resize(size);
+      read = volume->Read(at, size, out.data(), DiscIO::PARTITION_NONE);
+      return true;
+    });
+    if (!read)
       return nullptr;
   }
   const jbyteArray array = env->NewByteArray(static_cast<jsize>(out.size()));

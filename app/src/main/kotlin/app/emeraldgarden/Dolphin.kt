@@ -18,7 +18,7 @@ object Dolphin {
     @JvmStatic external fun init(userDir: String, sysDir: String, card: String, backend: String, wide: Boolean)
     /** "id revision title" for a disc Dolphin can read, else null. */
     @JvmStatic external fun setDisc(fd: Int): String?
-    /** The file with this [name] in the top folder of a disc, or its program with "". Null when it is not there. Not while a disc runs. */
+    /** The file with this [name], in capitals, on a disc, its program with "", or the names of all its files with "*". Null when it is not there. Not while a disc runs. */
     @JvmStatic external fun discFile(fd: Int, name: String): ByteArray?
     @JvmStatic external fun setSurface(surface: Surface?)
     /** Boots the disc and runs it on this thread until [stop]. 0 after a stop, 1 when it did not boot. */

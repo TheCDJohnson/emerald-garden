@@ -353,8 +353,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override fun changeNow() { comeBack = true; end() }
 
-    override val tiny: TinyDoor? by lazy { if (cartridge == null) null else object : TinyDoor {
-        override val closed get() = if (tinyOut) "The tiny garden stays out for this visit. It is back on the next one." else null
+    override val tiny: TinyDoor? by lazy { object : TinyDoor {
+        override val closed get() = if (cartridge == null) "The Tiny Chao Garden is on Sonic Advance. Add your copy under Settings, Games." else if (tinyOut) "The tiny garden stays out for this visit. It is back on the next one." else null
         override fun open(views: List<TinyView>) {
             // Both gardens run together.
             goOnPlaying()

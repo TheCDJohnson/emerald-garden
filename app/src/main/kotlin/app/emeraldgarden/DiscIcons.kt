@@ -73,14 +73,22 @@ object DiscIcons {
         val file = File(c.noBackupFilesDir, KEPT)
         val problem = try {
             val o = JSONObject(App.asset(c.assets, GardenActivity.PROFILE))
-            val (archive, program) = open(listOf(o.getJSONObject("icons").getString("file"), ""))
-            val found = find(o, archive ?: throw IOException(if (program == null) "Dolphin cannot open the disc" else "the file with the icons is missing"), program ?: throw IOException("the program is missing"))
+            val name = o.getJSONObject("icons").getString("file")
+            val (archive, program, list) = open(listOf(name, "", "*"))
+            val found = find(o, archive ?: throw IOException(if (program == null) "Dolphin cannot open the disc" else missing(name, list)), program ?: throw IOException("the program is missing"))
             val fresh = File(file.path + ".new")
             keep(fresh, found)
             if (!fresh.moveTo(file)) throw IOException("they could not be kept")
             ""
         } catch (e: Exception) { file.delete(); (e.message ?: e.javaClass.simpleName).replace('\n', ' ').take(200) } catch (e: LinkageError) { file.delete(); "Dolphin did not start" }
         App.prefs(c).edit().putString(NOTE, (if (problem.isEmpty()) done(disc) else failed(c, disc)) + "\n" + problem).commit()
+    }
+
+    /** Says enough to find out from afar what the disc has instead. */
+    private fun missing(name: String, list: ByteArray?): String {
+        val all = list?.decodeToString()?.lines()?.filter(String::isNotBlank).orEmpty()
+        val like = all.filter { "PANEL" in it }.take(4)
+        return "$name is not among the ${all.size} files of the disc" + if (like.isEmpty()) "" else ", but ${like.joinToString()}"
     }
 
     /** The pictures in [archive], by the item that each belongs to. The game's own table in [program] says which is which. */

@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,7 +66,7 @@ class ArtAndIconsTest {
     @Test fun iconsAreKeptAndForgotten() {
         App.prefs(app).edit().putString("disc", "content://disc").commit()
         assertTrue(DiscIcons.wanted(app))
-        DiscIcons.fetch(app) { names -> assertEquals(listOf("AL_PANEL.PRS", ""), names); listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it })) }
+        DiscIcons.fetch(app) { names -> assertEquals(listOf("AL_PANEL.PRS", "", "*"), names); listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it }), null) }
         assertFalse(DiscIcons.wanted(app)); assertNull(DiscIcons.problem(app))
         assertFalse("the next version does not read it again", App.prefs(app).getString("discIcons", "")!!.contains(Updates.installed(app)))
         DiscIcons.load(app)
@@ -77,8 +76,8 @@ class ArtAndIconsTest {
         // Another disc without them.
         App.prefs(app).edit().putString("disc", "content://other").commit()
         assertTrue(DiscIcons.wanted(app))
-        DiscIcons.fetch(app) { listOf(null, null) }
-        assertNotNull(DiscIcons.problem(app)); assertFalse(DiscIcons.wanted(app))
+        DiscIcons.fetch(app) { listOf(null, ByteArray(1), "A.PRS\nMY_PANEL.PRS\n".toByteArray()) }
+        assertEquals("AL_PANEL.PRS is not among the 2 files of the disc, but MY_PANEL.PRS", DiscIcons.problem(app)); assertFalse(DiscIcons.wanted(app))
         DiscIcons.load(app); assertFalse(DiscIcons.ready)
     }
 

@@ -257,6 +257,24 @@ class ScreensTest {
         level
     }
 
+    @Test fun quitAsksFirst() = screen(bottom, "quit") { c ->
+        var left = 0
+        val level = LevelPanel(c, config.slots, object : LevelActions by actions { override fun home() { left++ } }).apply { show(level(slots())) }
+        fun asks() = ArrayList<View>().also { level.findViewsWithText(it, "Are you sure?", View.FIND_VIEWS_WITH_TEXT) }.any { v -> generateSequence(v) { it.parent as? View }.takeWhile { it !== level }.all { it.visibility == View.VISIBLE } }
+        press(level, "Quit")
+        assertTrue("asks", asks() && left == 0)
+        press(level, "Keep playing")
+        assertTrue("goes on", !asks() && left == 0)
+        press(level, "Quit")
+        assertTrue("back is no", level.back() && !asks() && left == 0)
+        press(level, "Quit")
+        press(level, "Quit level")
+        assertEquals(1, left)
+        press(level, "Keep playing")
+        press(level, "Quit")
+        level
+    }
+
     /** While the garden loads, a touch must not reach anything on the second screen. */
     @Test fun gardenLocksWhileItLoads() = screen(bottom, "garden-locked", settle = false) { c ->
         GardenPanel(c, 0, Doors()).apply {

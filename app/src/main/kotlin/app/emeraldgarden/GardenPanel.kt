@@ -68,7 +68,7 @@ interface GardenActions {
     fun choose(hero: Hero)
     /** Saves, and comes back as [chosenHero]. */
     fun changeNow()
-    /** The way to the tiny garden that runs beside this one, or null without Sonic Advance. */
+    /** The way to the tiny garden that runs beside this one. Without Sonic Advance it is closed and says so. */
     val tiny: TinyDoor? get() = null
 }
 
