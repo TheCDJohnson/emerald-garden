@@ -12,6 +12,7 @@
   <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="https://img.shields.io/github/v/release/TheCDJohnson/emerald-garden?style=for-the-badge&logo=android&logoColor=white&label=Download&labelColor=555555&color=1e9e5c" alt="Download the latest version for Android or Windows"></a>
   <a href="https://discord.gg/64fM2rACRE"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=555555" alt="Join us on Discord"></a>
   <a href="https://www.youtube.com/@CDsRetroCorner"><img src="https://img.shields.io/badge/YouTube-Watch-d61822?style=for-the-badge&logo=youtube&logoColor=white&labelColor=555555" alt="CD's Retro Corner on YouTube"></a>
+  <a href="https://buymeacoffee.com/cdsretro"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=555555" alt="Buy me a coffee"></a>
 </p>
 
 <p>
