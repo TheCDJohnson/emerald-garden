@@ -45,6 +45,10 @@ object Dolphin {
     @JvmStatic external fun tinyKeys(keys: Int, touch: Int)
     /** Lets it save, a moment later. It also does that by itself when the game stops. */
     @JvmStatic external fun tinySave()
+    /** The rings the tiny garden has from now on. With [join] its own ones, from before the app shared them, count on top. */
+    @JvmStatic external fun tinyPurse(total: Int, join: Boolean)
+    /** Adds rings there. Gives what the player won and spent there since the last call, or [Tiny.NOT_YET] while it has not got its rings or is linked. */
+    @JvmStatic external fun tinyRings(add: Int): Int
     /** The game and the tiny garden are talking to each other. */
     @JvmStatic external fun tinyLinked(): Boolean
     /** How often the player chose "Save & Exit" in the tiny garden, which has saved then. */

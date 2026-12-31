@@ -235,7 +235,7 @@ Circle: animal. Diamond: crystal.
 - **Progress strip:** zone, act, time and rings, with a track from start to signpost. Checkpoints light up as they are reached.
 - **Item slots:** 10 slots shared by animals and crystals, always visible without scrolling.
 - **New item:** drops in from the top edge and lands in its slot in under half a second.
-- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there. The emblem count stands next to a sprout on an emerald, drawn for the app, and both signs are the same size.
+- **Rings and emblems:** always in the top right corner, here and on the other screens of the app. The ring count is SA2B’s total plus the rings on their way there, less what was spent in the Tiny Chao Garden since. The emblem count stands next to a sprout on an emerald, drawn for the app, and both signs are the same size.
 - **Death:** unbanked items scatter and disappear.
 - **Crystal types:** each color also has its own symbol, so color is never the only cue.
 - **Touch:** the slots respond at any time during play. A tap locks or unlocks an item.
@@ -341,6 +341,7 @@ If the app closes during steps 3 to 5, the haul is still pending and is offered 
 - Sonic arrives in the lobby, and the player picks any garden that is open. The items and special items drop in the first garden Sonic enters. Rings count from the lobby on, so the black market can come first. Leaving without entering a garden keeps the items for the next visit.
 - Put items into the same inventory SA2B uses for animals and drives picked up in its own stages.
 - Carry the rings Sonic holds at the end of each cleared act into the garden. They add to SA2B’s own ring total, which its black market takes as money. That total is part of the game’s save, so it runs on from visit to visit. The app adds rings up to a total of 99,999.
+- There is one purse for the levels, the app, the Chao Garden and the Tiny Chao Garden. What the player wins or spends in one place changes the total in all of them, at once while both gardens are open. The rings the tiny garden had before count once, on top. Sending a chao between the gardens never changes the total.
 - Bring at most 10 items per visit, oldest first, because Sonic can carry no more. Special items come on top of these. Any others stay in the journal for the next visit.
 - Never lose what is on the garden floor. SA2B deletes floor items when Sonic arrives carrying something, so he arrives with empty hands and gets the items just after. Deliver only as many as the floor has places for. What lies there from an earlier visit makes room and goes back to the journal, for the next visit. The rest stay in the journal.
 - Start each visit from the memory card save. Do not use Dolphin save states inside the garden: one [Dolphin forum user](https://forums.dolphin-emu.org/Thread-sonic-adventure-2-battle-saving-problem?page=2) reported that they broke saving.

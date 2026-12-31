@@ -48,7 +48,7 @@ class GardenGuide(
     private val memory: GameMemory,
     private val items: List<Int>,
     private val special: List<MarketItem>,
-    /** Rings to add to the game's total. */
+    /** Rings to add to the game's total, or below 0 to take from it: the player spent them in the tiny garden. */
     private val rings: Int,
     /** The game is about to get this many rings, maybe 0. When this returns, that is on the disk. */
     private val onRings: (Int) -> Unit,
@@ -273,7 +273,7 @@ class GardenGuide(
         if (!sane) return log("kept the rings: the total $total is not where the profile says")
         onRings(rings)
         if (rings == 0) return
-        deliveredRings = minOf(rings, ringCap - total).coerceAtLeast(0)
+        deliveredRings = if (rings < 0) maxOf(rings, -total) else minOf(rings, ringCap - total).coerceAtLeast(0)
         memory.write(p.ringTotal, total + deliveredRings, 4)
         log("added $deliveredRings of $rings rings to $total")
     }

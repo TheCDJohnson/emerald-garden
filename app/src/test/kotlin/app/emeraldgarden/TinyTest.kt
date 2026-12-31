@@ -30,14 +30,14 @@ class TinyTest {
 
     @Test fun itStaysClosedWithoutTheGame() {
         assertNull(TinyCartridge.of(app))
-        assertEquals(TinyPlayer.MISSING, TinyPlayer(null, false) {}.closed)
+        assertEquals(TinyPlayer.MISSING, TinyPlayer(null, App.journal(app), false) {}.closed)
     }
 
     @Test fun theNumbersComeInTheOrderOfTheLibrary() {
         val tiny = Profile(File("../profiles/sonicadvance-gba-usa.json").readText()).tiny!!
         val header = File("../gba/tiny_garden.h").readText()
         assertEquals(Regex("TINY_NUMBERS (\\d+)").find(header)!!.groupValues[1].toInt(), tiny.numbers.size)
-        assertArrayEquals(intArrayOf(0x080008DC, 0x0800E060, 0x03005179, 0x02000114, 0x020003AC, 0x03002760, 0x020014F9, 0x0200196D, 0x02001A21, 0x03003840, 0x020032C5, 0x02001DC5, 0x0200602D, 0x0300382C, 0x02002A1D, 0x030009BC), tiny.numbers)
+        assertArrayEquals(intArrayOf(0x080008DC, 0x0800E060, 0x03005179, 0x02000114, 0x020003AC, 0x03002760, 0x020014F9, 0x0200196D, 0x02001A21, 0x03003840, 0x020032C5, 0x02001DC5, 0x0200602D, 0x0300382C, 0x02002A1D, 0x030009BC, 0x030046B4), tiny.numbers)
         for (other in listOf("sonicadvance2", "sonicadvance3")) assertNull(Profile(File("../profiles/$other-gba-usa.json").readText()).tiny)
     }
 

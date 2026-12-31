@@ -19,6 +19,7 @@
 static struct mCore *core;
 static struct tiny_numbers numbers;
 static struct tiny_finger finger;
+static struct tiny_purse purse;
 static int hold = -1;
 static uint32_t picture[TINY_WIDTH * TINY_HEIGHT];
 
@@ -67,6 +68,7 @@ JNIEXPORT jint JNICALL FN(open)(JNIEnv *env, jclass c, jstring rom, jstring save
     if (core || (*env)->GetArrayLength(env, n) != TINY_NUMBERS) return NO_GARDEN;
     (*env)->GetIntArrayRegion(env, n, 0, TINY_NUMBERS, (jint *)&numbers);
     finger = (struct tiny_finger){0};
+    purse = (struct tiny_purse){0};
     const char *r = (*env)->GetStringUTFChars(env, rom, NULL), *s = (*env)->GetStringUTFChars(env, save, NULL);
     jint how = r && s ? begin(r, s) : NO_GAME;
     if (r) (*env)->ReleaseStringUTFChars(env, rom, r);
@@ -83,6 +85,7 @@ JNIEXPORT jint JNICALL FN(frame)(JNIEnv *env, jclass c, jint keys, jint touch, j
     if (!core) return -1;
     core->setKeys(core, keys | tiny_touch(core, &numbers, &finger, touch));
     core->runFrame(core);
+    tiny_rings(core, &numbers, &purse);
     AndroidBitmapInfo info;
     void *pixels;
     if (bitmap && AndroidBitmap_getInfo(env, bitmap, &info) >= 0 && info.width == TINY_WIDTH && info.height == TINY_HEIGHT &&
@@ -116,6 +119,23 @@ JNIEXPORT jint JNICALL FN(look)(JNIEnv *env, jclass c, jint part, jobject bitmap
     jint how = tiny_look(core, &numbers, picture, part, pixels, info.stride / 4, info.width, info.height);
     AndroidBitmap_unlockPixels(env, bitmap);
     return how;
+}
+
+// The player's rings: tiny_rings in tiny_garden.h.
+JNIEXPORT void JNICALL FN(purse)(JNIEnv *env, jclass c, jint total, jboolean join)
+{
+    (void)env; (void)c;
+    purse = (struct tiny_purse){.on = true, .join = join, .total = total};
+}
+
+// What the player won and spent here since the last call, or the smallest number while the garden has not got its rings yet.
+JNIEXPORT jint JNICALL FN(rings)(JNIEnv *env, jclass c)
+{
+    (void)env; (void)c;
+    if (!purse.there) return INT32_MIN;
+    jint change = purse.change;
+    purse.change = 0;
+    return change;
 }
 
 JNIEXPORT jint JNICALL FN(rate)(JNIEnv *env, jclass c) { (void)env; (void)c; return core ? (jint)core->audioSampleRate(core) : 0; }

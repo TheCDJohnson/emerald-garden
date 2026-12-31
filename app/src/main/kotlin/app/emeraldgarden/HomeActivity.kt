@@ -829,7 +829,7 @@ class HomeActivity : Activity() {
         pick.show("Level select", if (!ready) missing else "${acts.count { it.key in cleared }} of ${acts.size} levels cleared.", ready)
         visit.show("Chao Garden", when {
             disc == null -> "Add your SA2B disc to visit."
-            waiting == 0 && rings == 0 && special == 0 -> "Nothing to bring. Just hang out."
+            waiting == 0 && rings <= 0 && special == 0 -> "Nothing to bring. Just hang out."
             else -> "${App.haul(waiting, rings, special)}."
         }, disc != null)
         tiny.show("Tiny Chao Garden", if (hasTiny()) "The one on Sonic Advance." else "Add Sonic Advance to visit.", hasTiny())

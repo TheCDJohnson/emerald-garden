@@ -28,8 +28,9 @@ struct tiny_numbers {
     uint32_t linked;     // one byte, not 0 while the Chao Garden talks to it
     uint32_t cable;      // the function that shows "Connected!" and "Communication error!"
     uint32_t talk;       // one byte, 1 in each turn while a chao says something or the hand is busy
+    uint32_t rings;      // how many rings the player has, as the page shows it and the shop and the games change it
 };
-#define TINY_NUMBERS 16
+#define TINY_NUMBERS 17
 enum { TINY_WIDTH = 240, TINY_HEIGHT = 160 };
 
 // After a reset, on the thread that runs the core. False when the game does not do what the numbers say.
@@ -56,6 +57,14 @@ unsigned tiny_touch(struct mCore *core, const struct tiny_numbers *n, struct tin
 struct tiny_wait { int frame, message, game; bool talk, talked; };
 #define TINY_AGAIN 0x10000u
 unsigned tiny_answer(struct mCore *core, const struct tiny_numbers *n, struct tiny_wait *wait, bool playing);
+
+// The player's rings are the same everywhere in the app, so the garden's own count only follows the total. What its save says
+// counts once, when "join" is set: these are the rings from before the app shared them.
+struct tiny_purse { bool on, join, there; int32_t total, change, add; };
+enum { TINY_RINGS = 99999 };
+// Call it once for each picture. It puts "total" into the garden after each start and after each talk with the Chao Garden,
+// which sends rings along with a chao. It moves "add" there, and collects in "change" what the player won and spent here.
+void tiny_rings(struct mCore *core, const struct tiny_numbers *n, struct tiny_purse *purse);
 
 // Puts the middle between the two icons at "x". They open their games from there.
 void tiny_icons(struct mCore *core, const struct tiny_numbers *n, int x);

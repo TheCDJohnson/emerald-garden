@@ -16,7 +16,7 @@ import android.view.WindowManager
  * second one. On one screen both are side by side and fill it. It is saved whenever it leaves the screen.
  */
 class TinyActivity : Activity(), DisplayManager.DisplayListener {
-    private val player by lazy { TinyPlayer(TinyCartridge.of(this), sound = true, onLeft = ::finish) }
+    private val player by lazy { TinyPlayer(TinyCartridge.of(this), App.journal(this), sound = true, onLeft = ::finish) }
     private var second: SecondScreen? = null
     private var views = emptyList<TinyView>()
     private var visible = false

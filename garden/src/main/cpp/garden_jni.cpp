@@ -17,7 +17,9 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
+#include <limits>
 #include <mutex>
+#include <utility>
 #include <span>
 #include <string>
 #include <thread>
@@ -235,6 +237,8 @@ struct Tiny
   std::atomic<int> touch{TINY_NO_TOUCH};
   std::atomic<unsigned> finger_keys{0};
   std::atomic<bool> linked{false};
+  std::mutex purse_lock;
+  tiny_purse purse{};
   std::atomic<int> left{0};  // how often the player chose "Save & Exit"
   std::atomic<bool> save_now{false};
   std::mutex picture_lock;
@@ -288,6 +292,13 @@ extern "C" void EmeraldGarden_TinyTurn(mCore* core)
   s_tiny.finger_keys = tiny_touch(core, &s_tiny.numbers, &s_tiny.finger, s_tiny.touch);
   s_tiny.linked = tiny_linked(core, &s_tiny.numbers);
   const unsigned answer = tiny_answer(core, &s_tiny.numbers, &s_tiny.wait, EmeraldGarden_TinyKeys() != 0);
+  {
+    std::lock_guard guard(s_tiny.purse_lock);
+    tiny_rings(core, &s_tiny.numbers, &s_tiny.purse);
+    // Its save is read again, with an older number of rings.
+    if ((answer & TINY_AGAIN) || tiny_left(core, &s_tiny.numbers))
+      s_tiny.purse.there = false;
+  }
   if (answer & TINY_AGAIN)
   {
     core->reset(core);
@@ -557,6 +568,27 @@ JNIEXPORT void JNICALL FN(tinyKeys)(JNIEnv*, jclass, jint keys, jint touch)
 {
   s_tiny.keys = keys;
   s_tiny.touch = touch;
+}
+
+// The rings the garden has from now on. With join its own ones, from before the app shared them, count on top.
+JNIEXPORT void JNICALL FN(tinyPurse)(JNIEnv*, jclass, jint total, jboolean join)
+{
+  std::lock_guard guard(s_tiny.purse_lock);
+  s_tiny.purse = {};
+  s_tiny.purse.on = true;
+  s_tiny.purse.join = join;
+  s_tiny.purse.total = total;
+}
+
+// Adds rings to the garden, or takes some. Gives what the player won and spent there since the last call, or the smallest
+// number while the garden has not got its rings or talks to the game.
+JNIEXPORT jint JNICALL FN(tinyRings)(JNIEnv*, jclass, jint add)
+{
+  std::lock_guard guard(s_tiny.purse_lock);
+  s_tiny.purse.add += add;
+  if (!s_tiny.purse.there)
+    return std::numeric_limits<jint>::min();
+  return std::exchange(s_tiny.purse.change, 0);
 }
 
 // Its own save, soon.

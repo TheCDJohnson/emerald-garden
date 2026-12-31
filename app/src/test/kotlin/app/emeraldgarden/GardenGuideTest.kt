@@ -374,6 +374,14 @@ class GardenGuideTest {
         assertEquals(emptyList<Int>(), game.arrivedWith)
     }
 
+    @Test fun takesOutWhatTheTinyGardenSpent() {
+        for ((had, spent, after) in listOf(Triple(1200, 300, 900), Triple(200, 300, 0))) {
+            val game = FakeGame(profile).also { it.savedRings = had }
+            assertEquals(after - had, play(game, rings = -spent).deliveredRings)
+            assertEquals(after, game.i32(profile.ringTotal))
+        }
+    }
+
     @Test fun addsRingsOnlyUpToTheLimitAndLeavesAnOddTotalAlone() {
         for ((had, after) in listOf(99_970 to 99_999, 99_999 to 99_999, 150_000 to 150_000)) {
             val rich = FakeGame(profile).also { it.savedRings = had }

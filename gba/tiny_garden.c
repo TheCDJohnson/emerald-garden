@@ -72,6 +72,26 @@ bool tiny_save(struct mCore *core, const struct tiny_numbers *n)
 
 bool tiny_linked(struct mCore *core, const struct tiny_numbers *n) { return tiny_there(core, n) && core->busRead8(core, n->linked); }
 
+static int32_t in_purse(int64_t rings) { return rings < 0 ? 0 : rings > TINY_RINGS ? TINY_RINGS : rings; }
+
+void tiny_rings(struct mCore *core, const struct tiny_numbers *n, struct tiny_purse *purse)
+{
+    if (!purse->on) return;
+    if (!tiny_there(core, n) || tiny_linked(core, n)) { purse->there = false; return; }
+    int32_t now = core->busRead32(core, n->rings);
+    if (purse->there || purse->join) {
+        // The first time its own rings are all new.
+        int32_t won = purse->join ? in_purse(now) : now - purse->total;
+        purse->join = false;
+        purse->change += won;
+        purse->total = in_purse((int64_t)purse->total + won);
+    }
+    purse->there = true;
+    purse->total = in_purse((int64_t)purse->total + purse->add);
+    purse->add = 0;
+    if (now != purse->total) core->busWrite32(core, n->rings, purse->total);
+}
+
 // Each part has its function first. The hand keeps its place at 10 and 14, and the menu its line at 14.
 enum { PARTS = 70, PART = 36 };
 static uint32_t part(struct mCore *core, const struct tiny_numbers *n, uint32_t function)

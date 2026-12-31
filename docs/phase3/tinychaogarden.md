@@ -59,6 +59,18 @@ Beside the big garden the tiny one still shows the console's own picture.
 The garden has a hand and no touch screen. The app finds the hand in the program's list of tasks, by its function, puts it under the finger and presses A.
 A drag carries or strokes, and a tap also works on the menu, the shop and the icons of the two small games.
 
+## Rings
+
+The garden's count is at `0x030046B4` (s32). The page, the shop, both small games and the save all use it, and the page has room for 99,999. Found by comparing the memory
+with the page and checked by writing to it: the page follows, the shop takes from it and sells nothing without enough, a small game adds to it, and the save keeps it.
+
+The app has one purse for everything, so it never trusts the count in the garden's save. After each start it writes the total there (`tiny_rings`), then counts what the player wins
+and spends and notes it in the journal. The first time, the rings that were in the save join the total.
+
+A chao goes over the cable together with the ring count. The garden sells nothing while it is linked, so whatever the exchange does to its count is undone.
+What the big garden does with the number it gets is **not confirmed**. If its total grows by exactly the tiny garden's rings within half a minute of a link, the app takes that back,
+because these are the same rings, and writes a line in the log.
+
 ## Checked on a computer
 
 The larger picture is the same as the console's own wherever both show the garden, compared dot by dot over about 1000 pictures.

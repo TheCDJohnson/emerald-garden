@@ -97,7 +97,7 @@
 
 <img src="docs/images/tiny.png" alt="The Tiny Chao Garden on a dual-screen handheld: the garden on the top screen, the stats of the chao on the bottom one" width="100%">
 
-Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, with the garden on one screen and your chao's stats on the other. Send a chao over from the big garden, and take it back when you like.
+Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, with the garden on one screen and your chao's stats on the other. Send a chao over from the big garden, and take it back when you like. Both gardens and the levels share one purse of rings.
 
 ### Only one screen? That works too
 

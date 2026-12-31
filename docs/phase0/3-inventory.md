@@ -79,6 +79,9 @@ lobby, because the player can go to the black market before any garden. If the n
 Rings are in the main save and floor items in the Chao save, and the game writes the Chao save first. So the journal checks the two files
 separately. The kindergarten can save the Chao file in the middle of a visit, so the garden file is noted again when the items are handed over. With a `.raw` card there is only one file: a crash in the moment between the two writes could then lose that visit's rings.
 
+The Tiny Chao Garden spends from the same total. Outside a visit the journal notes that as fewer waiting rings, even fewer than none, and the next visit takes
+them out in the lobby. During a visit `RingPurse` compares both gardens once per field and passes each change on.
+
 ## Left to check on the Thor
 
 - Note the ring total before a visit, bring rings, and buy something. The total should be right after a restart too.

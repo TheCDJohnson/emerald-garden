@@ -20,16 +20,21 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         val pending: List<Item> = emptyList(), val rings: Int = 0, val attempts: Map<String, Snapshot> = emptyMap(),
         val visit: Visit? = null, val lastCleared: String? = null, val special: List<Item> = emptyList(), val emblems: Int = 0,
         val bank: Int = 0, val recent: List<String> = emptyList(), val cleared: Set<String> = emptySet(),
-        val knockedOut: Set<String> = emptySet(),
+        val knockedOut: Set<String> = emptySet(), val tinyJoined: Boolean = false,
     )
     private class Visit(val count: Int, val rings: Int, val card: CardMark, val special: List<Item>, val back: List<Item> = emptyList())
 
     /** Items waiting for the garden, oldest first. */
     val pending: List<Item> get() = read().pending
-    /** Rings waiting to join the total in SA2B, which its black market takes as money. */
+    /**
+     * Rings waiting to join the total in SA2B, which its black market takes as money. Below 0 when the player spent some of
+     * that total in the tiny garden. The next visit takes them out.
+     */
     val rings: Int get() = read().rings
-    /** All rings the player can spend: SA2B's total when its save was last written, and those still waiting. */
-    val ringTotal: Int get() = read().let { minOf(maxRings, it.bank + it.rings) }
+    /** All rings the player can spend, anywhere: SA2B's total when its save was last written, and those still waiting. */
+    val ringTotal: Int get() = read().let { (it.bank + it.rings).coerceIn(0, maxRings) }
+    /** Whether the rings that were in the tiny garden before the app shared them are part of the total. */
+    val tinyJoined: Boolean get() = read().tinyJoined
     /** Fruit, seeds, hats and eggs waiting for the garden, oldest first. */
     val special: List<Item> get() = read().special
     /** How many emblems the player has. They stay in the app. */
@@ -69,6 +74,16 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
         )
     }
 
+    /**
+     * The player won or, below 0, spent [change] rings in the tiny garden. The first call brings the ones that were there before.
+     * During a visit SA2B gets them right away, so they count as handed over like the others.
+     */
+    fun tinyRings(change: Int) = change {
+        val visit = it.visit
+        if (visit != null) it.copy(rings = it.rings + change, tinyJoined = true, visit = Visit(visit.count, visit.rings + change, visit.card, visit.special, visit.back))
+        else it.copy(rings = ((it.bank + it.rings).coerceIn(0, maxRings) + change).coerceIn(0, maxRings) - it.bank, tinyJoined = true)
+    }
+
     /** A visit begins, and the game is about to get [rings] rings. [card] describes the memory card as it is now. */
     fun ringsHandedOver(rings: Int, card: CardMark) = change { it.copy(visit = Visit(0, minOf(rings, it.rings), card, emptyList())) }
 
@@ -99,7 +114,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             val special = it.special.toMutableList()
             if (gardenSaved) visit.special.forEach(special::remove)
             it.copy(pending = it.pending.drop(items) + if (gardenSaved) visit.back else emptyList(), rings = it.rings - rings, special = special, visit = null,
-                bank = minOf(maxRings, if (mainSaved && total != null) total else it.bank + rings))
+                bank = (if (mainSaved && total != null) total else it.bank + rings).coerceIn(0, maxRings))
         }
     }
 
@@ -125,6 +140,8 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             cleared,
             // Missing in a journal from version 0.18 or older. What was cleared by then is off the list already.
             root.optJSONArray("knockedOut")?.strings()?.toSet() ?: cleared,
+            // Missing in a journal from version 0.81 or older.
+            root.optBoolean("tinyJoined"),
         )
     }
 
@@ -138,6 +155,7 @@ class Journal(private val file: File, private val maxRings: Int = 99_999, privat
             .put("special", JSONArray(s.special.map(Item::toString)))
             .put("emblems", s.emblems)
             .put("bank", s.bank)
+            .put("tinyJoined", s.tinyJoined)
             .put("recent", JSONArray(s.recent))
             .put("cleared", JSONArray(s.cleared.toList()))
             .put("knockedOut", JSONArray(s.knockedOut.toList()))

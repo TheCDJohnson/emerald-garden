@@ -252,6 +252,72 @@ class HaulTest {
         assertEquals(4650 to 0, journal.ringTotal to journal.rings)
     }
 
+    @Test fun theTinyGardenSpendsTheSameRings() {
+        val file = File(folder.root, "journal")
+        val journal = Journal(file)
+        journal.actCleared("x", emptyList(), 100)
+        journal.visit(0, 100, card(1)); journal.visitEnded(card(2), total = 5000)
+        assertFalse(journal.tinyJoined)
+        journal.tinyRings(25) // its own, from before
+        assertEquals(true to 5025, Journal(file).run { tinyJoined to ringTotal })
+        journal.tinyRings(-1000)
+        assertEquals(4025 to -975, journal.ringTotal to journal.rings)
+        journal.actCleared("y", emptyList(), 50)
+        assertEquals(4075, journal.ringTotal)
+        // SA2B had 5000 and gives 925 back. In the visit the tiny garden spends 75 more, and SA2B 1000.
+        journal.visit(0, -925, card(2))
+        journal.tinyRings(-75)
+        assertEquals("before SA2B saved", 4000, journal.ringTotal)
+        Journal(file).visitEnded(card(2))
+        assertEquals("a crash", 4000 to -1000, journal.ringTotal to journal.rings)
+        journal.visit(0, -1000, card(2))
+        journal.visitEnded(card(3), total = 3000)
+        assertEquals(3000 to 0, journal.ringTotal to journal.rings)
+        journal.tinyRings(-9999)
+        assertEquals("never below nothing", 0, journal.ringTotal)
+        journal.tinyRings(200_000)
+        assertEquals(99_999, journal.ringTotal)
+        journal.tinyRings(-9)
+        assertEquals(99_990, journal.ringTotal)
+    }
+
+    @Test fun ringsOfTheTinyGardenGoIntoTheJournalTogether() {
+        val file = File(folder.root, "journal")
+        val slip = RingSlip(Journal(file))
+        slip.turn(null)
+        assertFalse(file.exists())
+        slip.turn(12)
+        assertEquals("the first ones at once", 12, Journal(file).ringTotal)
+        repeat(5) { slip.turn(1); repeat(10) { slip.turn(0) } }
+        assertEquals(12, Journal(file).ringTotal)
+        repeat(30) { slip.turn(0) }
+        assertEquals(17, Journal(file).ringTotal)
+        slip.turn(-7); slip.flush(); slip.flush()
+        assertEquals(10, Journal(file).ringTotal)
+        val again = RingSlip(Journal(file)); again.turn(0); again.flush()
+        assertEquals(10, Journal(file).ringTotal)
+    }
+
+    @Test fun onePurseForBothGardens() {
+        val p = RingPurse(1000, 99_999)
+        assertEquals(1000, p.tiny)
+        assertEquals(0 to 1040, p.turn(1000, 40, false) to p.game)
+        assertEquals("bought at the black market", -300 to 740, p.turn(740, 0, false) to p.game)
+        assertEquals("both at once", 10 to 690, p.turn(750, -60, false) to p.game)
+        // The chao from the tiny garden brings its 690 rings, then a sale, which counts.
+        p.turn(690, 0, true)
+        assertEquals(0 to 690, p.turn(690 + 690, 0, true) to p.game)
+        assertEquals(1, p.refused)
+        assertEquals(80 to 770, p.turn(770, 0, true) to p.game)
+        repeat(1800) { p.turn(770, 0, false) }
+        assertEquals("long after the link it is a real one", 770 to 1540, p.turn(1540, 0, false) to p.game)
+        val rich = RingPurse(150_000, 99_999)
+        assertEquals(99_999, rich.tiny)
+        assertEquals("still more than the tiny one shows", 60 to 149_940, rich.turn(150_000, -60, false) to rich.game)
+        val poor = RingPurse(50, 99_999)
+        assertEquals("spent in both at the same moment", 0, poor.turn(10, -40, false).let { poor.game })
+    }
+
     @Test fun remembersTheLevelsPlayed() {
         val file = File(folder.root, "journal")
         file.writeText("""{"pending":[],"attempts":{},"lastCleared":"a"}""")

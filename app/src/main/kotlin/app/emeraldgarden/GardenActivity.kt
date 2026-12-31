@@ -14,6 +14,8 @@ import android.view.Surface
 import android.view.View
 import android.widget.Toast
 import app.emeraldgarden.haul.Item
+import app.emeraldgarden.haul.RingPurse
+import app.emeraldgarden.haul.RingSlip
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -32,6 +34,9 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var special = emptyList<Item>()
     private var rings = 0
     private var ringsBefore = 0
+    private val slip by lazy { RingSlip(journal) }
+    private var purse: RingPurse? = null
+    private var tinyOwed = 0
     private lateinit var reader: ChaoReader
     private lateinit var camera: GardenCamera
     @Volatile private var chao: ChaoList? = null
@@ -72,7 +77,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** The word that shows now. */
     @Volatile private var word: String? = null
     private val cartridge by lazy { TinyCartridge.of(this) }
-    private var plugged = false
+    @Volatile private var plugged = false
     private var tinyOut = false
     private fun tryTiny(on: Boolean) { choices.edit().putBoolean("trying tiny", on).commit() }
     private var linked = false
@@ -200,6 +205,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 else if (showing != 0 && guide.fields % LIVE_FIELDS == 0L) watchChao()
                 prompt.onField(ours = free && glass != null)
                 if (prompt.word != word) { word = prompt.word; main.post { glass?.prompt(word) } }
+                if (guide.phase == GardenPhase.CHAO_WORLD && plugged) shareRings()
                 if (guide.phase != before) main.post(::arrived)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
                 if (guide.phase == GardenPhase.LEFT) Dolphin.stop()
@@ -336,6 +342,20 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         android.view.Choreographer.getInstance().postFrameCallback(::drawTiny)
     }
 
+    /** On the game's thread, once per field: one purse for the game, the tiny garden and the app. */
+    private fun shareRings() {
+        gameRings() ?: return
+        val now = Dolphin.memory.i32(profile.ringTotal)
+        val p = purse ?: RingPurse(now, config.maxRings).also { purse = it; Dolphin.tinyPurse(it.tiny, !journal.tinyJoined) }
+        val won = Dolphin.tinyRings(tinyOwed).takeIf { it != Tiny.NOT_YET }
+        slip.turn(won)
+        val refused = p.refused
+        tinyOwed = p.turn(now, won ?: 0, Dolphin.tinyLinked())
+        if (won != null && won != 0) log("$won rings in the tiny garden, ${p.game} now")
+        if (p.refused != refused) log("a chao brought its ${now - p.game} rings along, which are the same ones")
+        if (p.game != now) Dolphin.memory.write(profile.ringTotal, p.game, 4)
+    }
+
     /** Takes over each new picture while somebody sees it. */
     private fun drawTiny(@Suppress("UNUSED_PARAMETER") time: Long) {
         if (isDestroyed || !running) return
@@ -373,6 +393,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private fun closed() {
         main.removeCallbacksAndMessages(null)
         refresh()
+        slip.flush()
         journal.visitEnded(files.mark(), guide.stock, gameRings())
         report()
         val saved = status?.onDisk == true
@@ -411,6 +432,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         // The tiny garden saves in between two of its pictures.
         if (plugged) { Dolphin.tinySave(); SystemClock.sleep(60) }
         Dolphin.setPaused(true)
+        slip.flush()
         log("paused")
         picture = null
         showGlass()
@@ -666,6 +688,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         // The tiny garden saves in between two of its pictures, so the game has to go on for a moment.
         if (plugged && running) { Dolphin.tinySave(); SystemClock.sleep(60) }
         Dolphin.setPaused(true)
+        slip.flush()
         // Android may end the app from here on, which is no crash.
         if (plugged) tryTiny(false)
     }

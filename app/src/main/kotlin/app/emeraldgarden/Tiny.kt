@@ -8,6 +8,8 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import app.emeraldgarden.haul.Journal
+import app.emeraldgarden.haul.RingSlip
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.locks.LockSupport
@@ -16,7 +18,7 @@ import kotlin.concurrent.thread
 
 /** Where the Tiny Chao Garden is on the Sonic Advance cartridge, from the profile, in the order of gba/tiny_garden.h. */
 class TinyGame(o: JSONObject) {
-    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "icons", "linked", "cable", "talk").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
+    val numbers = listOf("mainLoop", "enter", "language", "gardenLoop", "save", "screen", "first", "garden", "leaving", "parts", "hand", "menu", "icons", "linked", "cable", "talk", "rings").map { o.getString(it).removePrefix("0x").toLong(16).toInt() }.toIntArray()
 }
 
 /** The player's Sonic Advance with the garden on it, and the one save that the menu, the levels and the Chao Garden share. */
@@ -59,6 +61,11 @@ object Tiny {
     @JvmStatic external fun inGarden(): Boolean
     /** Draws a [TinyPart] by its number, as wide and high as [picture] is. Gives what [TinySpot] reads, or 0 when there was nothing to draw. */
     @JvmStatic external fun look(part: Int, picture: Bitmap): Int
+    /** The rings the garden has from now on. With [join] its own ones, from before the app shared them, count on top. */
+    @JvmStatic external fun purse(total: Int, join: Boolean)
+    /** What the player won and spent here since the last call, or [NOT_YET] while the garden has not got its rings. */
+    @JvmStatic external fun rings(): Int
+    const val NOT_YET = Int.MIN_VALUE
     @JvmStatic external fun rate(): Int
     @JvmStatic external fun save(): Boolean
     @JvmStatic external fun close()
@@ -125,7 +132,7 @@ interface TinyDoor {
 }
 
 /** Runs the garden on a thread of its own, from [open] to [close]. Each time it starts where the save says, which takes a moment. */
-class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boolean, private val onLeft: () -> Unit) : TinyDoor {
+class TinyPlayer(private val cartridge: TinyCartridge?, private val journal: Journal, private val sound: Boolean, private val onLeft: () -> Unit) : TinyDoor {
     private val main = Handler(Looper.getMainLooper())
     private var worker: Thread? = null
     @Volatile private var running = false
@@ -151,6 +158,9 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
             main.post { views.forEach { it.say(why) } }
             return
         }
+        // The rings are the ones of the whole app. What is won or spent goes into the journal, and never by the garden's own save.
+        val slip = RingSlip(journal)
+        Tiny.purse(journal.ringTotal, !journal.tinyJoined)
         val rate = Tiny.rate()
         val track = if (sound) runCatching { speaker(rate) }.getOrNull() else null
         val samples = ShortArray(8192)
@@ -162,6 +172,7 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
         while (running) {
             val picture = pictures[n++ % 3]
             val got = Tiny.frame(glass or pad, touched, picture, samples)
+            slip.turn(Tiny.rings().takeIf { it != Tiny.NOT_YET })
             if (got < 0) { left = true; break }
             val plain = views.filter { it.part == TinyPart.CONSOLE }
             if (plain.isNotEmpty()) main.post { plain.forEach { it.show(picture) } }
@@ -183,6 +194,7 @@ class TinyPlayer(private val cartridge: TinyCartridge?, private val sound: Boole
             }
         }
         track?.run { runCatching { pause(); flush() }; release() }
+        slip.flush()
         Tiny.save()
         Tiny.close()
         val me = Thread.currentThread()
