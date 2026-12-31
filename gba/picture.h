@@ -28,11 +28,11 @@ struct picture_line {
     uint16_t palette; // number of the copy
 };
 
-struct picture_sprite { int x, y, w, h, bw, bh, dx, dy; uint16_t a0, a1, a2; bool known; uint8_t hud, ring; };
+struct picture_sprite { int x, y, w, h, bw, bh, dx, dy; uint16_t a0, a1, a2; bool known; uint8_t hud, ring; uint32_t looks; };
 
 struct scene {
     bool ok, level;
-    int left, sprites;
+    int left, sprites, px, py;
     struct level_map map[2];
     struct picture_line line[SCREEN_H];
     uint16_t palette[SCREEN_H + 1][512];
@@ -45,7 +45,8 @@ struct scene {
 // A background that is one picture as wide as the console's screen or a little more, with nothing beside it. It goes on mirrored.
 struct one_picture { uint8_t level, bg; int moves, width; }; // moves: how far a line may scroll and still be a part of it
 // hud_frame: when the score's tiles move about, how far after the first of them the frame around the rings is, a sprite of 64 x 32.
-struct picture_numbers { int hud_from, hud_to, hud_frame, ring_tile, level, ones; const struct one_picture *one; };
+// px, py: the player's place on the console's screen.
+struct picture_numbers { int px, py; int hud_from, hud_to, hud_frame, ring_tile, level, ones; const struct one_picture *one; };
 
 // Rings the game leaves out because its own screen ends before them, in places on the console's screen.
 struct extra_ring { int x, y; };

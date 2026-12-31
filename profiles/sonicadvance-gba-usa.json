@@ -182,7 +182,7 @@
       "checkpoints": ["0x0E38", "0x18E8", "0x2568", "0x26B0"]
     },
     {
-      "name": "Neo Green Hill Act 2",
+      "name": "Neo Green Hill Act 2", "boss": true,
       "zone": "0x00",
       "act": 1,
       "next": "0x7F00",
@@ -204,7 +204,7 @@
       "checkpoints": ["0x06E8", "0x1108", "0x1318", "0x1D20"]
     },
     {
-      "name": "Secret Base Act 2",
+      "name": "Secret Base Act 2", "boss": true,
       "zone": "0x00",
       "act": 3,
       "next": "0x7F00",
@@ -226,7 +226,7 @@
       "checkpoints": ["0x0880", "0x0A70", "0x0B20", "0x0E70", "0x0F18", "0x1808"]
     },
     {
-      "name": "Casino Paradise Act 2",
+      "name": "Casino Paradise Act 2", "boss": true,
       "zone": "0x01",
       "act": 5,
       "next": "0x7F00",
@@ -248,7 +248,7 @@
       "checkpoints": ["0x0B00", "0x14C8", "0x18E8", "0x1AC0", "0x1D48", "0x21F8"]
     },
     {
-      "name": "Ice Mountain Act 2",
+      "name": "Ice Mountain Act 2", "boss": true,
       "zone": "0x01",
       "act": 7,
       "next": "0x7F00",
@@ -270,7 +270,7 @@
       "checkpoints": ["0x0710", "0x1100", "0x1260", "0x1A68"]
     },
     {
-      "name": "Angel Island Act 2",
+      "name": "Angel Island Act 2", "boss": true,
       "zone": "0x02",
       "act": 9,
       "next": "0x7F00",
@@ -281,7 +281,7 @@
       "checkpoints": ["0x0BC8", "0x1160", "0x2008"]
     },
     {
-      "name": "Egg Rocket",
+      "name": "Egg Rocket", "boss": true,
       "zone": "0x02",
       "act": 10,
       "next": "0x7F00",
@@ -292,7 +292,7 @@
       "checkpoints": ["0x0498", "0x0500", "0x0D00"]
     },
     {
-      "name": "Cosmic Angel",
+      "name": "Cosmic Angel", "boss": true,
       "zone": "0x02",
       "act": 11,
       "next": "0x7F00",
@@ -303,7 +303,7 @@
       "checkpoints": ["0x1450", "0x16B0", "0x1848", "0x2018"]
     },
     {
-      "name": "X-Zone",
+      "name": "X-Zone", "boss": true,
       "zone": "0x03",
       "act": 12,
       "next": "0x7F00",
@@ -315,7 +315,7 @@
       "random": false
     },
     {
-      "name": "Moon Zone",
+      "name": "Moon Zone", "boss": true,
       "zone": "0x03",
       "act": 13,
       "next": "0x7F00",

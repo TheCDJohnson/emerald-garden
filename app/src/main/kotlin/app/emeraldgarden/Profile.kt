@@ -23,6 +23,8 @@ class Act(val key: String, val name: String, val zone: Int, val act: Int, /** Th
     val runners: Set<Runner>? = null,
     /** Takes the place of [next] for these. */
     private val nextFor: Map<Runner, Int> = emptyMap(),
+    /** It ends with a boss. */
+    val boss: Boolean = false,
 ) {
     fun next(runner: Runner) = nextFor[runner] ?: next
     /** Whether this act is cleared once the game goes to [place]. An act may have an exit for each player, and it counts whoever finds it. */
@@ -157,6 +159,7 @@ class Profile(json: String, rom: ByteArray? = null) {
             it.optJSONArray("checkpointNumbers")?.let { a -> (0 until a.length()).map(a::getInt) },
             it.optJSONArray("for")?.let { a -> (0 until a.length()).map { i -> Runner.of(a.getString(i)) }.toSet() },
             it.optJSONObject("nextFor")?.let { o -> o.keys().asSequence().associate { who -> Runner.of(who) to o.hex(who) } }.orEmpty(),
+            it.optBoolean("boss"),
         )
     }
     /** Null when the app cannot show this game in 16:9. */
@@ -206,6 +209,11 @@ class Profile(json: String, rom: ByteArray? = null) {
         val lastSecond = o.getInt("lastSecond")
         val backToSecond = o.getInt("backToSecond")
     }
+
+    /** The acts one after the other, without the ones that are only for somebody else than [runner]. */
+    fun inOrder(runner: Runner): List<Act> = runners.keys.let { all -> if (runner in all) runner else all.first() }.let { who -> acts.filter { who in runners(it) } }
+    /** The act after [act] in [inOrder]. After the last one it starts over. */
+    fun after(act: Act, runner: Runner): Act = inOrder(runner).let { it[(it.indexOf(act) + 1) % it.size] }
 
     /** The act before [act] in the game. */
     fun before(act: Act) = acts.getOrNull(acts.indexOf(act) - 1)

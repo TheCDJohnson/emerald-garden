@@ -651,6 +651,9 @@ public final class Desktop {
     }
 
     private static boolean pads;
+    private static String padName;
+    /** What the first controller calls itself, or null when there is none. */
+    public static String padName() { return padName; }
     private static final GLFWGamepadState state = GLFWGamepadState.create();
     private static final int[] BUTTONS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT};
@@ -668,9 +671,11 @@ public final class Desktop {
         boolean[] now = new boolean[BUTTONS.length];
         Arrays.fill(axes, 0);
         pads = false;
+        padName = null;
         for (int j = GLFW_JOYSTICK_1; j <= GLFW_JOYSTICK_4; j++) {
             if (!glfwJoystickIsGamepad(j) || !glfwGetGamepadState(j, state)) continue;
             pads = true;
+            if (padName == null) padName = glfwGetGamepadName(j);
             if (!mine) continue;
             for (int b = 0; b < now.length; b++) now[b] |= state.buttons(b) == GLFW_PRESS;
             for (int a = 0; a < 6; a++) { float v = a < 4 ? calm(state.axes(a)) : (state.axes(a) + 1) / 2; if (Math.abs(v) > Math.abs(axes[a])) axes[a] = v; }

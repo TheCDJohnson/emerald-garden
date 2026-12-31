@@ -4,6 +4,7 @@ public class InputDevice { public static final int SOURCE_KEYBOARD = 0x101, SOUR
     /** A keyboard is always there, and its Tab key does the same as Select. */
     public static int[] getDeviceIds() { return new int[] {1}; }
     public static InputDevice getDevice(int id) { return new InputDevice(); }
+    public String getName() { return desktop.Desktop.padName(); }
     public boolean isVirtual() { return false; }
     public boolean supportsSource(int s) { return true; }
 }

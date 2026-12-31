@@ -23,6 +23,8 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
     var hero: Hero
         get() = stats.hero
         set(value) { stats.hero = value }
+    /** The one it shows. */
+    val current get() = focus.current
     private val name = Ui.text(context, "", 20f, Ui.ink, true).apply { maxLines = 1 }
     private val where = Ui.text(context, "", 14f, Ui.dim).apply { maxLines = 1 }
     private val face = ImageView(context).apply { setImageResource(R.drawable.sprout) }

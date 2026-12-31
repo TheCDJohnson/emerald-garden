@@ -80,6 +80,12 @@ with a stand-in for the GameCube: reading, sending a made-up chao and rings, its
 
 On an Android emulator, too: the garden from the main menu with two screens, saved on leaving, and then plugged into Dolphin beside a stand-in disc, with its picture on the second screen.
 
+## A button held while it opens
+
+Before 0.83 a button held while the garden opened, or a save with Sonic Advance's own settings in it, let the cartridge run into its title. That starts a transfer for each line of the
+picture (DMA 0), which moves the background and went on under the garden: the page stood too far left or fell into stripes. Now the app holds all buttons back until the garden is
+there, and stops these transfers. Checked with five sets of held buttons and two saves.
+
 ## Save & Exit beside the big garden
 
 The garden's own "Save & Exit" saves and then starts the tiny garden again, so that the link to the big one keeps working. The app counts these exits (`Dolphin.tinyLeft`) and closes the window.

@@ -179,6 +179,23 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
     /** Takes away everything that lets a chao sleep. Those that sleep then wake up by themselves. */
     fun wake(): Int? = each { at -> p.needs.sleep.forEach { memory.write(at + it, 0, 2) } }
 
+    /**
+     * Takes the animal parts off chao [id], or off all of them when it is empty, and leaves everything else as it is. A chao that is in the garden now keeps
+     * its looks until the game builds it anew, the next time Sonic comes in. Gives how many had any, or null when the records are not where the profile says.
+     */
+    fun removeParts(id: String): Int? {
+        val chao = read()
+        if (!chao.known) return null
+        val r = p.record
+        val records = chao.all.filter { !it.egg && (id.isEmpty() || it.id == id) }.map { first() + it.id.substringBefore(':').toInt() * p.bought.chaoStride + r.parts }
+        val parts = 0 until r.partCount
+        // An animal's number, or -1 for none. Anything else is not the parts.
+        if (records.any { at -> parts.any { memory.u8(at + it).toByte() !in -1..r.partMax } }) return null
+        val dressed = records.filter { at -> parts.any { memory.u8(at + it) != NONE } }
+        for (at in dressed) parts.forEach { memory.write(at + it, NONE, 1) }
+        return dressed.size
+    }
+
     private fun each(change: (record: Int) -> Unit): Int? {
         val chao = read()
         if (!chao.known) return null
@@ -282,6 +299,7 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
             return plain.map { if (it == ' ') 0x5F else it.code - 0x20 }
         }
         const val NAME_LENGTH = 7
+        private const val NONE = 0xFF
 
         /** The game's own letters for chao names. The last 16 are special marks the app does not know. */
         fun name(codes: List<Int>): String = codes.takeWhile { it != 0 }.joinToString("") { c ->

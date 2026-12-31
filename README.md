@@ -124,6 +124,9 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 - Up to 120 FPS, at the normal game speed
 - A 2.5D look with soft backgrounds, shadows and lighting (experimental, can be turned off)
 - Random levels that do not repeat until you have cleared them all, and a level select for the rest
+- Play a whole game in order, and it remembers where you left off
+- Pick a trait for your chao, and enemies drop more of what raises it
+- Test and swap the buttons of your controller
 - Cheats: Invincible Sonic, and unlock all levels
 
 **The Chao Garden**
@@ -132,6 +135,8 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 - Stats, mood, age and evolution of every chao on the second screen, and you can rename them
 - Chao stats, pause and saving windows in the app's own style, in the color of your character
 - The Tiny Chao Garden from Sonic Advance, alone or linked to the big one
+- Take animal parts off a chao, stats untouched
+- The new look, the GameCube windows, or a clean picture with none
 - 10 playable characters
 - Free camera on the right stick, graphics presets, and a jukebox with the game's songs
 

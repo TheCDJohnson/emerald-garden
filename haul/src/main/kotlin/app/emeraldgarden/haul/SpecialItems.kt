@@ -9,6 +9,13 @@ import kotlin.random.Random
  */
 class SpecialItems(config: JSONObject) {
     private val chances = config.getJSONObject("chances").weights().mapKeys { ItemType.valueOf(it.key.uppercase()) }
+    /** How many times as often an egg comes up after a boss. The other kinds share what is left as ever. */
+    private val bossChances = config.getDouble("bossEggs").let { times ->
+        val all = chances.values.sum()
+        val egg = chances.getValue(ItemType.EGG)
+        val more = minOf(egg * times, all)
+        chances.mapValues { (type, weight) -> if (type == ItemType.EGG) more else weight * (all - more) / (all - egg) }
+    }
     private val rarity = config.getJSONObject("rarity").weights()
     private val eggRarity = config.getJSONObject("eggRarity").weights()
     private val items: Map<ItemType, Map<String, List<Item>>> = config.getJSONObject("items").let { all ->
@@ -25,8 +32,9 @@ class SpecialItems(config: JSONObject) {
     /** How rare an item is among its own kind. */
     fun rarity(item: Item): String = items.getValue(item.type).entries.first { item in it.value }.key
 
-    fun roll(random: Random): Item {
-        val type = chances.pick(random)
+    /** [boss] is after an act that ends with one. */
+    fun roll(random: Random, boss: Boolean = false): Item {
+        val type = (if (boss) bossChances else chances).pick(random)
         val tiers = items.getValue(type)
         val weights = if (type == ItemType.EGG) eggRarity else rarity
         return tiers.getValue(weights.filterKeys(tiers::containsKey).pick(random)).random(random)

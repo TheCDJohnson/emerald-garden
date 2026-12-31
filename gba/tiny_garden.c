@@ -33,18 +33,28 @@ static bool until(struct mCore *core, uint32_t to, int frames)
     return false;
 }
 
+// The cartridge's title moves its picture line by line, with a DMA that would go on under the garden and pull its page around.
+static void calm(struct mCore *core)
+{
+    for (int dma = 0; dma < 4; dma++) if (dma == 0 || dma == 3) core->busWrite16(core, 0x040000BA + dma * 12, 0);
+}
+
 bool tiny_enter(struct mCore *core, const struct tiny_numbers *n)
 {
     struct GBA *gba = core->board;
+    // A button that is still held, from the menu before, would take the cartridge to its title or reset it.
+    core->setKeys(core, 0);
     for (int i = 0; i < BOOT_FRAMES; i++) {
         int now = gba->video.frameCounter;
         while (gba->video.frameCounter == now) core->step(core);
     }
     if (!until(core, n->mainLoop, 60)) return false;
     core->busWrite8(core, n->language, 1);
+    calm(core);
     go(core, n->enter, n->mainLoop);
     for (int i = 0; i < 240; i++) {
         if (!until(core, n->gardenLoop, 60)) return false;
+        calm(core);
         if (tiny_there(core, n)) return true;
         core->step(core);
     }

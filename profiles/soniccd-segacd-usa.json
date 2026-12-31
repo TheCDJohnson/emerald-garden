@@ -250,7 +250,7 @@
       ]
     },
     {
-      "name": "Palmtree Panic Act 3",
+      "name": "Palmtree Panic Act 3", "boss": true,
       "zone": "0x00",
       "act": 2,
       "next": "0x7F00",
@@ -294,7 +294,7 @@
       ]
     },
     {
-      "name": "Collision Chaos Act 3",
+      "name": "Collision Chaos Act 3", "boss": true,
       "zone": "0x01",
       "act": 2,
       "next": "0x7F00",
@@ -335,7 +335,7 @@
       ]
     },
     {
-      "name": "Tidal Tempest Act 3",
+      "name": "Tidal Tempest Act 3", "boss": true,
       "zone": "0x02",
       "act": 2,
       "next": "0x7F00",
@@ -382,7 +382,7 @@
       ]
     },
     {
-      "name": "Quartz Quadrant Act 3",
+      "name": "Quartz Quadrant Act 3", "boss": true,
       "zone": "0x03",
       "act": 2,
       "next": "0x7F00",
@@ -425,7 +425,7 @@
       ]
     },
     {
-      "name": "Wacky Workbench Act 3",
+      "name": "Wacky Workbench Act 3", "boss": true,
       "zone": "0x04",
       "act": 2,
       "next": "0x7F00",
@@ -472,7 +472,7 @@
       ]
     },
     {
-      "name": "Stardust Speedway Act 3",
+      "name": "Stardust Speedway Act 3", "boss": true,
       "zone": "0x05",
       "act": 2,
       "next": "0x7F00",
@@ -523,7 +523,7 @@
       ]
     },
     {
-      "name": "Metallic Madness Act 3",
+      "name": "Metallic Madness Act 3", "boss": true,
       "zone": "0x06",
       "act": 2,
       "next": "0x7F00",

@@ -33,12 +33,19 @@ class HaulConfig(json: String) {
     val rareAnimals = root.getJSONArray("rareAnimals").strings()
     val rareAnimalPercent = root.getDouble("rareAnimalPercent")
     val crystals = root.getJSONArray("crystals").strings()
+    /** What raises each trait of a chao, by the trait's name. */
+    val traits: Map<String, Trait> = root.getJSONObject("traits").let { all -> all.keys().asSequence().associateWith { all.getJSONObject(it).let { t -> Trait(t.getJSONArray("animals").strings(), t.getJSONArray("crystals").strings()) } } }
+    /** How many of all drops are for the trait the player asks for. The rest is as without it. */
+    val focusPercent = root.getDouble("focusPercent")
     val special = SpecialItems(root.getJSONObject("special"))
     val camera = root.getJSONObject("gardenCamera").let { c ->
         val number = { key: String -> c.getDouble(key).toFloat() }
         CameraConfig(number("turnPerSecond"), number("tiltPerSecond"), number("lowest"), number("highest"), number("deadZone"))
     }
 }
+
+/** The animals and crystals that raise one trait. */
+class Trait(val animals: List<String>, val crystals: List<String>)
 
 /** How the right stick moves the garden camera, in degrees. [lowest] and [highest] are how far it may stand over Sonic. */
 class CameraConfig(val turnPerSecond: Float, val tiltPerSecond: Float, val lowest: Float, val highest: Float, val deadZone: Float)
@@ -65,8 +72,9 @@ data class Slot(val item: Item, val banked: Boolean, val locked: Boolean = false
 /** The slot the next drop replaces: the last one that is not locked. Null while there is room, or when all are locked. */
 fun List<Slot>.nextOut(count: Int): Int? = if (size < count) null else indexOfLast { !it.locked }.takeIf { it >= 0 }
 
-/** The items of one act in play. Every enemy drops one. Not thread safe: use it from the emulation thread. */
-class Haul(private val config: HaulConfig, private val random: Random, start: Snapshot = Snapshot.EMPTY) {
+/** The items of one act in play. Every enemy drops one, more of them for the trait in [focus] if there is one. Not thread safe: use it from the emulation thread. */
+class Haul(private val config: HaulConfig, private val random: Random, start: Snapshot = Snapshot.EMPTY, focus: String? = null) {
+    private val wanted = config.traits[focus]
     private var serial = 0
     private val held = kept(start)
     private val defeated = start.defeated.toMutableSet()
@@ -89,7 +97,8 @@ class Haul(private val config: HaulConfig, private val random: Random, start: Sn
     }
 
     private fun roll(): Item =
-        if (random.nextBoolean()) Item(ItemType.ANIMAL, (if (random.nextDouble() * 100 < config.rareAnimalPercent) config.rareAnimals else config.animals).random(random))
+        if (wanted != null && random.nextDouble() * 100 < config.focusPercent) { if (random.nextBoolean()) Item(ItemType.ANIMAL, wanted.animals.random(random)) else Item(ItemType.CRYSTAL, wanted.crystals.random(random)) }
+        else if (random.nextBoolean()) Item(ItemType.ANIMAL, (if (random.nextDouble() * 100 < config.rareAnimalPercent) config.rareAnimals else config.animals).random(random))
         else Item(ItemType.CRYSTAL, config.crystals.random(random))
 
     /** Locks the item in slot [index], or lets it go again. */

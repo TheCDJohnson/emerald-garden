@@ -70,6 +70,28 @@ class ChaoTest {
         assertNull(news.held)
     }
 
+    @Test fun animalPartsComeOffAndNothingElseChanges() {
+        fun parts(i: Int) = (0 until 8).map { ram.u8(record(i) + 0x11C + it) }
+        fun wear(i: Int, vararg animals: Int) = animals.forEachIndexed { n, a -> ram.write(record(i) + 0x11C + n, a, 1) }
+        val none = List(8) { 0xFF }
+        chao(0, "Momo"); wear(0, 3, 255, 20, 0, 255, 255, 7, 255)
+        chao(1, "Bo"); wear(1, 255, 255, 255, 255, 255, 255, 255, 255)
+        chao(2, "Lu"); wear(2, 9, 9, 9, 9, 9, 9, 9, 9)
+        ram.write(record(0) + 0x118, 0x1234, 4)
+        val before = HashMap(ram.ram)
+        assertEquals(1, reader.removeParts(reader.read().all[0].id))
+        assertEquals(none, parts(0)); assertEquals(List(8) { 9 }, parts(2))
+        assertEquals(1, reader.removeParts(""))
+        assertEquals(0, reader.removeParts(""))
+        for (i in 0..2) assertEquals(none, parts(i))
+        val spots = (0..2).flatMap { i -> (0 until 8).map { record(i) + 0x11C + it } }.toSet()
+        assertEquals("only the parts", before.filterKeys { it !in spots }, ram.ram.filterKeys { it !in spots })
+        // Something else stands there: hands off.
+        wear(2, 21)
+        assertNull(reader.removeParts(""))
+        assertEquals(21, parts(2)[0])
+    }
+
     @Test fun readsTheCardInSlotB() {
         ram.write(p.saveCardChannel, 1, 4)
         chao(0, "A")

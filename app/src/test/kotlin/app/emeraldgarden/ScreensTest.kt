@@ -69,7 +69,7 @@ class ScreensTest {
         val at = IntArray(2).also(v::getLocationInWindow)
         if (v.hasOnClickListeners() && v.resources.displayMetrics.density.let { v.height < 47 * it || v.width < 47 * it || it < size.density * 0.7f }) problems += "too small to tap: $what ${v.width}x${v.height}"
         // Everything to press leans, and Android adds no upright box when a gamepad selects it.
-        if (v.hasOnClickListeners() && (v.background !is Slab || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
+        if (v.hasOnClickListeners() && (v.background !is Slab && v !is GameCard || v.defaultFocusHighlightEnabled)) problems += "does not lean: $what"
         if (v.hasOnClickListeners() && generateSequence(v.parent) { it.parent }.none { it is android.widget.ScrollView } &&
             (at[0] < 0 || at[1] < 0 || at[0] + v.width > size.width || at[1] + v.height > size.height)) problems += "off the screen: $what"
         if (v is TextView && v.hasOnClickListeners() && (0 until (v.layout?.lineCount ?: 1) - 1).any { v.text[v.layout.getLineEnd(it) - 1] != ' ' }) problems += "splits a word: $what"
@@ -108,7 +108,7 @@ class ScreensTest {
     }
 
     @Test fun tinyGarden() = sizes.forEach { size ->
-        val inside = { c: Activity, one: Boolean -> GardenPanel(c, 250, object : GardenActions by Doors() { override val tiny = TinyStand(); override val resume: (() -> Unit)? = if (one) { {} } else null }).apply {
+        val inside = { c: Activity, one: Boolean -> GardenPanel(c, 250, object : GardenActions by Doors() { override val tiny = TinyStand(); override val resume: (() -> Unit)? = if (one) { {} } else null; override val swapScreens: (() -> Unit)? = if (one) null else { {} } }).apply {
             show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1), "")) } }
         screen(size, "tiny-garden-button") { c -> inside(c, false) }
         screen(size, "tiny-garden") { c -> inside(c, false).apply { press(this, "Tiny garden") } }
@@ -499,19 +499,21 @@ class ScreensTest {
         screen(size, "loading") { c -> LoadingCover(c).apply { show("Emerald Hill Act 1", color = profile.firstAct.color) } }
     }
 
-    private class Doors(override val hero: Hero = Hero.SONIC, override val song: Int? = null) : GardenActions {
+    private inner class Doors(override val hero: Hero = Hero.SONIC, override val song: Int? = null) : GardenActions {
         override fun quit() = Unit; override val swapScreens = {}; override fun shareResults() = Unit; override fun rename(id: String, name: String) = Unit
         override fun care(care: Care) = Unit; override val growth = 5; override fun grow(times: Int) = Unit; override fun play(song: Int?) = Unit
         override var graphics = GardenGraphics(); override fun draw(graphics: GardenGraphics) { this.graphics = graphics }
         override var chosenHero = hero; override fun choose(hero: Hero) { chosenHero = hero }; override fun changeNow() = Unit
+        override val traits = config.traits.keys.toList(); override var dropsFor: String? = "fly"
     }
 
     @Test fun gardenSettings() = sizes.forEach { size ->
         fun page(name: String, doors: Doors, then: (GardenPanel) -> Unit) =
-            screen(size, name) { c -> GardenPanel(c, 3, doors).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); then(this) } }
+            screen(size, name) { c -> GardenPanel(c, 3, doors).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), if (name == "garden-chao-parts") ChaoList(listOf(chao("a", "Momo", 1000)), "a", area = 1) else null, "")); press(this, "Settings"); then(this) } }
         page("garden-settings", Doors(Hero.AMY)) {}
         page("garden-chao", Doors(Hero.SHADOW)) { press(it, "Chao settings"); it.cared("Your chao could not be found, so the app changed nothing. Please share the results.", false) }
         page("garden-chao-growth", Doors()) { press(it, "Chao settings"); press(it, "20x") }
+        page("garden-chao-parts", Doors()) { press(it, "Chao settings"); press(it, "All chao") }
         page("garden-graphics", Doors(Hero.TAILS)) { press(it, "Graphics") }
         val doors = Doors(Hero.KNUCKLES)
         page("garden-graphics-high", doors) { press(it, "Graphics"); press(it, "High"); press(it, "SSAA 4x") }
@@ -585,7 +587,8 @@ class ScreensTest {
             // The way there, with > between the pages.
             open?.split(" > ")?.forEach { step ->
                 val all = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, step, View.FIND_VIEWS_WITH_TEXT) }
-                var v: View? = all.first { (it as? TextView)?.text?.toString() == step && it.isShown }
+                var v: View? = all.firstOrNull { (it as? TextView)?.text?.toString() == step && it.isShown }
+                    ?: ArrayList<View>().also { home.window.decorView.findViewsWithText(it, "$step. ", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.first { (it as? GameCard)?.title == step && it.isShown }
                 while (v != null && !v.hasOnClickListeners()) v = v.parent as? View
                 v!!.performClick()
                 org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
@@ -628,7 +631,8 @@ class ScreensTest {
         App.runner(app, Runner.SONIC)
         assertEquals("the two gardens share a line, half each", 1, listOf("Chao Garden", "Tiny Chao Garden").map { t -> generateSequence(find(Robolectric.buildActivity(HomeActivity::class.java).setup().get().also { h -> h.findViewById<View>(android.R.id.content).run { measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY)); layout(0, 0, size.width, size.height) } }, t)) { it.parent as? View }.first { it.hasOnClickListeners() }.run { width / 4 to top } }.toSet().size)
         for (name in listOf("Chemical Plant Act 1", "Chemical Plant Act 2", "Casino Night Act 1", "Sky Chase")) journal.actCleared(profile.acts.first { it.name == name }.key, emptyList(), 0, null)
-        val levels = page("home-levels", "Level select") {}
+        page("home-games", "Level select") {}.let { home -> assertTrue(find(home, "5 of 20 levels cleared") != null && find(home, "Choose your game file") != null) }
+        val levels = page("home-levels", "Level select > Sonic 2") {}
         assertTrue(find(levels, "Death Egg") != null)
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
@@ -644,6 +648,19 @@ class ScreensTest {
             @Suppress("DEPRECATION") home.onBackPressed(); settle()
             assertTrue(find(home, "Guide, bug report") == null && find(home, "Level select") != null)
         }
+        page("settings-pad", "Settings > Input > Test and swap buttons") {}.let { home ->
+            fun send(code: Int) = listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { home.dispatchKeyEvent(android.view.KeyEvent(it, code)) }
+            press2(home, "Detect buttons")
+            for (code in listOf(97, 96, 99)) send(code)
+            check(home, size, "settings-pad-asks", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            send(99); send(100)
+            assertTrue("A and B were swapped", App.pad(app).run { swapsAB && !swapsXY })
+            check(home, size, "settings-pad-done", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+            press2(home, "Swap A/B")
+            assertTrue(App.pad(app).usual)
+            press2(home, "Swap X/Y"); assertTrue(App.pad(app).swapsXY)
+        }
+        App.prefs(app).edit().remove("pad").commit()
         for (group in listOf("Games", "General", "Graphics", "Input", "Help", "About")) page("settings-${group.lowercase()}", "Settings > $group") {}
         page("credits", "Settings > About") {}.let { home ->
             press(home.window.decorView, "Credits and licenses")
@@ -713,11 +730,11 @@ class ScreensTest {
         val cd = App.add(app, SonicCdTest.sonicCd.inputStream()).single()
         assertEquals("a cartridge can still be added", "sonic1", App.add(app, Sonic1Test.fakeRom().inputStream()).single().game)
         assertEquals(listOf("sonic1", "sonic2", "sonic3", "soniccd").toSet(), App.games(app).map { it.profile.game }.toSet())
-        page("home-four-games", "Level select") {}.let { home -> assertTrue(find(home, "0 / 21") != null && find(home, "Stardust Speedway") != null) }
+        page("home-four-games", "Level select > Sonic CD") {}.let { home -> assertTrue(find(home, "0 / 21") != null && find(home, "Stardust Speedway") != null) }
         page("home-four-games-setup", "Settings > Games") {}
         val advance = listOf("ASOE", "A2NE", "B3SE").mapIndexed { i, code -> java.io.File(app.noBackupFilesDir, "game-sonicadvance${if (i == 0) "" else "${i + 1}"}.gba").apply { writeBytes(AdvanceTest.header("SONICADVANC${i + 1}", code)) } }
         assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).map { it.profile.title }.takeLast(3))
-        page("home-advance", "Level select") {}.let { home -> assertTrue(find(home, "0 / 30") != null && find(home, "Twinkle Snow") != null) }
+        page("home-advance", "Level select > Sonic Advance 2") {}.let { home -> assertTrue(find(home, "0 / 23") != null) }
         page("home-advance-setup", "Settings > Games") {}
         // The main menu with everything there, as each of the three. The page on GitHub shows these.
         for (r in Runner.entries.reversed()) { App.runner(app, r); page("home-full-${r.id}", null) {} }
@@ -746,12 +763,12 @@ class ScreensTest {
         }
         advance.forEach { it.delete() }
         assertTrue(File(app.noBackupFilesDir, "game-${cd.game}.chd").delete())
-        val three = page("home-three-games", "Level select") {}
+        val three = page("home-three-games", "Level select > Sonic 1") {}
         assertTrue(find(three, "0 / 19") != null && find(three, "Final Zone") != null)
         assertTrue(File(app.noBackupFilesDir, "game-${first.single().game}.md").delete())
-        val both = page("home-two-games", "Level select") {}
-        assertTrue(find(both, "6 / 32") != null && find(both, "1 / 12") != null && find(both, "5 / 20") != null)
-        page("home-two-games-3", "Level select") {}.let { home ->
+        page("home-two-games", "Level select") {}.let { home -> assertTrue(find(home, "1 of 12 levels cleared") != null && find(home, "5 of 20 levels cleared") != null) }
+        val both = page("home-two-games-2", "Level select > Sonic 2") {}
+        page("home-two-games-3", "Level select > Sonic 3") {}.let { home ->
             val sheet = generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }
             sheet.scrollTo(0, 100_000)
             for (act in listOf("Angel Island Act 2, locked", "Launch Base Act 2, locked")) {
@@ -769,10 +786,10 @@ class ScreensTest {
             check(home, size, "settings-cheat", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
         val locked = { home: Activity -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, ", locked", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.size }
-        assertEquals("without the cheat all but the cleared ones wait", 26, locked(both))
-        page("home-levels-cheat", "Level select") {}.let { home ->
+        assertEquals("without the cheat all but the cleared ones wait", 15, locked(both))
+        page("home-levels-cheat", "Level select > Sonic 2") {}.let { home ->
             assertEquals(0, locked(home))
-            assertTrue(find(home, "6 / 32") != null)
+            assertTrue(find(home, "5 / 20") != null)
         }
         page("settings-games-both", "Settings > Games") {}
         // Sonic & Knuckles goes under Sonic 3 by itself, and brings Knuckles to the menu.
@@ -784,7 +801,7 @@ class ScreensTest {
         App.add(app, Rom(KnucklesTest.fakeRom()))
         assertEquals("alone it does not take the place of both", listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
         page("home-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals(Runner.KNUCKLES, App.runner(app)); check(home, size, "home-knuckles", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
-        page("home-levels-knuckles", "Level select") {}.let { home -> generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000); check(home, size, "home-levels-knuckles-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
+        page("home-levels-knuckles", "Level select > Sonic 3") {}.let { home -> generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000); check(home, size, "home-levels-knuckles-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
         page("settings-games-knuckles", "Settings > Games") {}.let { home ->
             for (title in listOf("Sonic 3", "Sonic & Knuckles", "Sonic 3 & Knuckles")) assertTrue(title, find(home, "$title \u2713") != null)
         }
@@ -799,6 +816,9 @@ class ScreensTest {
         File(app.filesDir, "journal.json").delete()
         App.prefs(app).edit().clear().commit()
     }
+
+    /** Presses the one that can be seen. */
+    private fun press2(home: Activity, text: String) = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, text, View.FIND_VIEWS_WITH_TEXT) }.first { it.isShown && it.hasOnClickListeners() }.performClick()
 
     private fun find(home: Activity, text: String): View? {
         val found = ArrayList<View>()

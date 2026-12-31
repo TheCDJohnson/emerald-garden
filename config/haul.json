@@ -10,7 +10,15 @@
   "rareAnimals": ["half fish", "skeleton dog", "bat", "dragon", "unicorn", "phoenix"],
   "rareAnimalPercent": 5,
   "crystals": ["green", "yellow", "purple", "red"],
+  "focusPercent": 75,
+  "traits": {
+    "swim": {"animals": ["penguin", "seal", "otter"], "crystals": ["yellow"]},
+    "fly": {"animals": ["peacock", "parrot", "condor"], "crystals": ["purple"]},
+    "run": {"animals": ["rabbit", "cheetah", "warthog"], "crystals": ["green"]},
+    "power": {"animals": ["bear", "tiger", "gorilla"], "crystals": ["red"]}
+  },
   "special": {
+    "bossEggs": 5,
     "chances": {"fruit": 75, "seed": 10, "hat": 10, "egg": 5},
     "rarity": {"common": 60, "uncommon": 28, "rare": 10, "legendary": 2},
     "eggRarity": {"common": 70, "uncommon": 22, "rare": 7, "legendary": 1},

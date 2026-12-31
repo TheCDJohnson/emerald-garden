@@ -170,6 +170,7 @@ Every defeated enemy drops exactly one item. The same enemy never drops twice, u
 - Each item has an equal chance of being an animal or a crystal.
 - Crystal color is random across the four types.
 - Animal species is random across the 15 ordinary SA2B animals, each with the same chance. In 5% of animal drops it is instead one of the six rare ones: half fish, skeleton dog, bat, dragon, unicorn or phoenix, again each with the same chance. Rare animals sparkle on the bottom screen.
+- **The player can pick a trait to raise: swim, fly, run or power.** From the next level on, 75% of the drops then come from the animals and the crystal that raise it, and the others from everything as above. Half of the drops are still animals. “Any” is the default and keeps the equal chances. The choice is in the General settings and in the chao settings of the garden.
 - Keep all numbers in one config file, and use a seeded random generator so tests are repeatable.
 
 ### Crystal colors
@@ -211,6 +212,7 @@ The page after a cleared act has a “Special items” section: a slot machine i
 | Chao egg | 5% | Goes to the garden on the next visit |
 
 - Fruit, seeds and hats are the ones SA2B’s black market sells. Common ones come up 60% of the time, uncommon 28%, rare 10% and legendary 2%, going by [their price](https://chao-island.com/info-center/kindergarten/black-market.html).
+- After an act that ends with a boss, eggs are 5 times as likely: 25%. The other prizes share the rest as before. The profiles mark these acts.
 - Eggs have rarities of their own: common 70%, uncommon 22%, rare 7% (shiny) and legendary 1% (the rarest shiny ones, and gold, silver and jewel eggs).
 - Every cleared act gives one emblem, and the machine gives none. The tally stops at 250 and belongs to the app. SA2B works out its own emblem count from finished missions, so the app does not change it.
 - SA2B gets special items through its own list of things bought at the black market, which holds 5. An item with no room, such as an egg when there is no place for another chao, waits for a later visit.
@@ -289,17 +291,20 @@ The app opens on a home screen with three ways to play: play a random level, cho
 
 | Choice | What it does |
 | --- | --- |
-| Level select | Shows every level of every Sonic game the user has added, grouped by game and zone. Levels the player has cleared can be chosen. The others are greyed out |
+| Level select | First a card for every game the app can play. The ones the user has not added are gray, and open the file picker. A game that is there opens its levels by zone. Levels the player has cleared can be chosen. The others are greyed out |
 | Random level | Starts an act at random that is still on the knockout list, from all added games |
 | Chao Garden | Opens the garden as the chosen character with no level first, for as long as the player likes |
 
 - **The player picks Sonic, Tails or Knuckles on the main menu.** Random levels come from the acts that character can play. If no added game has them, or in a game without them, the game's own character plays.
+- **Play in order** at the top of a game’s levels plays all its acts one after the other, with the boss acts. The app remembers the place for each game. In this mode there is no reroll. The haul, the prize and the emblem are the same as ever.
 - **The very first playthrough always starts with Sonic 1, Green Hill Act 1.** Without Sonic 1 it is Emerald Hill Act 1 of Sonic 2, and without both the first act of Sonic 3. Nothing else is open until it is cleared. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg or the third acts of Sonic CD, never comes up at random. It opens in the level select once the act before it is cleared.
 - The menus use bold, straight shapes and quick animations in the spirit of Sonic Mania, and play an original tune in that style. All art and music is made for this app. The music fades in over a few seconds, and can be switched off.
 - Small icons at the bottom right of the main menu open the creator’s YouTube, Discord, X, Patreon and Buy Me a Coffee pages. X shows once its address is known. While the player is in the menus, the bottom screen shows a chao on the garden’s green, with drifting stripes. “Report a bug” in the settings opens a new GitHub issue with the last report filled in, and the player sends it. “Copy report” copies the same report for pasting into Discord.
 - A new player gets a setup guide with one step each for the aspect ratio, the Sonic games, the SA2B disc and the save. Every step can wait. The aspect ratio step shows a little 16:9 and a little 4:3 screen, with the one that fits the device already chosen. A file that does not fit gets a clear reason. The guide can be opened again from the settings.
+- The setup guide and the Input settings show the controller and light up what is pressed. “Detect buttons” asks for the four round buttons one by one and learns where they stand. A and B, and X and Y, can also be swapped by hand. This counts in the menus, the levels and both gardens.
+- Tips turn up on the loading screens.
 - **Backup** in the settings, and on the guide’s first page, puts the chao, the progress and the settings in one file, and restores them on another device or in another copy of the app. It never holds a game or the disc. What a restored backup replaces stays on the device.
 - “Credits and licenses” in the settings names PokeDaisy, the emulators and every library in the app, with the text of each license.
 - Random works through a knockout list. Clearing a level, also from the level select, takes it off the list, and no level comes back until all of them are done. Then the list starts over. A level the player left unfinished stays on it, but does not come up within 5 levels while others are left.

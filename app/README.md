@@ -15,7 +15,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 - The home screen has **Random level**, **Level select**, **Chao Garden** and **Tiny Chao Garden** (with Sonic Advance). Your files are under **Settings**.
 - The first level ever is Green Hill Act 1, or Emerald Hill Act 1 without Sonic 1. After that, random levels are a knockout: each one you clear is off the list,
   and none comes back until you have done them all. The level select marks them with a ✓.
-- **Level select** shows all 51 acts once all three games are added. The ones you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
+- **Level select** shows a card for each game. Choose a gray one to add your copy, or a colored one to see its levels. **Play in order** goes through the whole game from where you left off. The levels you have cleared can be played again, the others are greyed out. Death Egg has only bosses, so it
   never comes up at random and opens once Wing Fortress is cleared.
 - Acts with a boss end when you beat it.
 - **Reroll** on the second screen swaps the level for another one. Once you have played for 10 seconds or hold new items, it asks for a second tap.
@@ -23,10 +23,12 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 - Items with a solid outline are safe. Items with a dashed outline are lost if Sonic dies.
 - With one screen, your items lie in a bar along the bottom of the level. **Options** in the bottom right corner of the game opens what the second screen would show, and so do Select and Back on the device. With two screens, Select turns the second one to the options. A level waits meanwhile; the garden goes on. The D-pad or the stick moves through the menu, A chooses and locks items, and B goes back. **Resume**, Select, or B on its first page closes it.
 - On one screen, picking up a chao brings two cards over the game: its stats at the left, in place of the game's own box, and its life at the right.
+- If A and B, or X and Y, are the wrong way round on your controller: Settings > Input > **Test and swap buttons**. The setup guide has it too.
+- **Drops for your chao** under Settings > General makes most enemies drop what raises one trait: swim, fly, run or power.
 - **Touch controls** puts buttons on the game: a D-pad and Jump in a level, a stick, A, B, X, Y and the camera (drag on a free place) in the garden. It is off at first. Switch it in the setup guide, under Settings, or in the options of a level or the garden.
 - **Cheats** on the second screen holds **Invincible Sonic**.
 - After the score is counted, the app goes to the garden in 10 seconds. Press A to go at once or B for the next level.
-- The **Special items** machine on that page gives one prize per cleared act: usually fruit, sometimes a seed, a hat or a chao egg.
+- The **Special items** machine on that page gives one prize per cleared act: usually fruit, sometimes a seed, a hat or a chao egg. After a boss, eggs come up 5 times as often.
   It comes along on your next garden visit.
 - Every cleared act gives an emblem. The top right corner counts them next to a chao head, up to 250, and your rings, up to 99,999.
 - The rings you hold when you clear an act join your ring total in SA2B, to spend at the black market.
@@ -34,6 +36,7 @@ the next act. Tested on the AYN Thor, Retroid Pocket Duo and Anbernic RG DDS, an
 - You arrive in the Chao World lobby and pick a garden. Your items drop in the first one you enter. Your rings are there at once.
 - In the garden the right stick turns and tilts the camera around Sonic. L and R still turn it too.
 - The second screen shows the stats of the chao Sonic holds, and the arrows turn to the others. While he holds one, **Name** gives it a new name.
+- In the garden, Settings has **Top screen** (or **Garden UI**): the app's own windows, the ones of the GameCube game, or none. **Chao settings** can take the animal parts off a chao without any change of its stats.
 - In Chao World, **Save and quit** saves and goes to the home screen. The teleporter saves too.
 
 The app looks for a new version on GitHub each time it starts, and asks before it downloads or installs anything. **Check for updates** is on the

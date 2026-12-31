@@ -63,16 +63,16 @@
   "firstAct": { "zone": "0x00", "act": 0 },
   "acts": [
     { "name": "Angel Island Act 1", "zone": "0x00", "act": 0, "next": "0x0001", "enemyCount": 10, "startX": "0x13A0", "endX": "0x40E8", "color": "#2F8F5B", "checkpoints": ["0x2778", "0x31E0"], "firstCheckpoint": 2, "joins": "0x2F00" },
-    { "name": "Angel Island Act 2", "zone": "0x00", "act": 1, "next": "0x0100", "enemyCount": 35, "startX": "0x1100", "endX": "0x48A0", "color": "#2F8F5B", "checkpoints": ["0x1260", "0x2A80", "0x378C"], "firstCheckpoint": 4 },
+    { "name": "Angel Island Act 2", "boss": true, "zone": "0x00", "act": 1, "next": "0x0100", "enemyCount": 35, "startX": "0x1100", "endX": "0x48A0", "color": "#2F8F5B", "checkpoints": ["0x1260", "0x2A80", "0x378C"], "firstCheckpoint": 4 },
     { "name": "Hydrocity Act 1", "zone": "0x01", "act": 0, "next": "0x0101", "enemyCount": 60, "startX": "0x0280", "endX": "0x3750", "color": "#2F7FD0", "checkpoints": ["0x1580", "0x1AC0", "0x2500", "0x2BC0", "0x35B0"], "joins": "0x3600" },
-    { "name": "Hydrocity Act 2", "zone": "0x01", "act": 1, "next": "0x0200", "enemyCount": 53, "startX": "0x0170", "endX": "0x42D0", "color": "#2F7FD0", "checkpoints": ["0x0670", "0x09E0", "0x3580", "0x3F80"] },
+    { "name": "Hydrocity Act 2", "boss": true, "zone": "0x01", "act": 1, "next": "0x0200", "enemyCount": 53, "startX": "0x0170", "endX": "0x42D0", "color": "#2F7FD0", "checkpoints": ["0x0670", "0x09E0", "0x3580", "0x3F80"] },
     { "name": "Marble Garden Act 1", "zone": "0x02", "act": 0, "next": "0x0201", "enemyCount": 37, "startX": "0x00C0", "endX": "0x2F00", "color": "#A8792E", "checkpoints": ["0x1180", "0x1E98", "0x2AE0"], "joins": "0x2E00" },
-    { "name": "Marble Garden Act 2", "zone": "0x02", "act": 1, "next": "0x0300", "enemyCount": 55, "startX": "0x0060", "endX": "0x3E00", "color": "#A8792E", "checkpoints": ["0x12C0", "0x08A0", "0x16D9", "0x1C20", "0x3100", "0x3540", "0x3E00", "0x3BE0"] },
+    { "name": "Marble Garden Act 2", "boss": true, "zone": "0x02", "act": 1, "next": "0x0300", "enemyCount": 55, "startX": "0x0060", "endX": "0x3E00", "color": "#A8792E", "checkpoints": ["0x12C0", "0x08A0", "0x16D9", "0x1C20", "0x3100", "0x3540", "0x3E00", "0x3BE0"] },
     { "name": "Carnival Night Act 1", "zone": "0x03", "act": 0, "next": "0x0301", "enemyCount": 20, "startX": "0x0018", "endX": "0x32E0", "color": "#C0459A", "checkpoints": ["0x1160", "0x1A70", "0x2CC0"], "joins": "0x3000" },
-    { "name": "Carnival Night Act 2", "zone": "0x03", "act": 1, "next": "0x0500", "enemyCount": 32, "startX": "0x02C0", "endX": "0x4990", "color": "#C0459A", "checkpoints": ["0x18A0", "0x1C00", "0x2220", "0x2CC0"], "firstCheckpoint": 4 },
+    { "name": "Carnival Night Act 2", "boss": true, "zone": "0x03", "act": 1, "next": "0x0500", "enemyCount": 32, "startX": "0x02C0", "endX": "0x4990", "color": "#C0459A", "checkpoints": ["0x18A0", "0x1C00", "0x2220", "0x2CC0"], "firstCheckpoint": 4 },
     { "name": "IceCap Act 1", "zone": "0x05", "act": 0, "next": "0x0501", "enemyCount": 12, "startX": "0x0010", "endX": "0x7098", "color": "#4C9FD6", "checkpoints": ["0x3BD0", "0x5650", "0x6C00"], "joins": "0x6880" },
-    { "name": "IceCap Act 2", "zone": "0x05", "act": 1, "next": "0x0600", "enemyCount": 41, "startX": "0x0442", "endX": "0x4560", "color": "#4C9FD6", "checkpoints": ["0x0442", "0x31C0", "0x3DB0"], "firstCheckpoint": 4 },
+    { "name": "IceCap Act 2", "boss": true, "zone": "0x05", "act": 1, "next": "0x0600", "enemyCount": 41, "startX": "0x0442", "endX": "0x4560", "color": "#4C9FD6", "checkpoints": ["0x0442", "0x31C0", "0x3DB0"], "firstCheckpoint": 4 },
     { "name": "Launch Base Act 1", "zone": "0x06", "act": 0, "next": "0x0601", "enemyCount": 44, "startX": "0x00B0", "endX": "0x3F50", "color": "#7A5BC0", "checkpoints": ["0x1240", "0x1C80", "0x2240", "0x3250", "0x3D00", "0x3B40"], "joins": "0x3A00" },
-    { "name": "Launch Base Act 2", "zone": "0x06", "act": 1, "next": "ending", "enemyCount": 58, "startX": "0x0630", "endX": "0x42B0", "color": "#7A5BC0", "checkpoints": ["0x0F40", "0x17E0", "0x2260", "0x1720", "0x3820", "0x3980"] }
+    { "name": "Launch Base Act 2", "boss": true, "zone": "0x06", "act": 1, "next": "ending", "enemyCount": 58, "startX": "0x0630", "endX": "0x42B0", "color": "#7A5BC0", "checkpoints": ["0x0F40", "0x17E0", "0x2260", "0x1720", "0x3820", "0x3980"] }
   ]
 }

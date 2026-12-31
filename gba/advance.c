@@ -467,6 +467,7 @@ static void screen_done(struct GBAVideoRenderer *r)
         real[i] = picture_color(a);
     }
     seen.level = s.level;
+    seen.px = (int16_t)(get16(AT_X) - maps[0].x); seen.py = (int16_t)(get16(AT_Y) - maps[0].y);
     picture_finish((const uint8_t *)gba->video.vram, gba->video.oam.raw, real, s.mode == MODE_LEVEL && !s.step && !hidden(), maps, &seen, extra, extras);
 }
 
@@ -563,7 +564,7 @@ bool retro_load_game(const struct retro_game_info *info)
     for (int i = 0; i < lefts; i++) stop_at(tooFarLeft[i], FAR_LEFT);
     for (int i = 0; i < rights; i++) stop_at(tooFarRight[i], FAR_RIGHT);
     for (int i = 0; i < blinks; i++) stop_at(blink[i], BLINK);
-    seen = (struct picture_numbers){hudFrom, hudTo, hudFrame, ringTile, 0, ones, one};
+    seen = (struct picture_numbers){0, 0, hudFrom, hudTo, hudFrame, ringTile, 0, ones, one};
     hook_drawer();
     s = (struct state){.mode = MODE_BOOT};
     to_app();

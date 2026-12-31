@@ -180,6 +180,10 @@ class GardenProfile(json: String) {
         val maxType = o.getInt("maxType")
         val maxLevel = o.getInt("maxLevel")
         val maxGrade = o.getInt("maxGrade")
+        /** What a chao took on from animals, a byte for each place on its body: the number of the animal, up to [partMax], or -1. */
+        val parts = o.hex("parts")
+        val partCount = o.getInt("partCount")
+        val partMax = o.getInt("partMax")
         /** Pointers: the player, what they hold, its work, and there the chao's record. */
         val player = o.hex("player")
         val held = o.hex("held")

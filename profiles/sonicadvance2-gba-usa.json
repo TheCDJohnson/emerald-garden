@@ -174,7 +174,7 @@
       "checkpoints": ["0x2020"]
     },
     {
-      "name": "Leaf Forest Act 3",
+      "name": "Leaf Forest Act 3", "boss": true,
       "zone": "0x00",
       "act": 2,
       "next": "0x7F00",
@@ -208,7 +208,7 @@
       "checkpoints": ["0x2B48"]
     },
     {
-      "name": "Hot Crater Act 3",
+      "name": "Hot Crater Act 3", "boss": true,
       "zone": "0x01",
       "act": 6,
       "next": "0x7F00",
@@ -242,7 +242,7 @@
       "checkpoints": ["0x3498"]
     },
     {
-      "name": "Music Plant Act 3",
+      "name": "Music Plant Act 3", "boss": true,
       "zone": "0x02",
       "act": 10,
       "next": "0x7F00",
@@ -276,7 +276,7 @@
       "checkpoints": ["0x2860"]
     },
     {
-      "name": "Ice Paradise Act 3",
+      "name": "Ice Paradise Act 3", "boss": true,
       "zone": "0x03",
       "act": 14,
       "next": "0x7F00",
@@ -310,7 +310,7 @@
       "checkpoints": ["0x2848"]
     },
     {
-      "name": "Sky Canyon Act 3",
+      "name": "Sky Canyon Act 3", "boss": true,
       "zone": "0x04",
       "act": 18,
       "next": "0x7F00",
@@ -344,7 +344,7 @@
       "checkpoints": ["0x2C20"]
     },
     {
-      "name": "Techno Base Act 3",
+      "name": "Techno Base Act 3", "boss": true,
       "zone": "0x05",
       "act": 22,
       "next": "0x7F00",
@@ -378,7 +378,7 @@
       "checkpoints": ["0x4828"]
     },
     {
-      "name": "Egg Utopia Act 3",
+      "name": "Egg Utopia Act 3", "boss": true,
       "zone": "0x06",
       "act": 26,
       "next": "0x7F00",
@@ -390,7 +390,7 @@
       "random": false
     },
     {
-      "name": "XX",
+      "name": "XX", "boss": true,
       "zone": "0x07",
       "act": 28,
       "next": "0x7F00",
@@ -402,7 +402,7 @@
       "random": false
     },
     {
-      "name": "True Area 53",
+      "name": "True Area 53", "boss": true,
       "zone": "0x07",
       "act": 29,
       "next": "0x7F00",

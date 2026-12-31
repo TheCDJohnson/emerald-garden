@@ -60,6 +60,7 @@
   "chao": {
     "status": "UNVERIFIED: from source. One record per chao. Offsets are in the record, 'inBss' and 'stride' are under 'bought'",
     "name": "0x12", "nameLength": 7, "progress": "0x20", "grade": "0x28", "level": "0x30", "points": "0x38", "type": "0x80", "place": "0x81", "id": "0x98",
+    "parts": "0x11C", "partCount": 8, "partMax": 20,
     "stats": { "swim": 0, "fly": 1, "run": 2, "power": 3, "stamina": 4 },
     "egg": 1, "maxType": 28, "maxLevel": 99, "maxGrade": 5,
     "player": "0x801E7728", "held": "0x94", "heldWork": "0x34", "heldRecord": "0x5C"

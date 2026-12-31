@@ -177,7 +177,7 @@
       "checkpoints": ["0x1530", "0x1650", "0x1CE0", "0x2098"]
     },
     {
-      "name": "Route 99 Act 4",
+      "name": "Route 99 Act 4", "boss": true,
       "zone": "0x00",
       "act": 7,
       "next": "0x7F00",
@@ -222,7 +222,7 @@
       "checkpoints": ["0x07B0", "0x0D98", "0x0E70"]
     },
     {
-      "name": "Sunset Hill Act 4",
+      "name": "Sunset Hill Act 4", "boss": true,
       "zone": "0x01",
       "act": 17,
       "next": "0x7F00",
@@ -267,7 +267,7 @@
       "checkpoints": ["0x0200", "0x0A20", "0x11A0"]
     },
     {
-      "name": "Ocean Base Act 4",
+      "name": "Ocean Base Act 4", "boss": true,
       "zone": "0x02",
       "act": 27,
       "next": "0x7F00",
@@ -312,7 +312,7 @@
       "checkpoints": ["0x0918", "0x1320", "0x1470"]
     },
     {
-      "name": "Toy Kingdom Act 4",
+      "name": "Toy Kingdom Act 4", "boss": true,
       "zone": "0x03",
       "act": 37,
       "next": "0x7F00",
@@ -357,7 +357,7 @@
       "checkpoints": ["0x2680", "0x31F8", "0x3448", "0x36F0", "0x3C60", "0x3F28"]
     },
     {
-      "name": "Twinkle Snow Act 4",
+      "name": "Twinkle Snow Act 4", "boss": true,
       "zone": "0x04",
       "act": 47,
       "next": "0x7F00",
@@ -402,7 +402,7 @@
       "checkpoints": ["0x06F8", "0x1470", "0x24F8", "0x2C10"]
     },
     {
-      "name": "Cyber Track Act 4",
+      "name": "Cyber Track Act 4", "boss": true,
       "zone": "0x05",
       "act": 57,
       "next": "0x7F00",
@@ -447,7 +447,7 @@
       "checkpoints": ["0x1170", "0x1AC8"]
     },
     {
-      "name": "Chaos Angel Act 4",
+      "name": "Chaos Angel Act 4", "boss": true,
       "zone": "0x06",
       "act": 67,
       "next": "0x7F00",
@@ -459,7 +459,7 @@
       "random": false
     },
     {
-      "name": "Altar Emerald",
+      "name": "Altar Emerald", "boss": true,
       "zone": "0x07",
       "act": 71,
       "next": "0x7F00",
@@ -471,7 +471,7 @@
       "random": false
     },
     {
-      "name": "Nonaggression",
+      "name": "Nonaggression", "boss": true,
       "zone": "0x07",
       "act": 72,
       "next": "0x7F00",

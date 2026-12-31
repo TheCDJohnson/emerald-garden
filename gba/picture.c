@@ -210,6 +210,20 @@ static void go_on(struct scene *s)
     }
 }
 
+// A number for what a sprite shows. The games copy each pose of a figure to the same tiles, so the tile's number does not tell.
+static uint32_t looks(const struct picture_sprite *p, bool one)
+{
+    bool full = p->a0 & 0x2000;
+    int bytes = p->bw / 8 * (full ? 64 : 32), stride = (one ? p->bw / 8 * (full ? 2 : 1) : 32) * 32;
+    uint32_t sum = 2166136261u ^ (p->a1 & (p->a0 & 0x100 ? 0 : 0x3000));
+    for (int row = 0; row < p->bh / 8; row++) {
+        const uint8_t *at = vram + 0x10000 + (((p->a2 & 0x3FF) * 32 + row * stride) & 0x7FFF);
+        if (at + bytes > vram + 0x18000) break;
+        for (int i = 0; i < bytes; i += 4) { uint32_t v; memcpy(&v, at + i, 4); sum = (sum ^ v) * 16777619u; }
+    }
+    return sum;
+}
+
 static void list(struct scene *s, const uint16_t *oam, const struct picture_numbers *n, const struct extra_ring *rings, int ring_n)
 {
     s->sprites = 0;
@@ -232,6 +246,7 @@ static void list(struct scene *s, const uint16_t *oam, const struct picture_numb
         if (s->level && !(p->a2 & 0xC00) && !(p->a0 & 0x100) && tile >= from && tile < to && (p->y < 40 || p->y >= 128)) p->hud = p->x + p->w / 2 < 85 ? 1 : p->x + p->w / 2 > 155 ? 3 : 2;
         s->sprites++;
     }
+    for (int i = 0; picture_smooth && i < s->sprites; i++) s->sprite[i].looks = looks(s->sprite + i, !two);
     if (picture_wide) go_on(s);
     for (int i = 0; ring_like.have && i < ring_n && i < EXTRA_RINGS; i++) {
         struct picture_sprite *p = s->sprite + s->sprites;
@@ -502,7 +517,13 @@ static void match(struct scene *s, const struct scene *w, int cx, int cy)
             if (abs(dx) > FAR || abs(dy) > FAR) continue;
             // Most things stand in the level or move slowly in it. The rest keep their place on the screen.
             int level = abs(dx - cx) + abs(dy - cy), screen = abs(dx) + abs(dy) + (cx || cy ? 2 : 0), far = level < screen ? level : screen;
-            if (far < best) { best = far; p->dx = dx; p->dy = dy; p->known = true; }
+            if (far >= best) continue;
+            best = far; p->dx = dx; p->dy = dy; p->known = true;
+            // Another pose lies elsewhere around the same feet, which is no movement: half of it would make the figure jump for one picture.
+            if (p->looks == q->looks) continue;
+            bool player = p->x < s->px + 40 && p->x + p->w > s->px - 40 && p->y < s->py + 48 && p->y + p->h > s->py - 48;
+            p->dx = player ? s->px - w->px : q->dx; p->dy = player ? s->py - w->py : q->dy;
+            if (abs(p->dx) > FAR || abs(p->dy) > FAR) p->dx = p->dy = 0;
         }
     }
     // What is left goes with its neighbor in the list if they touch, for a figure is made of several, or with the level.
@@ -543,6 +564,7 @@ void picture_finish(const uint8_t *v, const uint16_t *oam, const uint32_t *real,
     for (int i = 0; i < 4; i++) s->width[i] = 0;
     for (int i = 0; i < n->ones; i++) if (n->one[i].level == n->level) { s->width[n->one[i].bg & 3] = n->one[i].width; s->moves[n->one[i].bg & 3] = n->one[i].moves; }
     s->map[0] = map[0]; s->map[1] = map[1];
+    s->px = n->px; s->py = n->py;
     memcpy(s->oam, oam, sizeof s->oam);
     list(s, oam, n, rings, ring_n);
     // At an end of the level the picture shows more of the other side instead of nothing.

@@ -20,6 +20,12 @@ class GardenStatus(
     val loading: Boolean = false,
 )
 
+/** Whose stats, words and menus show over the garden: the app's own, those of the GameCube game, or none at all. */
+enum class Overlay(val title: String) {
+    APP("New"), GAME("GameCube"), OFF("Off");
+    companion object { fun of(name: String?) = entries.firstOrNull { it.name == name } ?: APP }
+}
+
 interface GardenActions {
     /** Saves if there is something to save, and goes to the home screen. */
     fun quit()
@@ -36,6 +42,17 @@ interface GardenActions {
     fun rename(id: String, name: String)
     /** The answer comes to [GardenPanel.cared]. */
     fun care(care: Care)
+    /** Takes the animal parts off chao [id], or off all when it is empty. The answer comes like that of [care]. */
+    fun undress(id: String) = Unit
+    /** The trait that the drops in the levels are for, or null for all, and the ones there are. */
+    var dropsFor: String?
+        get() = null
+        set(_) = Unit
+    val traits: List<String> get() = emptyList()
+    /** What lies over the garden. */
+    var overlay: Overlay
+        get() = Overlay.APP
+        set(_) = Unit
     /** How many times as fast children grow up. */
     val growth: Int
     fun grow(times: Int)
@@ -72,6 +89,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val tiny = actions.tiny?.let { door -> TinyPanel.button(context) { door.closed?.let { tell -> android.widget.Toast.makeText(context, tell, android.widget.Toast.LENGTH_LONG).show() } ?: turn(tinyPage) } }
     private val tinyPanel = TinyPanel(context, true, TINY, "Back") { turn(visit) }
     private val touch = Ui.button(context, "") { actions.touch = !actions.touch; showTouch() }
+    private val overlays = Overlay.entries.map { o -> o to Ui.button(context, o.title) { actions.overlay = o; showTouch() } }
     private val speed = Ui.text(context, "", 18f, Ui.ink, true)
     private val saved = Ui.text(context, "", 16f, Ui.dim)
     private val events = Ui.text(context, "", 13f, Ui.dim).apply { typeface = Typeface.MONOSPACE }
@@ -81,7 +99,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private val details = page()
     private val naming: NamePage = NamePage(context, actions::rename) { turn(visit) }.also(::fit)
     private val settings = page()
-    private val chaoPage: ChaoPage = ChaoPage(context, actions::care, actions::grow) { turn(settings) }.also(::fit)
+    private val chaoPage: ChaoPage = ChaoPage(context, actions) { turn(settings) }.also(::fit)
     private val jukebox: JukeboxPage = JukeboxPage(context, actions::play) { turn(settings) }.also(::fit)
     private val heroes: HeroPage = HeroPage(context, ::choose, actions::changeNow) { turn(settings) }.also(::fit)
     private val graphics: GraphicsPage = GraphicsPage(context, actions::draw) { turn(settings) }.also(::fit)
@@ -120,12 +138,14 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
             if (actions.resume != null) below(SelectHint(context), 3)
         }
         settings.apply {
-            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Settings", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.row(context, *listOfNotNull(Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, if (resume != null) tiny else null).toTypedArray()), 14)
-            below(Ui.row(context, Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) },
-                Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) }), 10)
-            below(Ui.row(context, Ui.button(context, "Chao settings") { chaoPage.show(actions.growth); chaoPage.tell(null); turn(chaoPage) }, *listOfNotNull(if (Platform.COMPUTER) null else touch).toTypedArray()), 10)
-            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "Visit details") { turn(details) }).toTypedArray()), 10)
+            below(Ui.slab(context, Ui.red) { below(Ui.spread(context, Ui.text(context, "Settings", 26f, Ui.accent, true), Ui.button(context, "Visit details") { turn(details) }.also { Ui.paint(it, Ui.card) }), 0) }, 0)
+            listOfNotNull(
+                Ui.button(context, "Graphics") { graphics.show(actions.graphics); turn(graphics) }, if (resume != null) tiny else null,
+                Ui.button(context, "Character") { heroes.show(actions.hero, actions.chosenHero); turn(heroes) }, Ui.button(context, "Jukebox") { jukebox.show(actions.song); turn(jukebox) },
+                Ui.button(context, "Chao settings") { chaoPage.show(chao.current); chaoPage.tell(null); turn(chaoPage) }, if (Platform.COMPUTER) null else touch,
+                actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) },
+            ).chunked(2).forEach { below(Ui.row(context, *it.toTypedArray()), 10) }
+            below(Ui.slab(context, Ui.accent) { below(Ui.setting(context, if (resume == null) "Top screen" else "Garden UI", overlays.map { it.second }), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the garden", true) { turn(visit) }, 10)
             below(SelectHint(context), 3)
@@ -144,6 +164,7 @@ class GardenPanel(context: Context, private val emblems: Int, private val action
     private fun showTouch() {
         touch.text = if (actions.touch) "Touch controls: on" else "Touch controls: off"
         Ui.choose(touch, actions.touch)
+        overlays.forEach { (o, view) -> Ui.pick(view, o == actions.overlay) }
     }
 
     private fun lock(on: Boolean) {

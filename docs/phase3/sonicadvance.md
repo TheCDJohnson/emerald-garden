@@ -127,3 +127,4 @@ The Fireball in the first game cannot be destroyed, so it does not count as an e
 - The games switch the console's sound to a higher rate while they run. The core therefore always hands the app 32,768 samples a second, averaged from whatever the console makes, because the app paces the game by its sound. Before 0.69 that made the games run at half speed.
 - `gba/picture.c` draws whole tiles at once and splits the picture between three threads. On a computer one frame in 16:9 with the 2.5D look and 120 FPS went from 8.3 ms to about 3 ms, with the same pixels. Not measured on a handheld.
 - Rings give a steady, faint gold light in these games. The light of the Genesis games is too strong for the smaller picture.
+- The pictures between two frames (120 FPS) moved Sonic by the difference of two poses while he stood still, so he flickered. Since 0.83 a new pose does not count as movement.

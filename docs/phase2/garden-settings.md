@@ -57,6 +57,27 @@ writes the name of another song there and sets mode 0. Names come from the game'
 - If the garden stops while it loads, or within 5 seconds of a change, it opens with Low the next time.
 - "Graphics work" in the report counts the samples in use, the scenes, the blurred ones and the larger shadows. 0 scenes means the hook's address is wrong.
 
+## Windows over the garden
+
+"Top screen", or "Garden UI" with one screen, has three choices, and the app remembers the last one.
+
+| Choice | Stats and "pick up" words | Ring and emblem tally (one screen) | Start |
+| --- | --- | --- | --- |
+| New | the app's own | shown | the app's pause menu |
+| GameCube | the game's own | hidden | the game's own pause menu |
+| Off | none | hidden | the app's pause menu |
+
+The window that says the garden is being saved always shows.
+
+## Animal parts
+
+UNVERIFIED: from source, not yet seen with the real game. A chao's record has 8 signed bytes from 0x11C on, one for each place on its body: the number of the animal, or -1.
+The mod loader's headers and the decompilation agree on the place. The app sets them to -1, for one chao or all of them, and touches nothing else: not the stats, and not what the
+chao learned from animals. If any of the bytes is neither -1 nor the number of an animal, it changes nothing. The game reads them when it builds the chao, so a chao looks plain the
+next time Sonic comes into the garden.
+
+- [ ] Take the parts off one chao, go to the lobby and back: they are gone, and the stats are the same
+
 ## To test on the Thor
 
 - [ ] Each preset: the picture and the speed in a garden with many chao

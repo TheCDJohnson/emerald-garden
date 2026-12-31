@@ -194,6 +194,25 @@ class HaulTest {
         assertEquals(items(5).drop(3), journal.pending)
     }
 
+    @Test fun aTraitDrawsItsAnimalsAndCrystals() {
+        assertEquals(setOf("swim", "fly", "run", "power"), config.traits.keys)
+        for ((name, trait) in config.traits) {
+            assertTrue(name, config.animals.containsAll(trait.animals) && config.crystals.containsAll(trait.crystals) && trait.animals.isNotEmpty() && trait.crystals.isNotEmpty())
+            val all = (1..2000).flatMap { s -> Haul(config, Random(s), Snapshot.EMPTY, name).also { h -> repeat(config.slots, h::enemyDefeated) }.finish() }
+            val fits = all.count { it.name in if (it.type == ItemType.ANIMAL) trait.animals else trait.crystals } / all.size.toDouble()
+            assertTrue("$name $fits", fits in 0.77..0.88)
+            assertEquals("as many animals as ever", 0.5, all.count { it.type == ItemType.ANIMAL } / all.size.toDouble(), 0.03)
+            assertTrue("the others still come", all.map { it.name }.toSet().containsAll(config.animals + config.crystals))
+        }
+    }
+
+    @Test fun aBossBringsMoreEggs() {
+        val random = Random(4)
+        val won = List(100_000) { config.special.roll(random, boss = true).type }.groupingBy { it }.eachCount().mapValues { it.value / 100_000.0 }
+        assertEquals(0.25, won.getValue(ItemType.EGG), 0.006)
+        assertEquals("the others keep their share of the rest", 7.5, won.getValue(ItemType.FRUIT) / won.getValue(ItemType.HAT), 0.4)
+    }
+
     @Test fun theMachineKeepsItsOdds() {
         val n = 200_000
         val random = Random(4)

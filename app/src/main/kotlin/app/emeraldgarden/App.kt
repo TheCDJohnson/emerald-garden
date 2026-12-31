@@ -56,6 +56,16 @@ object App {
     fun stage(c: Context, stage: Stage) = prefs(c).edit().putString("stage", stage.save()).apply()
     /** The cheat that opens every level in the level select. */
     fun allLevels(c: Context) = prefs(c).getBoolean("allLevels", false)
+    /** The trait of a chao that the drops of the enemies are for, as [HaulConfig.traits] calls it, or null for all. */
+    fun focus(c: Context): String? = prefs(c).getString("focus", null)
+    fun focus(c: Context, trait: String?) = prefs(c).edit().putString("focus", trait).apply()
+    /** Where the four round buttons of the controller stand. */
+    fun pad(c: Context) = Pad.of(prefs(c).getString("pad", null))
+    fun pad(c: Context, pad: Pad) = prefs(c).edit().putString("pad", pad.toString()).apply()
+    /** The act that comes next for a player who takes the levels of [p] in order. */
+    fun inOrder(c: Context, p: Profile): Act = p.inOrder(runner(c)).let { all -> prefs(c).getString("order:${p.game}", null).let { key -> all.firstOrNull { it.key == key } } ?: all.first() }
+    /** Another process looks at it right after this one has ended. */
+    fun inOrder(c: Context, p: Profile, next: Act) = prefs(c).edit().putString("order:${p.game}", next.key).commit()
     fun disc(c: Context): Uri? = prefs(c).getString("disc", null)?.let(Uri::parse)
     fun asset(assets: AssetManager, name: String) = assets.open(name).bufferedReader().use { it.readText() }
 
@@ -76,6 +86,11 @@ object App {
 
     /** Every game the app can play, by its short name. */
     fun titles(assets: AssetManager): List<String> = PROFILES.map { JSONObject(asset(assets, it)).getString("title") }.distinct()
+
+    /** The colors of each game's zones, by its short name. */
+    fun colors(assets: AssetManager): Map<String, List<Int>> = PROFILES.map { JSONObject(asset(assets, it)) }.associate { o ->
+        o.getString("title") to o.getJSONArray("acts").let { a -> (0 until a.length()).map { i -> android.graphics.Color.parseColor(a.getJSONObject(i).getString("color")) } }.distinct()
+    }
 
     /** The game that another one has in it, by their titles: whole to part. */
     fun parts(assets: AssetManager): Map<String, String> = PROFILES.map { JSONObject(asset(assets, it)) }.filter { it.has("holds") }.associate { it.getString("title") to it.getString("holds") }
@@ -202,8 +217,8 @@ object App {
     fun tinyRuns(c: Context) = runs(c, ":tiny")
     private fun runs(c: Context, process: String) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(process) }
 
-    /** Starts [act], or a random one. */
-    fun play(from: Activity, act: String? = null) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act))
+    /** Starts [act], or a random one. With [order], the game's other acts follow it one after the other. */
+    fun play(from: Activity, act: String? = null, order: Boolean = false) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act).putExtra(GameActivity.EXTRA_ORDER, order))
     /** Starts what [extras] say. */
     fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).shape(from, GameActivity.EXTRA_WIDE).putExtra(GameActivity.EXTRA_RATE, rate(from)))
 

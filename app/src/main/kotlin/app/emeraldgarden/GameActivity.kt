@@ -67,6 +67,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private var keys = 0
     private var stick = 0
     private var glass = 0
+    private val pad by lazy { App.pad(this) }
+    /** The player takes the levels of the game one after the other. */
+    private val inOrder by lazy { intent.getBooleanExtra(EXTRA_ORDER, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,6 +95,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         engine = Engine(p, config, this, { Core.open(library, file.path, dir.path, Core.ram, Core.times, if (advance != null) IntArray(WidePicture.NUMBERS) else p.wide?.numbers, wide, smooth, started, advance?.lines ?: p.disc?.list(wide)) }, ::onStatus, ::failed).also {
             it.invincible = invincible
             it.runner = App.runner(this)
+            it.focus = App.focus(this)
             it.start(act, journal.attempt(act.key))
         }
     }
@@ -116,6 +120,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     /** Chooses the next act and notes it as played. */
     private fun pick(): Act {
+        if (inOrder) game?.profile?.let { p -> return App.inOrder(this, p).also { journal.levelStarted(it.key) } }
         if (LevelPicker.left(pool, journal.knockedOut).isEmpty()) journal.newRound(pool.map { it.key })
         return LevelPicker.next(pool, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
     }
@@ -190,8 +195,9 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     /** The page with the garden button comes only once everything is on the disk, the machine's prize too. */
     override fun cleared(act: Act, items: List<Item>, rings: Int) = disk.execute {
-        val prize = config.special.roll(Random.Default)
+        val prize = config.special.roll(Random.Default, act.boss)
         val problem = runCatching { journal.actCleared(act.key, items, rings, prize) }.exceptionOrNull()
+        if (problem == null && inOrder) game?.profile?.let { p -> App.inOrder(this, p, p.after(act, App.runner(this))) }
         runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else {
             val had = emblems
             emblems = journal.emblems
@@ -226,10 +232,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     private fun clearedPage(count: Int, rings: Int, emblem: Boolean, reel: Reel): EndPage {
         val name = status?.act?.name.orEmpty()
         val waiting = journal.pending.size
-        val next = "Next level" to ::nextLevel
+        val last = game?.profile?.let { p -> inOrder && status?.act == p.inOrder(App.runner(this)).last() } == true
+        val next = (if (last) "Start over" else "Next level") to ::nextLevel
         val home = "Home screen" to ::home
         val allRings = journal.rings
-        val found = "You got " + listOfNotNull(App.haul(count, rings).ifEmpty { null }, if (emblem) "an emblem for clearing it" else null).joinToString(", and ").ifEmpty { "nothing this time" } + "."
+        val found = "You got " + listOfNotNull(App.haul(count, rings).ifEmpty { null }, if (emblem) "an emblem for clearing it" else null).joinToString(", and ").ifEmpty { "nothing this time" } + "." +
+            (if (last) " That was the last level of ${game?.profile?.title}!" else "") + if (status?.act?.boss == true) " After a boss, eggs come up more often." else ""
         return if (App.disc(this) == null)
             EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home), reel = reel)
         else EndPage("$name cleared", found + if (waiting > count || allRings > rings) " With the levels before: ${App.haul(waiting, allRings)}." else "",
@@ -238,12 +246,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     private fun gameOverPage(s: LevelStatus) = EndPage(
         "Game over", if (s.slots.isEmpty()) "No items were safe." else "The items from your last checkpoint are safe for your next try at this act.",
-        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+        listOfNotNull("Try again" to ::retry, if (canReroll && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 
     private fun brokenPage(s: LevelStatus) = EndPage(
         "${game?.profile?.title} stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",
-        listOfNotNull("Try again" to ::retry, if (journal.lastCleared != null && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
+        listOfNotNull("Try again" to ::retry, if (canReroll && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
     )
 
     private fun show(page: EndPage?) {
@@ -285,7 +293,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     }
 
     /** The very first playthrough has its fixed level. */
-    override val canReroll get() = journal.lastCleared != null
+    override val canReroll get() = !inOrder && journal.lastCleared != null
     /** True once the current act is more than a glance, so giving it up should not happen by accident. */
     override val playing get() = status?.let { it.phase == LevelPhase.PLAYING && (it.minutes * 60 + it.seconds >= config.playedAfterSeconds || it.slots.any { s -> !s.banked }) } == true
 
@@ -379,7 +387,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
 
     override val menu get() = panel
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(sent: KeyEvent): Boolean {
+        val event = pad.fix(sent)
         if (end == null && select(event)) return true
         val bit = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_Z -> PAD_SOUTH
@@ -431,6 +440,8 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         const val EXTRA_RATE = "rate"
         /** The key of the act to start with. Without it, a random one. */
         const val EXTRA_ACT = "act"
+        /** The game's other acts come after it, one after the other. */
+        const val EXTRA_ORDER = "order"
         /** The acts the player turned down just before. */
         const val EXTRA_SKIPPED = "skipped"
         private fun core(p: Profile) = if (p.advance != null) "advance" else "blastem"

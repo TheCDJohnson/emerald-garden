@@ -44,6 +44,8 @@ class Engine(
     @Volatile var invincible = false
     /** Who the player wants to be. Counts from the next act on. */
     @Volatile var runner = Runner.SONIC
+    /** The trait that the drops are for, or null. Counts from the next act on. */
+    @Volatile var focus: String? = null
     /** Frames in which the game had not finished its step, as on the real console when much is going on. */
     @Volatile var behind = 0
         private set
@@ -85,7 +87,7 @@ class Engine(
 
     private fun prepare(act: Act, kept: Snapshot) {
         this.act = act
-        haul = Haul(config, Random.Default, kept)
+        haul = Haul(config, Random.Default, kept, focus)
         val canLoad = hasStart
         hasStart = false
         // Go back to where the last act began when the game would not listen, and on from there.

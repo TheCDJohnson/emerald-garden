@@ -55,22 +55,22 @@
   "acts": [
     { "name": "Green Hill Act 1", "zone": "0x00", "act": 0, "next": "0x0001", "enemyCount": 32, "startX": "0x0050", "endX": "0x2560", "color": "#2E9E4F", "checkpoints": ["0x11E8", "0x1980"] },
     { "name": "Green Hill Act 2", "zone": "0x00", "act": 1, "next": "0x0002", "enemyCount": 42, "startX": "0x0050", "endX": "0x1F60", "color": "#2E9E4F", "checkpoints": ["0x1310"] },
-    { "name": "Green Hill Act 3", "zone": "0x00", "act": 2, "next": "0x0200", "enemyCount": 44, "startX": "0x0050", "endX": "0x2B60", "color": "#2E9E4F", "checkpoints": ["0x0B00", "0x0EB0", "0x14C0", "0x26A8"] },
+    { "name": "Green Hill Act 3", "boss": true, "zone": "0x00", "act": 2, "next": "0x0200", "enemyCount": 44, "startX": "0x0050", "endX": "0x2B60", "color": "#2E9E4F", "checkpoints": ["0x0B00", "0x0EB0", "0x14C0", "0x26A8"] },
     { "name": "Marble Act 1", "zone": "0x02", "act": 0, "next": "0x0201", "enemyCount": 12, "startX": "0x0030", "endX": "0x1860", "color": "#8A4FA8", "checkpoints": ["0x0A80"] },
     { "name": "Marble Act 2", "zone": "0x02", "act": 1, "next": "0x0202", "enemyCount": 26, "startX": "0x0030", "endX": "0x1860", "color": "#8A4FA8", "checkpoints": ["0x0780"], "firstCheckpoint": 5 },
-    { "name": "Marble Act 3", "zone": "0x02", "act": 2, "next": "0x0400", "enemyCount": 32, "startX": "0x0030", "endX": "0x1A00", "color": "#8A4FA8", "checkpoints": ["0x0DA0", "0x1640"] },
+    { "name": "Marble Act 3", "boss": true, "zone": "0x02", "act": 2, "next": "0x0400", "enemyCount": 32, "startX": "0x0030", "endX": "0x1A00", "color": "#8A4FA8", "checkpoints": ["0x0DA0", "0x1640"] },
     { "name": "Spring Yard Act 1", "zone": "0x04", "act": 0, "next": "0x0401", "enemyCount": 24, "startX": "0x0030", "endX": "0x2360", "color": "#C8622A", "checkpoints": ["0x1430", "0x1560"] },
     { "name": "Spring Yard Act 2", "zone": "0x04", "act": 1, "next": "0x0402", "enemyCount": 20, "startX": "0x0030", "endX": "0x2960", "color": "#C8622A", "checkpoints": ["0x18F0"] },
-    { "name": "Spring Yard Act 3", "zone": "0x04", "act": 2, "next": "0x0100", "enemyCount": 22, "startX": "0x0030", "endX": "0x2DE0", "color": "#C8622A", "checkpoints": ["0x1718", "0x2798"] },
+    { "name": "Spring Yard Act 3", "boss": true, "zone": "0x04", "act": 2, "next": "0x0100", "enemyCount": 22, "startX": "0x0030", "endX": "0x2DE0", "color": "#C8622A", "checkpoints": ["0x1718", "0x2798"] },
     { "name": "Labyrinth Act 1", "zone": "0x01", "act": 0, "next": "0x0101", "enemyCount": 30, "startX": "0x0060", "endX": "0x1A50", "color": "#2F8F8A", "checkpoints": ["0x0F38"] },
     { "name": "Labyrinth Act 2", "zone": "0x01", "act": 1, "next": "0x0102", "enemyCount": 15, "startX": "0x0050", "endX": "0x1150", "color": "#2F8F8A", "checkpoints": ["0x09E0"] },
-    { "name": "Labyrinth Act 3", "zone": "0x01", "act": 2, "next": "0x0300", "enemyCount": 35, "startX": "0x0050", "endX": "0x20D0", "color": "#2F8F8A", "checkpoints": ["0x1290", "0x1850"] },
+    { "name": "Labyrinth Act 3", "boss": true, "zone": "0x01", "act": 2, "next": "0x0300", "enemyCount": 35, "startX": "0x0050", "endX": "0x20D0", "color": "#2F8F8A", "checkpoints": ["0x1290", "0x1850"] },
     { "name": "Star Light Act 1", "zone": "0x03", "act": 0, "next": "0x0301", "enemyCount": 9, "startX": "0x0040", "endX": "0x2060", "color": "#3B4FA8", "checkpoints": [] },
     { "name": "Star Light Act 2", "zone": "0x03", "act": 1, "next": "0x0302", "enemyCount": 7, "startX": "0x0040", "endX": "0x2060", "color": "#3B4FA8", "checkpoints": [] },
-    { "name": "Star Light Act 3", "zone": "0x03", "act": 2, "next": "0x0500", "enemyCount": 12, "startX": "0x0040", "endX": "0x2200", "color": "#3B4FA8", "checkpoints": ["0x1EF8"] },
+    { "name": "Star Light Act 3", "boss": true, "zone": "0x03", "act": 2, "next": "0x0500", "enemyCount": 12, "startX": "0x0040", "endX": "0x2200", "color": "#3B4FA8", "checkpoints": ["0x1EF8"] },
     { "name": "Scrap Brain Act 1", "zone": "0x05", "act": 0, "next": "0x0501", "enemyCount": 13, "startX": "0x0030", "endX": "0x2260", "color": "#6A6F7A", "checkpoints": ["0x0CA0", "0x1590"] },
     { "name": "Scrap Brain Act 2", "zone": "0x05", "act": 1, "next": "0x0103", "enemyCount": 13, "startX": "0x0030", "endX": "0x2000", "color": "#6A6F7A", "checkpoints": [] },
     { "name": "Scrap Brain Act 3", "zone": "0x01", "act": 3, "next": "0x0502", "enemyCount": 48, "startX": "0x0000", "endX": "0x20BF", "color": "#6A6F7A", "checkpoints": ["0x0588", "0x10E0"] },
-    { "name": "Final Zone", "zone": "0x05", "act": 2, "next": "ending", "enemyCount": 0, "startX": "0x2140", "endX": "0x27E0", "color": "#C8403C", "checkpoints": [], "random": false }
+    { "name": "Final Zone", "boss": true, "zone": "0x05", "act": 2, "next": "ending", "enemyCount": 0, "startX": "0x2140", "endX": "0x27E0", "color": "#C8403C", "checkpoints": [], "random": false }
   ]
 }

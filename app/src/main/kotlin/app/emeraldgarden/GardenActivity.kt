@@ -46,6 +46,24 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     private var heldOne = false
     private lateinit var jukebox: Jukebox
     private val care = AtomicReference<Care?>()
+    /** The chao whose animal parts go, or empty for all. */
+    private val undress = AtomicReference<String?>()
+    @Volatile private var over = Overlay.APP
+    override var overlay: Overlay
+        get() = over
+        set(new) {
+            over = new
+            choices.edit().putString("overlay", new.name).apply()
+            log("over the garden: ${new.name.lowercase()}")
+            if (new != Overlay.APP) glass?.prompt(null)
+            showHeld()
+            showCorner()
+        }
+    override val traits get() = config.traits.keys.toList()
+    override var dropsFor: String?
+        get() = App.focus(this)
+        set(new) = App.focus(this, new)
+    private val pad by lazy { App.pad(this) }
     /** Only this process reads and writes them. */
     private val choices by lazy { getSharedPreferences(prefsName, MODE_PRIVATE) }
     override var chosenHero = Hero.SONIC; private set
@@ -137,6 +155,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
             chosenHero = Hero.SONIC
         }
         choices.edit().putString("hero", chosenHero.id).putString("trying", sent.id.takeIf { profile.cast.create(sent) != null }).commit()
+        over = Overlay.of(choices.getString("overlay", null))
         graphics = GardenGraphics.of(choices.getString("graphics", null))
         // Still there when the garden stopped with these graphics: do not let them lock the player out.
         if (choices.getBoolean("trying graphics", false)) {
@@ -197,14 +216,16 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
                 if (sharpAt > 0f) lastSharp = sharpAt
                 Dolphin.setFocus(sharpAt)
                 care.getAndSet(null)?.let(::careForAll)
+                undress.getAndSet(null)?.let(::removeParts)
                 newName.getAndSet(null)?.let { (id, name) -> nameChao(id, name) }
                 if (guide.phase == GardenPhase.CHAO_WORLD && guide.fields % CHAO_FIELDS == 0L) readChao()
                 val free = guide.phase == GardenPhase.CHAO_WORLD && guide.walking
-                val shows = if (free) box.onField(ours = cards != null && chao?.known == true) else 0
+                val shows = if (free) box.onField(ours = over != Overlay.GAME && cards != null && chao?.known == true) else 0
                 if (shows != showing) { showing = shows; if (shows != 0) readChao(); main.post(::showHeld) }
                 else if (showing != 0 && guide.fields % LIVE_FIELDS == 0L) watchChao()
-                prompt.onField(ours = free && glass != null)
-                if (prompt.word != word) { word = prompt.word; main.post { glass?.prompt(word) } }
+                prompt.onField(ours = free && over != Overlay.GAME && glass != null)
+                val says = if (over == Overlay.APP) prompt.word else null
+                if (says != word) { word = says; main.post { glass?.prompt(word) } }
                 if (guide.phase == GardenPhase.CHAO_WORLD && plugged) shareRings()
                 if (guide.phase != before) main.post(::arrived)
                 // Before the game can draw its menu. Dolphin writes the memory card out as it stops.
@@ -260,6 +281,25 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override fun care(care: Care) {
         if (paused) panel?.cared("The garden is paused. Continue first.", false)
         else if (running && guide.phase == GardenPhase.CHAO_WORLD) this.care.set(care) else panel?.cared("Wait until the garden is open.", false)
+    }
+
+    override fun undress(id: String) {
+        if (paused) panel?.cared("The garden is paused. Continue first.", false)
+        else if (running && guide.phase == GardenPhase.CHAO_WORLD) undress.set(id) else panel?.cared("Wait until the garden is open.", false)
+    }
+
+    /** On the game's thread, between two of its frames. */
+    private fun removeParts(id: String) {
+        val here = guide.walking && !guide.saving
+        val done = if (here) reader.removeParts(id) else null
+        log("animal parts of ${if (id.isEmpty()) "all" else "one"}: ${done ?: if (here) "the chao are not where the profile says" else "not in a garden"}")
+        val text = when {
+            !here -> "Not now. Close the game's menu and go to the lobby or a garden first."
+            done == null -> "The app could not find the parts, so it changed nothing. Please share the results."
+            done == 0 -> "No animal parts to remove."
+            else -> (if (done == 1) "The parts of one chao are" else "The parts of $done chao are") + " off. You see it the next time you come into the garden: go to the lobby and back."
+        }
+        main.post { panel?.cared(text, here && done != null) }
     }
 
     /** On the game's thread, between two of its frames. */
@@ -421,7 +461,8 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     override fun corner(context: Context) = Ui.slab(context) { addView(Tally(context).also { corner = it }) }
 
     override fun held(context: Context) = HeldCards(context).also { cards = it }
-    private fun showHeld() { cards?.run { wear(guide.hero); show(chao, showing != 0 && !guide.saving) } }
+    private fun showCorner() { one?.showCorner = over == Overlay.APP && guide.phase == GardenPhase.CHAO_WORLD }
+    private fun showHeld() { cards?.run { wear(guide.hero); show(chao, over == Overlay.APP && showing != 0 && !guide.saving) } }
 
     // ---- our own pause menu and saving window ----
 
@@ -562,7 +603,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         showHeld()
         showGlass()
         playable = !paused && !status!!.loading && !guide.saving && phase != GardenPhase.LEFT
-        one?.run { ready = !paused && !guide.saving && !status!!.loading && phase != GardenPhase.LEFT; showCorner = phase == GardenPhase.CHAO_WORLD }
+        one?.run { ready = !paused && !guide.saving && !status!!.loading && phase != GardenPhase.LEFT; showCorner() }
         guide.saveProblem?.let { if (it !== shownProblem) { shownProblem = it; picture = null; askToQuit(it) } }
     }
 
@@ -702,7 +743,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
     /** Only passes on what changed, so a gamepad keeps working beside it. */
     override fun onTouched(touched: Touched) {
         val old = fingers
-        if (TouchKey.START in touched.keys && TouchKey.START !in old.keys && guide.mayPause) return pause()
+        if (TouchKey.START in touched.keys && TouchKey.START !in old.keys && over != Overlay.GAME && guide.mayPause) return pause()
         val new = if (guide.locked) Touched() else touched
         fingers = new
         for ((key, control) in listOf(TouchKey.A to 0, TouchKey.B to 1, TouchKey.X to 2, TouchKey.Y to 3, TouchKey.START to 5))
@@ -715,10 +756,11 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
 
     override val menu get() = panel
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(sent: KeyEvent): Boolean {
+        val event = pad.fix(sent)
         if (select(event)) return true
         if (paused && !menuOpen) return pauseKey(event)
-        if (!menuOpen && guide.mayPause && (event.keyCode == KeyEvent.KEYCODE_BUTTON_START || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
+        if (!menuOpen && over != Overlay.GAME && guide.mayPause && (event.keyCode == KeyEvent.KEYCODE_BUTTON_START || event.keyCode == KeyEvent.KEYCODE_ENTER)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) pause()
             return true
         }

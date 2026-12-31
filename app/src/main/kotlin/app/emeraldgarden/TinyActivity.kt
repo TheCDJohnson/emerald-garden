@@ -68,7 +68,10 @@ class TinyActivity : Activity(), DisplayManager.DisplayListener {
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(this)
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    private val pad by lazy { App.pad(this) }
+
+    override fun dispatchKeyEvent(sent: KeyEvent): Boolean {
+        val event = pad.fix(sent)
         val bit = Tiny.key(event.keyCode)
         if (bit == 0) return super.dispatchKeyEvent(event)
         keys = if (event.action == KeyEvent.ACTION_DOWN) keys or bit else keys and bit.inv()
