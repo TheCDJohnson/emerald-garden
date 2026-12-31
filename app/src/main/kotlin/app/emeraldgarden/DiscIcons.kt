@@ -97,8 +97,21 @@ object DiscIcons {
         val names = kinds.keys().asSequence().associateBy(kinds::getInt)
         val table = Dol.words(program, profile.getJSONObject("icons").getString("table").removePrefix("0x").toLong(16), names.size) ?: throw IOException("the program has no table there")
         val pictures = Gvm.read(if (Gvm.isOne(archive)) archive else Prs.unpack(archive))
-        if (table.toSet().size < names.size / 2 || table.any { it !in pictures.indices }) throw IOException("the table ${table.joinToString(" ")} does not fit ${pictures.size} pictures")
-        return names.map { (kind, name) -> name to (pictures[table[kind]].let { it.pixels ?: throw IOException("the picture of $name has the form ${it.form}, which the app does not know") }) }.toMap()
+        val places = places(table, pictures) ?: throw IOException("the game wants ${table.distinct().size} pictures from ${table.min()} to ${table.max()}, and the file has ${pictures.size}: " + pictures.take(3).joinToString { it.ids.joinToString("/") })
+        return names.map { (kind, name) -> name to (pictures[places[kind]].let { it.pixels ?: throw IOException("the picture of $name has the form ${it.form}, which the app does not know") }) }.toMap()
+    }
+
+    /** Where among the [pictures] each one of the [table] is. The game asks for them by the numbers they carry, which are the same on the whole disc. */
+    private fun places(table: List<Int>, pictures: List<Gvm.Entry>): List<Int>? {
+        if (table.toSet().size < table.size / 2) return null
+        for (way in 0 until (pictures.minOfOrNull { it.ids.size } ?: return null)) {
+            val at = pictures.withIndex().associate { (i, p) -> p.ids[way] to i }
+            if (at.size == pictures.size && table.all(at::containsKey)) return table.map(at::getValue)
+        }
+        if (table.all(pictures.indices::contains)) return table
+        // Without numbers on the pictures: as many in a row as there are pictures.
+        val first = table.min()
+        return if (table.toSet().size == pictures.size && table.max() - first == pictures.size - 1) table.map { it - first } else null
     }
 
     private fun bounds(all: Collection<Pixels>): Rect {
@@ -178,8 +191,8 @@ object Prs {
 object Gvm {
     fun isOne(bytes: ByteArray) = bytes.says("GVMH", 0)
 
-    /** [pixels] is null when the app does not know its [form]. */
-    class Entry(val pixels: Pixels?, val form: String)
+    /** [pixels] is null when the app does not know its [form]. [ids] are the numbers it may carry: from the list in front, then from right before the picture. -1 is none. */
+    class Entry(val pixels: Pixels?, val form: String, val ids: List<Int>)
 
     /** All as the game counts them. */
     fun read(bytes: ByteArray): List<Entry> {
@@ -187,7 +200,8 @@ object Gvm {
         val count = bytes.u16(10)
         val flags = bytes.u16(8)
         // The list in front says for each number where among the pictures its own comes. It can hold more about them.
-        val step = 2 + (if (flags and 1 != 0) 28 else 0) + (if (flags and 2 != 0) 2 else 0) + (if (flags and 4 != 0) 2 else 0) + (if (flags and 8 != 0) 4 else 0)
+        val step = 2 + (if (flags and 8 != 0) 28 else 0) + (if (flags and 4 != 0) 2 else 0) + (if (flags and 2 != 0) 2 else 0) + (if (flags and 1 != 0) 4 else 0)
+        val listed = List(count) { val end = 12 + (it + 1) * step; if (flags and 1 != 0 && end <= bytes.size) bytes.i32(end - 4) else -1 }
         val order = if (12 + count * step > bytes.size) null else List(count) { bytes.u16(12 + it * step) }.takeIf { it.sorted() == List(count) { i -> i } }
         var at = 8 + bytes.little(4).coerceIn(0, bytes.size)
         val all = List(count) { i ->
@@ -196,9 +210,10 @@ object Gvm {
             if (at + 16 > bytes.size) throw IOException("the file with the icons has $i pictures and not $count")
             val start = at
             at += 8 + bytes.little(start + 4).coerceIn(8, bytes.size)
-            Entry(runCatching { picture(bytes, start) }.getOrNull(), "${bytes.u8(start + 10)}/${bytes.u8(start + 11)}, ${bytes.u16(start + 12)} x ${bytes.u16(start + 14)}")
+            Entry(runCatching { picture(bytes, start) }.getOrNull(), "${bytes.u8(start + 10)}/${bytes.u8(start + 11)}, ${bytes.u16(start + 12)} x ${bytes.u16(start + 14)}",
+                listOf(12, 16).firstOrNull { bytes.says("GBIX", start - it) || bytes.says("GCIX", start - it) }.let { listOf(if (it == null) -1 else bytes.i32(start - it + 8)) })
         }
-        return if (order == null) all else order.map(all::get)
+        return (if (order == null) all else order.map(all::get)).mapIndexed { i, p -> Entry(p.pixels, p.form, listOf(listed[i]) + p.ids) }
     }
 
     private fun picture(b: ByteArray, start: Int): Pixels? {

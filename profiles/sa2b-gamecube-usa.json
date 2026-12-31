@@ -144,7 +144,7 @@
     ]
   },
   "icons": {
-    "status": "UNVERIFIED with a real disc: the file's name and the table that gives each kind its picture come from the decompilation (AL_PANEL, stockItemTextureIds). The app checks both and keeps its own drawings when they do not fit",
+    "status": "the file's name and the table that gives each kind the number of its picture come from the decompilation (AL_PANEL, stockItemTextureIds). A player's disc has both: the numbers go from 140590 to 140614. UNVERIFIED: how the pictures come out. The app checks everything and keeps its own drawings when they do not fit",
     "file": "AL_PANEL.PRS",
     "table": "0x80173FD0"
   },

@@ -36,7 +36,7 @@ class ArtAndIconsTest {
     }.toByteArray()
     /** With names in front, and room between the pictures that is no round number. */
     private fun named(pictures: List<ByteArray>, order: List<Int>) = ByteArrayOutputStream().apply {
-        write("GVMH".toByteArray()); le32(4 + 30 * pictures.size); be16(1); be16(pictures.size)
+        write("GVMH".toByteArray()); le32(4 + 30 * pictures.size); be16(8); be16(pictures.size)
         order.forEach { be16(it); write(ByteArray(28)) }; pictures.forEach { write(ByteArray(3)); write(it) }
     }.toByteArray()
     /** Everything as it is, which is a way to pack too. */
@@ -59,8 +59,31 @@ class ArtAndIconsTest {
         assertEquals(25, found.size)
         val kinds = profile.getJSONObject("kinds")
         for ((name, p) in found) { val k = kinds.getInt(name); assertEquals(name, 0xFF000000.toInt() or (k shl 3 or (k shr 2)), p.colors[37]) }
-        for (bad in listOf(List(25) { 0 }, List(25) { it + 9 })) assertTrue("a table that does not fit", runCatching { DiscIcons.find(profile, archive, dol(0x80173FD0.toInt(), bad)) }.exceptionOrNull() is IOException)
+        for (bad in listOf(List(25) { 0 }, List(25) { 2 * it + 9 })) assertTrue("a table that does not fit", runCatching { DiscIcons.find(profile, archive, dol(0x80173FD0.toInt(), bad)) }.exceptionOrNull() is IOException)
         assertTrue("another program", runCatching { DiscIcons.find(profile, archive, dol(0x80100000.toInt(), List(25) { it })) }.exceptionOrNull() is IOException)
+    }
+
+    /** The table of a real disc: the game counts the pictures of the whole disc in one row. */
+    @Test fun iconsByTheirNumbers() {
+        val profile = JSONObject(File("../profiles/sa2b-gamecube-usa.json").readText())
+        val kinds = profile.getJSONObject("kinds")
+        val table = listOf(17, 4, 13, 7, 2, 9, 11, 19, 5, 10, 16, 6, 18, 14, 0, 15, 8, 1, 3, 20, 12, 21, 24, 23, 22).map { 140590 + it }
+        val program = dol(0x80173FD0.toInt(), table)
+        // Every picture has its kind as its blue, and they lie in no order at all.
+        fun lies(at: List<Int>, front: Boolean, before: String?) = ByteArrayOutputStream().apply {
+            val step = if (front) 38 else 2
+            write("GVMH".toByteArray()); le32(4 + step * at.size); be16(if (front) 15 else 0); be16(at.size)
+            at.forEachIndexed { i, id -> be16(i); if (front) { write(ByteArray(28)); be16(5); be16(0x11); be32(id) } }
+            for (id in at) { before?.let { write(it.toByteArray()); le32(8); be32(id); be32(0) }; write(flat(0x8000 or maxOf(0, table.indexOf(id)))) }
+        }.toByteArray()
+        val mixed = List(25) { 140590 + it * 7 % 25 }
+        for ((what, archive) in listOf("in front" to lies(mixed, true, null), "in front, with empty ones too" to lies(mixed, true, "GBIX"), "before each" to lies(mixed, false, "GBIX"), "before each, the other way" to lies(mixed, false, "GCIX"), "none, in a row" to lies(mixed.sorted(), false, null))) {
+            val found = DiscIcons.find(profile, prs(archive), program)
+            assertEquals(what, 25, found.size)
+            for ((name, p) in found) { val k = kinds.getInt(name); assertEquals("$what: $name", 0xFF000000.toInt() or (k shl 3 or (k shr 2)), p.colors[37]) }
+        }
+        val wrong = runCatching { DiscIcons.find(profile, prs(lies(mixed.map { it + 100 }, true, null)), dol(0x80173FD0.toInt(), table.map { it * 2 })) }.exceptionOrNull()
+        assertTrue("says what is there: ${wrong?.message}", wrong is IOException && "140690" in wrong.message!! && wrong.message!!.length < 200)
     }
 
     @Test fun iconsAreKeptAndForgotten() {
