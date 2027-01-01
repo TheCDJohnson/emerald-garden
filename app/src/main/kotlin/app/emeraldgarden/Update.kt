@@ -64,18 +64,13 @@ data class Release(val version: String, val page: String, val file: String, val 
             val page = o.getString("html_url")
             // Nothing from anywhere else. GitHub answers with its own capitals in the name, whatever the question had.
             if (listOf(address, page).any { !it.startsWith("$SOURCE/releases/", ignoreCase = true) } || numbers(o.getString("tag_name")).isEmpty()) return null
-            return Release(name(o.getString("tag_name")), page, address, apk.getLong("size").also { if (it !in 1..MOST) return null },
+            return Release(o.getString("tag_name").removePrefix("v"), page, address, apk.getLong("size").also { if (it !in 1..MOST) return null },
                 apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase())
         }
 
         private const val MOST = 500_000_000L
-        /**
-         * Versions were called 0.90 and 0.91, and then 0.9.2. To an app from before that, 0.9.2 is older than 0.91, so until 1.0 the tags on GitHub
-         * go on in the old way: v0.92 is 0.9.2, and v0.910 is 0.9.10.
-         */
-        private fun name(tag: String) = tag.removePrefix("v").replace(Regex("^0\\.(\\d)(\\d+)(?=-|$)"), "0.$1.$2")
-        /** "v0.45" is 0, 4 and 5. */
-        private fun numbers(version: String) = Regex("\\d+").findAll(name(version).substringBefore('-')).map { it.value.take(8).toInt() }.toList()
+        /** "v0.45" is 0 and 45. Two versions were called 0.9.2 and 0.9.3, which are 0.92 and 0.93. */
+        private fun numbers(version: String) = Regex("\\d+").findAll(version.removePrefix("v").substringBefore('-').replace(Regex("^0\\.9\\.(\\d)$"), "0.9$1")).map { it.value.take(8).toInt() }.toList()
     }
 }
 

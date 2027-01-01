@@ -33,7 +33,7 @@ and that is all the app sees. The addresses inside each game are in `gba` in the
 
 ## Rings at the end of an act
 
-The first two games set the ring count to 0 and go to their next level 2 to 16 frames before the app hears that the act is over. Until 0.9.2 the app copied that 0, so every cleared act of these two games paid no rings. Now the count stays as it was from the moment the level number changes. Checked with 57 rings at the goal: 57 arrive.
+The first two games set the ring count to 0 and go to their next level 2 to 16 frames before the app hears that the act is over. Until 0.92 the app copied that 0, so every cleared act of these two games paid no rings. Now the count stays as it was from the moment the level number changes. Checked with 57 rings at the goal: 57 arrive.
 
 ## Checked on a computer
 

@@ -80,7 +80,7 @@ The user asked for a Windows version, and later a separate Linux one. A computer
 
 Asked for by the user in January 2027, to support the Steam Deck. The same as the Windows version, built by `tools/build-linux.sh` for x86-64 into a `.tar.gz`, with `garden/patches/linux.patch` on top: Java and Dolphin both catch memory faults in this process, so Dolphin passes on those that are not its own. The player's files are in `~/.local/share/emerald-garden`. In Steam's Gaming Mode the app always fills the screen and does not offer the system's file dialog. The picker lists SD cards, EmuDeck's games and Dolphin's saves. It needs glibc 2.38 (SteamOS 3.7, Ubuntu 24.04). UNVERIFIED on a real Steam Deck.
 
-In Gaming Mode the window has the size of the screen of the Deck, 1280 x 800, as the only size it allows (`Desktop.fill`). Until 0.9.2 it only asked for full screen, and on a real Deck the sides of the menus were cut off. The games themselves are 16:9 or 4:3, so on this 16:10 screen there is a thin bar above and below.
+In Gaming Mode the window has the size of the screen of the Deck, 1280 x 800, as the only size it allows (`Desktop.fill`). Until 0.92 it only asked for full screen, and on a real Deck the sides of the menus were cut off. The games themselves are 16:9 or 4:3, so on this 16:10 screen there is a thin bar above and below.
 
 ### Game Boy Advance core
 
