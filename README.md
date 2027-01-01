@@ -215,6 +215,16 @@ Unofficial fan project, not affiliated with or endorsed by SEGA. Sonic the Hedge
 Based on [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy) by Lidor Itzhari: the Dolphin module and the second-screen handling.
 Built with [BlastEm](https://github.com/libretro/blastem) by Michael Pavone, [mGBA](https://github.com/mgba-emu/mgba) by Jeffrey Pfau and [Dolphin](https://github.com/dolphin-emu/dolphin) by the Dolphin Emulator Project.
 
+☕ Found this useful? **[Buy me a coffee](https://buymeacoffee.com/cdsretro)**
+
 <p align="center">
-  <a href="https://github.com/TheCDJohnson/emerald-garden/releases"><img src="https://img.shields.io/github/downloads/TheCDJohnson/emerald-garden/total" alt="Total downloads"></a>
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest"><img src="docs/images/download.svg" width="408" alt="Download Emerald Garden"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases"><img src="https://img.shields.io/github/downloads/TheCDJohnson/emerald-garden/total?style=for-the-badge&label=Downloads&labelColor=0f3d27&color=1e9e5c" height="39" alt="Total downloads"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheCDJohnson/emerald-garden/releases/latest">Release notes</a>
 </p>
