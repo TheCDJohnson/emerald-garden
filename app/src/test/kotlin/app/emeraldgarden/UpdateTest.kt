@@ -21,14 +21,14 @@ class UpdateTest {
 
     @Test fun readsWhatGitHubSays() {
         val r = Release.of(json())!!
-        assertEquals(Release("0.46", "$SOURCE/releases/tag/v0.46", "$SOURCE/releases/download/v0.46/emerald-garden.apk", bytes.size.toLong(), sum), r)
+        assertEquals(Release("0.4.6", "$SOURCE/releases/tag/v0.46", "$SOURCE/releases/download/v0.46/emerald-garden.apk", bytes.size.toLong(), sum), r)
         assertNull("no APK", Release.of(json(name = "source.zip")))
         assertNull("from somewhere else", Release.of(json(file = "https://example.com/emerald-garden.apk")))
         assertNull("no version", Release.of(json(tag = "latest")))
     }
 
     @Test fun takesTheNameWithOtherCapitals() {
-        assertEquals("0.46", Release.of(json().replace("/emerald-garden/", "/Emerald-garden/"))!!.version)
+        assertEquals("0.4.6", Release.of(json().replace("/emerald-garden/", "/Emerald-garden/"))!!.version)
     }
 
     /** The real thing: EG_LATEST is GitHub's answer in a file, and EG_APK the file it speaks of. */
@@ -44,8 +44,12 @@ class UpdateTest {
 
     @Test fun knowsWhichVersionIsNewer() {
         fun newer(a: String, b: String) = Release.of(json(tag = a))!!.newerThan(b)
-        assertTrue(newer("v0.46", "0.45")); assertTrue(newer("v1.0", "0.99")); assertTrue(newer("v0.100", "0.99")); assertTrue(newer("v0.45.1", "0.45"))
-        assertFalse(newer("v0.45", "0.45")); assertFalse(newer("v0.44", "0.45")); assertFalse(newer("v1.0", "1.0.0")); assertFalse(newer("0.9", "0.45"))
+        assertTrue(newer("v0.46", "0.45")); assertTrue(newer("v1.0", "0.99")); assertTrue(newer("v0.45.1", "0.45"))
+        assertFalse(newer("v0.45", "0.45")); assertFalse(newer("v0.44", "0.45")); assertFalse(newer("v1.0", "1.0.0"))
+        // The tags go on as before, for the apps that know no other way.
+        for ((tag, installed) in listOf("v0.92" to "0.91", "v0.92" to "0.9.1", "v0.93" to "0.9.2", "v0.910" to "0.9.9", "v0.911" to "0.9.10", "v0.9.3" to "0.9.2", "v1.0" to "0.9.12")) assertTrue("$tag after $installed", newer(tag, installed))
+        assertFalse(newer("v0.92", "0.9.2")); assertFalse(newer("v0.99", "0.9.10")); assertFalse(newer("v0.91", "0.9.2"))
+        assertEquals(listOf("0.9.2", "0.9.10", "0.9.3", "1.0"), listOf("v0.92", "v0.910", "v0.9.3", "v1.0").map { Release.of(json(tag = it))!!.version })
     }
 
     @Test fun keepsOnlyTheRightFile() {

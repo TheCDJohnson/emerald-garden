@@ -377,6 +377,7 @@ static void from_app(void)
         s.mode = MODE_LOADING;
         s.count = 0;
         put16(AT_REQUEST, 0);
+        put16(AT_RINGS, 0);
         return;
     }
     s.invincible = get16(AT_SAFE) != 0 && s.mode == MODE_LEVEL;
@@ -416,7 +417,8 @@ static void to_app(void)
     if (in) {
         uint32_t t = timeBytes == 4 ? r32(courseTime) : r16(courseTime);
         put8(AT_LIVES, r8(lives));
-        put16(AT_RINGS, r16(rings));
+        // The first two games take the rings away and go to their next level some frames before the app hears that the act is over.
+        if (!s.is_over && level_now() == (int)s.level && r32(stageTime)) put16(AT_RINGS, r16(rings));
         put8(AT_MINUTE, t / 3600);
         put8(AT_SECOND, t / 60 % 60);
         put8(AT_CHECKPOINT, s.checkpoints);

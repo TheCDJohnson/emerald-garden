@@ -31,6 +31,10 @@ and that is all the app sees. The addresses inside each game are in `gba` in the
 - **Characters:** Sonic, Tails and Knuckles. Amy and Cream cannot be chosen in the app. Three final levels are only for Sonic: Moon Zone, True Area 53 and Nonaggression.
 - **Boss acts** (Act 3 in Sonic Advance 2, Act 4 in Sonic Advance 3, and the final ones) never come up at random. The hub worlds, special stages and Chao gardens of the games are left out of the levels. The Tiny Chao Garden of the first game has [its own way in](tinychaogarden.md).
 
+## Rings at the end of an act
+
+The first two games set the ring count to 0 and go to their next level 2 to 16 frames before the app hears that the act is over. Until 0.9.2 the app copied that 0, so every cleared act of these two games paid no rings. Now the count stays as it was from the moment the level number changes. Checked with 57 rings at the goal: 57 arrive.
+
 ## Checked on a computer
 
 All 67 acts start through the app's own level logic, with the 16:9 picture, the layers and the pictures in between. Enemies pay with the right number in all three games, and a game over, a pause, quitting and a return to a checkpoint work. The end was reached in the acts of Sonic Advance 2 that were tried, in all 21 acts of
