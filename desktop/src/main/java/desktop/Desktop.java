@@ -125,6 +125,7 @@ public final class Desktop {
         GLFWVidMode mode = glfwGetVideoMode(monitor);
         SharedPreferences p = place();
         int w = p.getInt("w", mode.width() * 3 / 4), h = p.getInt("h", mode.width() * 3 / 4 * 9 / 16);
+        if (deck()) { int[] s = whole(mode); w = s[0]; h = s[1]; }
         int[][] versions = {{4, 6}, {4, 5}, {4, 4}, {4, 3}, {4, 1}, {3, 3}};
         glfwSetErrorCallback(null);
         for (int[] v : versions) {
@@ -147,7 +148,7 @@ public final class Desktop {
         // The screen it was on may be gone.
         if (!p.contains("x") || on() == 0) glfwSetWindowPos(window, Math.max(0, (mode.width() - w) / 2), Math.max(30, (mode.height() - h) / 2));
         icon();
-        if (deck() || p.getBoolean("full", false)) full(true);
+        if (deck()) fill(); else if (p.getBoolean("full", false)) full(true);
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
         glfwSwapInterval(1);
@@ -206,8 +207,42 @@ public final class Desktop {
         }
         return 0;
     }
+    private static int filledW, filledH;
+    /**
+     * For Gaming Mode. It may leave a window that asks for full screen at the size it has, and then shows it larger, with the sides cut off. A window
+     * with just one possible size gets that size.
+     */
+    private static void fill() {
+        GLFWVidMode mode = glfwGetVideoMode(glfwGetPrimaryMonitor());
+        if (mode == null) return;
+        int[] s = whole(mode);
+        full = true;
+        if (s[0] == filledW && s[1] == filledH) return;
+        filledW = s[0]; filledH = s[1];
+        System.err.println("Gaming Mode: " + mode.width() + " x " + mode.height() + ", window " + s[0] + " x " + s[1]);
+        glfwSetWindowSizeLimits(window, s[0], s[1], s[0], s[1]);
+        glfwSetWindowPos(window, 0, 0);
+        glfwSetWindowSize(window, s[0], s[1]);
+    }
+    /** The size of [mode], but in the shape of the built-in screen when that is the only one: Steam may offer programs 1280 x 720 on the 1280 x 800 of a Steam Deck. */
+    private static int[] whole(GLFWVidMode mode) {
+        int w = mode.width(), h = mode.height();
+        File[] all = new File(System.getProperty("eg.drm", "/sys/class/drm")).listFiles((d, n) -> n.startsWith("card") && n.contains("-"));
+        File panel = null;
+        int there = 0;
+        for (File f : all == null ? new File[0] : all) if (line(f, "status").equals("connected")) { there++; if (f.getName().contains("eDP")) panel = f; }
+        String[] size = panel == null || there != 1 ? new String[0] : line(panel, "modes").split("x");
+        try {
+            // The panel of the Steam Deck stands upright: 800x1280.
+            int a = Integer.parseInt(size[0]), b = Integer.parseInt(size[1].replaceAll("\\D.*", "")), high = Math.round(w * (float) Math.min(a, b) / Math.max(a, b));
+            if (w > h && Math.abs(high - h) > h / 50) h = high;
+        } catch (RuntimeException e) { /* not known */ }
+        return new int[] {w, h};
+    }
+    private static String line(File folder, String name) { try (BufferedReader r = new BufferedReader(new FileReader(new File(folder, name)))) { String s = r.readLine(); return s == null ? "" : s.trim(); } catch (IOException e) { return ""; } }
+
     private static void full(boolean on) {
-        if (on == full) return;
+        if (on == full || deck()) return;
         if (on) {
             int[] x = new int[1], y = new int[1], w = new int[1], h = new int[1];
             glfwGetWindowPos(window, x, y); glfwGetWindowSize(window, w, h);
@@ -218,7 +253,7 @@ public final class Desktop {
         } else glfwSetWindowMonitor(window, 0, wx, wy, ww, wh, GLFW_DONT_CARE);
         full = on;
         if (awake) glfwSwapInterval(1);
-        if (!deck()) place().edit().putBoolean("full", on).apply();
+        place().edit().putBoolean("full", on).apply();
     }
     private static void remember() {
         if (full || glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0) return;
@@ -242,6 +277,7 @@ public final class Desktop {
     }
     private static final Runnable shape = () -> { Activity a = top(); if (a != null && shown) recreate(a); };
 
+    private static long look;
     private static void loop() {
         int frames = 0;
         while (running) {
@@ -250,6 +286,8 @@ public final class Desktop {
             if (live) glfwPollEvents(); else glfwWaitEventsTimeout(Math.max(1, Math.min(wait, pads ? 8 : 250)) / 1000.0);
             pad();
             if (hidden || stack.isEmpty()) continue;
+            // Another screen may have been plugged in.
+            if (deck() && SystemClock.uptimeMillis() > look) { look = SystemClock.uptimeMillis() + 2000; fill(); }
             if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0) { SystemClock.sleep(15); Choreographer.getInstance().frame(); continue; }
             Choreographer.getInstance().frame();
             if (layout) lay();
@@ -462,7 +500,7 @@ public final class Desktop {
         if (!hidden) return;
         hidden = false; shown = false;
         SharedPreferences p = place();
-        full(deck() || p.getBoolean("full", false));
+        if (deck()) fill(); else full(p.getBoolean("full", false));
         if (!full && p.contains("x")) { glfwSetWindowPos(window, p.getInt("x", 60), p.getInt("y", 60)); glfwSetWindowSize(window, p.getInt("w", 1280), p.getInt("h", 720)); }
         Activity a = top();
         a.toStart(); a.toResume();

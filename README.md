@@ -163,7 +163,7 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
   | Others | Not tested yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes |
 
 - Or a PC with 64-bit Windows 10 or 11 and a graphics card with OpenGL 4. The Windows version is new in 0.80 and an early beta: one window, with a keyboard or a controller
-- Or a **Steam Deck**, or another 64-bit PC with Linux from about 2024 or newer. New in 0.90, an early beta, and not tested on a real Deck by us yet. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes
+- Or a **Steam Deck**, or another 64-bit PC with Linux from about 2024 or newer. New in 0.90 and an early beta. Tell us on [Discord](https://discord.gg/64fM2rACRE) how it goes
 
 - Your own copy of at least one of these Genesis / Mega Drive games: **Sonic 1**, **Sonic 2**, **Sonic 3**, or **Sonic & Knuckles**, alone or as one file with Sonic 2 or 3 on it. With separate Sonic 3 and Sonic & Knuckles files the app puts them together into Sonic 3 & Knuckles itself. Sonic 2 works in revisions 00, 01 and 02, including the Virtual Console, Sonic Classics and Sonic Classic Collection copies
 - **Sonic CD** also counts: the USA disc for the Sega CD, as a `.chd` file. No BIOS needed

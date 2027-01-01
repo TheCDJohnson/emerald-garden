@@ -229,7 +229,9 @@ internal class Picker(context: Context, private val part: Part?, private val sav
         /** SD cards and USB drives. The Steam Deck has them under /run/media, some systems one folder deeper, by the player's name. */
         private fun drives(): List<Pair<String, File>> = listOf("/run/media", "/media").flatMap { at -> File(at).listFiles().orEmpty().filter { it.isDirectory } }
             .flatMap { if (it.name == System.getProperty("user.name")) it.listFiles().orEmpty().filter(File::isDirectory) else listOf(it) }
-            .filter { it.canRead() && !it.list().isNullOrEmpty() }.sortedBy { it.name }.take(6).map { "Drive ${it.name}" to it }
+            .filter { it.canRead() && !it.list().isNullOrEmpty() }
+            // The Steam Deck has a second name for the same card.
+            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.path) }.sortedBy { it.name }.take(6).map { "Drive ${it.name}" to it }
 
         private fun places(part: Part?): List<Pair<String, File>> {
             val home = System.getProperty("user.home")
