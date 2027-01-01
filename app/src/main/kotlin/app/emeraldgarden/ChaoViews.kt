@@ -32,10 +32,19 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
     private val life = LifeBar(context)
     private val stats = StatsView(context)
     private val more = LifeView(context)
-    private val flip: android.widget.TextView = Ui.button(context, "Life") { lives = !lives; draw() }.apply { Ui.paint(this, Ui.card) }
-    /** Shows its life in place of its stats. */
-    private var lives = false
-    private val rename = Ui.button(context, "Name", true) { focus.current?.let(onName) }
+    private val animals = AnimalsView(context)
+    private enum class Tab { STATS, LIFE, ANIMALS }
+    private var tab = Tab.STATS
+    private val tabs = Tab.entries.associateWith { t ->
+        Ui.button(context, t.name.lowercase().replaceFirstChar(Char::uppercase)) { tab = t; draw() }.apply {
+            textSize = 13f
+            maxLines = 1
+            minWidth = Ui.dp(context, 48)
+            val side = Ui.dp(context, 7)
+            setPadding(side, paddingTop, side + Ui.dp(context, 2), paddingBottom)
+        }
+    }
+    private val rename = Ui.button(context, "Name") { focus.current?.let(onName) }.apply { textSize = 13f; Ui.paint(this, Ui.card); val side = Ui.dp(context, 8); setPadding(side, paddingTop, side + Ui.dp(context, 2), paddingBottom) }
     private val before = turn("\u25C0", "Previous chao", -1)
     private val after = turn("\u25B6", "Next chao", 1)
 
@@ -48,11 +57,12 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
             addView(face, LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)))
             addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = Ui.dp(context, 10) })
             addView(rename, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6) })
-            addView(flip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, 6) })
-            for (v in listOf(before, after)) addView(v, LayoutParams(Ui.dp(context, 52), Ui.dp(context, 48)).apply { marginStart = Ui.dp(context, 6) })
+            // The tabs stand together, apart from the rest.
+            tabs.values.forEachIndexed { i, v -> addView(v, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = Ui.dp(context, if (i == 0) 6 else 1) }) }
+            for (v in listOf(before, after)) addView(v, LayoutParams(Ui.dp(context, 48), Ui.dp(context, 48)).apply { marginStart = Ui.dp(context, 6) })
         }, 0)
         below(life, 4)
-        for (v in listOf(stats, more)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
+        for (v in listOf(stats, more, animals)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 6) })
         draw()
     }
 
@@ -77,31 +87,39 @@ class ChaoCard(context: Context, /** Asks for a new name for the chao Sonic hold
         rename.visibility = if (chao != null && focus.holding) View.VISIBLE else View.GONE
         // The name button needs the room. One arrow still goes round to all of them.
         if (rename.visibility == View.VISIBLE) before.visibility = View.GONE
-        face.visibility = if (rename.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         val known = chao?.life
-        flip.visibility = if (known != null) View.VISIBLE else View.GONE
-        flip.text = if (lives) "Stats" else "Life"
-        life.visibility = flip.visibility
-        val showsLife = lives && known != null
-        stats.visibility = if (showsLife) View.GONE else if (chao != null) View.VISIBLE else View.INVISIBLE
+        val got = chao?.animals
+        val there = mapOf(Tab.STATS to (known != null || got != null), Tab.LIFE to (known != null), Tab.ANIMALS to (got != null))
+        // A narrow card needs the room of the face for the tabs.
+        face.visibility = if (rename.visibility == View.VISIBLE || there.getValue(Tab.STATS) && resources.displayMetrics.run { widthPixels / density } < WIDE) View.GONE else View.VISIBLE
+        val open = tab.takeIf(there::getValue) ?: Tab.STATS
+        for ((t, v) in tabs) { v.visibility = if (there.getValue(t)) View.VISIBLE else View.GONE; Ui.choose(v, t == open); v.isSelected = t == open }
+        life.visibility = if (known != null && open != Tab.ANIMALS) View.VISIBLE else View.GONE
+        stats.visibility = if (open != Tab.STATS) View.GONE else if (chao != null) View.VISIBLE else View.INVISIBLE
         // Without the face the name stands on the line of everything below it.
         (words.layoutParams as LayoutParams).marginStart = if (face.visibility == View.GONE) 0 else Ui.dp(context, 10)
-        more.visibility = if (showsLife) View.VISIBLE else View.GONE
+        more.visibility = if (open == Tab.LIFE) View.VISIBLE else View.GONE
+        animals.visibility = if (open == Tab.ANIMALS) View.VISIBLE else View.GONE
         val n = news
         name.text = if (chao != null) chao.name.ifEmpty { "No name yet" } else if (n?.known == false) "Could not read your chao" else if (n == null) "Your chao" else "No chao yet"
         where.text = when {
             chao == null -> if (n?.known == false) "Please share the results." else if (n == null) "Its stats show here in the garden." else "Hatch an egg to see its stats here."
             focus.holding -> "With you"
-            else -> listOfNotNull(GARDENS.getOrNull(chao.place - 1), if (focus.count > 1) "${focus.index + 1} of ${focus.count}" else null).joinToString(", ")
+            else -> GARDENS.getOrNull(chao.place - 1).let { garden -> if (focus.count > 1) listOfNotNull(garden, "${focus.index + 1} of ${focus.count}").joinToString(", ") else garden?.let { "$it garden" }.orEmpty() }
         }
         if (known != null && n != null) {
             life.show(known, if (chao.place == n.area) known.left?.let { if (it == 0) "" else "about ${Life.time(it * n.minutes)} left" }.orEmpty() else "waits for you")
             more.show(known)
         }
+        if (got != null) animals.show(got)
         if (chao != null) stats.show(chao, ChaoStat.entries.associateWith(focus::gained))
     }
 
-    private companion object { val GARDENS = listOf("Neutral garden", "Hero garden", "Dark garden") }
+    private companion object {
+        val GARDENS = listOf("Neutral", "Hero", "Dark")
+        /** In dp, how wide a screen has to be for the face beside the tabs. */
+        const val WIDE = 640
+    }
 }
 
 /** Five lines: a stat's sign and name, its grade, its level, ten squares for the way to the next one, and its points with what this visit added. */
@@ -321,6 +339,90 @@ class LifeView(context: Context) : View(context), Leaning {
     }
 
     companion object { val SHADE = Color.rgb(196, 120, 255); val SKY = Color.rgb(110, 200, 255) }
+}
+
+/** A box for every animal there is, with a green check once the chao got one. */
+@SuppressLint("ViewConstructor")
+class AnimalsView(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.SQUARE }
+    private val check = android.graphics.Path()
+    private var got = emptyMap<Item, Boolean>()
+
+    fun show(got: Map<Item, Boolean>) {
+        if (got == this.got) return
+        this.got = got
+        val (yes, no) = got.entries.partition { it.value }
+        contentDescription = "${yes.size} of ${got.size} animals. " + listOf("Has" to yes, "Still needs" to no).filter { it.second.isNotEmpty() }.joinToString(". ") { (says, which) -> "$says: " + which.joinToString { it.key.name } }
+        invalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (got.isEmpty()) return
+        val foot = minOf(height * 0.17f, 22 * d)
+        val rows = (got.size + ACROSS - 1) / ACROSS
+        val w = width / ACROSS.toFloat()
+        val h = (height - foot) / rows
+        val box = minOf(h * 0.5f, 20 * d)
+        val picture = minOf(h * 0.8f, w - box - 8 * d, 34 * d)
+        val names = w > 96 * d
+        text.textAlign = Paint.Align.LEFT
+        text.typeface = Typeface.DEFAULT_BOLD
+        // All names in one size, and those of two words on two lines.
+        text.textSize = 12 * d
+        val size = text.textSize * minOf(1f, (w - box - picture - 14 * d) / got.keys.maxOf { a -> ItemArt.name(a).split(' ').maxOf(text::measureText) })
+        got.entries.forEachIndexed { i, (animal, has) ->
+            val x = i % ACROSS * w
+            val y = (i / ACROSS + 0.5f) * h
+            box(c, x, y, box, has)
+            val at = x + box + 4 * d
+            ItemArt.draw(c, animal, at + picture / 2, y, picture)
+            if (names) {
+                val left = at + picture + 4 * d
+                text.textSize = size
+                text.color = if (has) Ui.ink else Ui.dim
+                val words = ItemArt.name(animal).split(' ')
+                words.forEachIndexed { n, word -> c.drawText(word, left, y + (n - (words.size - 1) / 2f) * size * 1.15f - (text.ascent() + text.descent()) / 2, text) }
+            }
+        }
+        val y = height - foot / 2
+        val count = "${got.values.count { it }} of ${got.size}"
+        text.textSize = minOf(foot * 0.72f, 14 * d)
+        text.color = if (got.values.all { it }) Ui.safe else Ui.ink
+        c.drawText(count, 0f, y - (text.ascent() + text.descent()) / 2, text)
+        val from = text.measureText(count) + 10 * d
+        text.typeface = Typeface.DEFAULT
+        text.color = Ui.dim
+        text.textSize *= minOf(1f, (width - from) / text.measureText(SAYS))
+        c.drawText(SAYS, from, y - (text.ascent() + text.descent()) / 2, text)
+    }
+
+    private fun box(c: Canvas, x: Float, y: Float, size: Float, has: Boolean) {
+        val edge = maxOf(1.5f * d, size * 0.1f)
+        val top = y - size / 2
+        if (has) {
+            fill.color = Ui.safe
+            c.drawRect(x, top, x + size, top + size, fill)
+            check.rewind()
+            check.moveTo(x + size * 0.25f, top + size * 0.52f)
+            check.lineTo(x + size * 0.43f, top + size * 0.7f)
+            check.lineTo(x + size * 0.76f, top + size * 0.32f)
+            line.color = Ui.background
+            line.strokeWidth = size * 0.15f
+            c.drawPath(check, line)
+        } else {
+            line.color = Ui.dim
+            line.strokeWidth = edge
+            c.drawRect(x + edge / 2, top + edge / 2, x + size - edge / 2, top + size - edge / 2, line)
+        }
+    }
+
+    private companion object {
+        const val ACROSS = 7
+        const val SAYS = "A chaos chao needs all of them. Being reborn starts them over."
+    }
 }
 
 val ChaoStat.label get() = name.lowercase().replaceFirstChar(Char::uppercase)

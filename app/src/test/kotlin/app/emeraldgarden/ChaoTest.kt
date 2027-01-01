@@ -54,6 +54,19 @@ class ChaoTest {
         ram.write(0x8070005C.toInt(), record, 4)
     }
 
+    @Test fun readsTheAnimalsItGot() {
+        chao(0, "Momo"); chao(1, "Egg", type = 1); chao(2, "All", type = 20); chao(3, "Odd")
+        ram.write(record(0) + 0x118, 1 or (1 shl 4) or (1 shl 20), 4)
+        ram.write(record(2) + 0x118, 0x1FFFFF, 4)
+        ram.write(record(3) + 0x118, 1 shl 21, 4)
+        val (momo, egg, all, odd) = reader.read().all.map { it.animals }
+        assertEquals(21, momo!!.size)
+        assertEquals(listOf("penguin", "cheetah", "phoenix"), momo.filterValues { it }.keys.map { it.name })
+        assertTrue(all!!.values.all { it })
+        assertNull("an egg has none", egg)
+        assertNull("no such animal", odd)
+    }
+
     @Test fun readsNamesAndStats() {
         chao(0, "Momo")
         chao(5, "Bo", type = 11, points = 1200)

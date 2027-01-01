@@ -184,6 +184,8 @@ class GardenProfile(json: String) {
         val parts = o.hex("parts")
         val partCount = o.getInt("partCount")
         val partMax = o.getInt("partMax")
+        /** Which animals a chao got since it was last born, a bit for each: the one of animal 0 is the lowest. The game's own test for a chaos chao asks for all of them. */
+        val animals = o.hex("animals")
         /** Pointers: the player, what they hold, its work, and there the chao's record. */
         val player = o.hex("player")
         val held = o.hex("held")

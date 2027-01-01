@@ -125,7 +125,9 @@ class ChaoClock {
 }
 
 /** One chao as its save record has it. [id] is good for one visit. [place] is the game's number of the garden it lives in. */
-data class Chao(val id: String, val name: String, val egg: Boolean, val place: Int, val stats: Map<ChaoStat, StatValue>, val life: Life? = null)
+data class Chao(val id: String, val name: String, val egg: Boolean, val place: Int, val stats: Map<ChaoStat, StatValue>, val life: Life? = null,
+    /** Every animal there is, and whether this chao got one since it was last born. Null for an egg and when it cannot be read. */
+    val animals: Map<Item, Boolean>? = null)
 
 /** All chao of the player, and which one Sonic holds. [known] is false when the records are not where the profile says. */
 class ChaoList(
@@ -214,7 +216,15 @@ class ChaoReader(private val p: GardenProfile, private val memory: GameMemory) {
         }
         if (type > r.maxType || stats.values.any { it.level > r.maxLevel || it.progress > 100 || it.grade > r.maxGrade }) return null
         // The place alone would do until a chao leaves and another gets its place.
-        return Chao("$place:${memory.i32(at + r.id)}:${memory.i32(at + r.id + 4)}", name(List(r.nameLength) { memory.u8(at + r.name + it) }), type == r.egg, memory.u8(at + r.place), stats, life(type, at))
+        return Chao("$place:${memory.i32(at + r.id)}:${memory.i32(at + r.id + 4)}", name(List(r.nameLength) { memory.u8(at + r.name + it) }), type == r.egg, memory.u8(at + r.place), stats, life(type, at), if (type == r.egg) null else animals(at))
+    }
+
+    private fun animals(at: Int): Map<Item, Boolean>? {
+        val got = memory.i32(at + p.record.animals)
+        val kinds = 0..p.record.partMax
+        // No other bit is ever set.
+        if (got ushr kinds.count() != 0) return null
+        return kinds.associate { (p.itemOf[it] ?: return null) to (got ushr it and 1 == 1) }
     }
 
     private fun float(at: Int) = Float.fromBits(memory.i32(at))

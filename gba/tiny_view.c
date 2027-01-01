@@ -20,6 +20,7 @@ struct look {
     const uint16_t *vram, *oam, *palette, *io;
     uint32_t *to;
     int stride, w, h;
+    bool clear; // leaves out that the console fades to white or black
 };
 
 static struct look look_at(struct mCore *core)
@@ -42,7 +43,7 @@ static int mix(int a, int b, int by) { return a + (b - a) * by / 16; }
 // A color of the palette, lighter or darker as the console makes it for a layer (its bit in the register).
 static uint32_t color(const struct look *l, int place, int layer)
 {
-    int c = l->palette[place], how = l->io[GBA_REG(BLDCNT)], by = l->io[GBA_REG(BLDY)] & 31;
+    int c = l->palette[place], how = l->io[GBA_REG(BLDCNT)], by = l->clear ? 0 : l->io[GBA_REG(BLDY)] & 31;
     if (by > 16) by = 16;
     if (by && how & 0x80 && how >> layer & 1) {
         int end = how & 0x40 ? 0 : 31;
@@ -303,16 +304,22 @@ static int game(const struct look *l, const uint32_t *picture)
 {
     enum { SQUARE = 32, SIDE = 192, CHECKS_W = 16 };
     int dx = (l->w - TINY_WIDTH) / 2, dy = (l->h - TINY_HEIGHT) / 2;
-    bool plain = true;
-    for (int x = 0; x < TINY_WIDTH && plain; x++) plain = picture[x] == picture[0] && picture[(TINY_HEIGHT - 1) * TINY_WIDTH + x] == picture[0];
-    for (int y = 0; y < TINY_HEIGHT && plain; y++) plain = picture[y * TINY_WIDTH] == picture[0] && picture[y * TINY_WIDTH + TINY_WIDTH - 1] == picture[0];
+    // One color all around makes the background plain. A thrown card flies over the edge for a few pictures, so most of it is enough.
+    enum { AROUND = 2 * (TINY_WIDTH + TINY_HEIGHT) };
+    uint32_t edge[AROUND], most = 0;
+    int n = 0, lead = 0, same = 0;
+    for (int x = 0; x < TINY_WIDTH; x++) { edge[n++] = picture[x]; edge[n++] = picture[(TINY_HEIGHT - 1) * TINY_WIDTH + x]; }
+    for (int y = 0; y < TINY_HEIGHT; y++) { edge[n++] = picture[y * TINY_WIDTH]; edge[n++] = picture[y * TINY_WIDTH + TINY_WIDTH - 1]; }
+    for (int i = 0; i < AROUND; i++) { if (!lead) most = edge[i]; lead += edge[i] == most ? 1 : -1; }
+    for (int i = 0; i < AROUND; i++) same += edge[i] == most;
+    bool plain = same * 4 >= AROUND * 3;
     bool squares = !plain && on(l, 3) && (l->io[GBA_REG(DISPCNT)] & 7) == 0;
     for (int y = 0; y < l->h; y++)
         for (int x = 0; x < l->w; x++) {
             int gx = x - dx, gy = y - dy;
             uint32_t c;
             if (gx >= 0 && gx < TINY_WIDTH && gy >= 0 && gy < TINY_HEIGHT) c = picture[gy * TINY_WIDTH + gx] | 0xFF000000;
-            else if (plain) c = picture[0] | 0xFF000000;
+            else if (plain) c = most | 0xFF000000;
             else if (squares && gx >= SIDE) c = picture[(gy & (CHECKS_W - 1)) * TINY_WIDTH + SIDE + ((gx - SIDE) & (CHECKS_W - 1))] | 0xFF000000;
             else if (squares) c = color(l, layer_dot(l, 3, gx & (SQUARE - 1), gy & (SQUARE - 1)), 3);
             else c = picture[within(gy, 0, TINY_HEIGHT - 1) * TINY_WIDTH + within(gx, 0, TINY_WIDTH - 1)] | 0xFF000000;
@@ -327,7 +334,13 @@ int tiny_look(struct mCore *core, const struct tiny_numbers *n, const uint32_t *
     l.to = to; l.stride = stride; l.w = w; l.h = h;
     if (l.io[GBA_REG(DISPCNT)] & 0x80) return 0;
     if (!tiny_in_garden(core, n)) return part == TINY_PAGE ? 0 : game(&l, picture);
-    if (part == TINY_PAGE) { page_alone(&l); return TINY_IN_GARDEN; }
+    if (part == TINY_PAGE) {
+        // The page stays on its screen during a game, so it never fades with the garden. All white, the garden may not have drawn it yet.
+        if (l.io[GBA_REG(BLDCNT)] & 0x80 && (l.io[GBA_REG(BLDY)] & 31) >= 16) return 0;
+        l.clear = true;
+        page_alone(&l);
+        return TINY_IN_GARDEN;
+    }
     // On a screen of its own the garden has the icons in the middle.
     if (part == TINY_SCENE && core->busRead32(core, n->screen) == n->garden) tiny_icons(core, n, l.w / 2 - middle_of(&l, false));
     return garden(&l, part == TINY_WHOLE);

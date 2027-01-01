@@ -202,8 +202,10 @@ class ScreensTest {
     private fun garden(phase: GardenPhase, waiting: List<Item>, chao: ChaoList?, text: String, problem: String? = null) =
         GardenStatus(phase, 60f, 100f, waiting, phase != GardenPhase.CHAO_WORLD, chao, text, 1352, false, false, false, problem, listOf("   1.0  mode 22"))
 
+    private val sa2b = GardenProfile(java.io.File("../profiles/${GardenActivity.PROFILE}").readText())
     private fun chao(id: String, name: String, points: Int) = Chao(id, name, false, 1, ChaoStat.entries.associateWith { StatValue(12 + it.ordinal * 9, 40, points + it.ordinal * 311, it.ordinal + 1) },
-        Life(Stages.CHILD, 0.62f, 23, 38, 0, 2, 64, 0.35f, 0.8f, 1f, 0.45f, 15, true))
+        Life(Stages.CHILD, 0.62f, 23, 38, 0, 2, 64, 0.35f, 0.8f, 1f, 0.45f, 15, true),
+        (0..20).associate { sa2b.itemOf.getValue(it) to (it % 3 != 1) })
 
     @Test fun garden() = sizes.forEach { size ->
         screen(size, "garden") { c ->
@@ -226,6 +228,12 @@ class ScreensTest {
             GardenPanel(c, 250, Doors()).apply {
                 show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item) + slots().map(Slot::item) + Item(ItemType.FRUIT, "heart fruit"), ChaoList(listOf(chao("a", "Mommmmo", 1000).copy(life = life), chao("b", "Bo", 90)), "a", area = 1), "Sonic brought: rabbit."))
                 press(this, "Life")
+            }
+        }
+        for ((name, held) in listOf("" to "a", "-free" to null)) screen(size, "garden-animals$name") { c ->
+            GardenPanel(c, 250, Doors()).apply {
+                show(garden(GardenPhase.CHAO_WORLD, slots().map(Slot::item), ChaoList(listOf(chao("a", "Mommmmo", 1000), chao("b", "Bo", 90)), held, area = 1), "Sonic brought: rabbit."))
+                press(this, "Animals")
             }
         }
         screen(size, "garden-loading") { c ->

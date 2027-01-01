@@ -50,7 +50,9 @@ On a screen of its own the garden has the two icons in the middle: `tiny_icons` 
 
 The page on the second screen keeps the game's own letters, bars and spinning ring, each at another place. The title is ours, in the letters that the game has for names.
 
-Around the two games their own background goes on: the plain yellow of one, and the squares of the other.
+Around the two games their own background goes on: the plain yellow of one, and the squares of the other. Which one it is shows at the edge of the picture: yellow when at least three quarters of
+it have one color. Until 0.91 all of it had to, and each card that flew over the edge made the sides flash for about four pictures. Checked with both games on a computer: none of about 1500 pictures flashes now, where 9 throws did before.
+The page on the second screen stays as it was while a game runs. It no longer fades to white with the garden, which left it almost blank until the player came back.
 
 Beside the big garden the tiny one still shows the console's own picture.
 

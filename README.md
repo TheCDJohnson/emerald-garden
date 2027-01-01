@@ -135,6 +135,7 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 - Fruit, seeds, hats and chao eggs from the prize machine
 - Stats, mood, age and evolution of every chao on the second screen, and you can rename them
 - Chao stats, pause and saving windows in the app's own style, in the color of your character
+- A checklist of the animals each chao has received, for raising a Chaos chao
 - The Tiny Chao Garden from Sonic Advance, alone or linked to the big one
 - Take animal parts off a chao, stats untouched
 - The new look, the GameCube windows, or a clean picture with none

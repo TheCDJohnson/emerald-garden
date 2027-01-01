@@ -78,6 +78,16 @@ next time Sonic comes into the garden.
 
 - [ ] Take the parts off one chao, go to the lobby and back: they are gone, and the stats are the same
 
+## The animals a chao got
+
+UNVERIFIED: from source, not yet seen with the real game. At 0x118 of a chao's record, right before its parts, are 32 bits. The game sets the bit of an animal each time the chao gets one, animal 0
+(penguin) in the lowest. Its own test for a chaos chao asks for all 21, happiness over 80, two rebirths and a form that is neither swim, fly, run nor power. A rebirth sets all of them back to 0.
+
+The chao card has three tabs: Stats, Life and Animals. Animals shows a box for each, with a green check for those the chao got since it was last born. The app only reads this. With any other bit set the
+tab stays away.
+
+- [ ] Give a chao an animal that has no check yet: it gets one
+
 ## To test on the Thor
 
 - [ ] Each preset: the picture and the speed in a garden with many chao
