@@ -118,6 +118,8 @@ public final class Desktop {
 
     private static void open(String what) {
         GLFWErrorCallback.createPrint(System.err).set();
+        // Wayland does not let a window choose its place, and each part of the app takes over that of the last. X11 is there beside it.
+        if (!windows() && System.getenv("DISPLAY") != null) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
         if (!glfwInit()) throw new IllegalStateException("GLFW does not start");
         long monitor = glfwGetPrimaryMonitor();
         GLFWVidMode mode = glfwGetVideoMode(monitor);
@@ -145,7 +147,7 @@ public final class Desktop {
         // The screen it was on may be gone.
         if (!p.contains("x") || on() == 0) glfwSetWindowPos(window, Math.max(0, (mode.width() - w) / 2), Math.max(30, (mode.height() - h) / 2));
         icon();
-        if (p.getBoolean("full", false)) full(true);
+        if (deck() || p.getBoolean("full", false)) full(true);
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
         glfwSwapInterval(1);
@@ -216,7 +218,7 @@ public final class Desktop {
         } else glfwSetWindowMonitor(window, 0, wx, wy, ww, wh, GLFW_DONT_CARE);
         full = on;
         if (awake) glfwSwapInterval(1);
-        place().edit().putBoolean("full", on).apply();
+        if (!deck()) place().edit().putBoolean("full", on).apply();
     }
     private static void remember() {
         if (full || glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0) return;
@@ -232,7 +234,7 @@ public final class Desktop {
         winW = w[0]; winH = h[0];
         scale = Math.min(winH / (float) HIGH, winW / (float) LEAST);
         GLFWVidMode m = glfwGetVideoMode(monitor());
-        hz = m == null ? 60 : Math.max(24, m.refreshRate());
+        hz = m == null || m.refreshRate() < 24 ? 60 : m.refreshRate();
         ui.size(winW, winH);
         layout = draw = true;
         // The main menu chooses its columns for the shape of the window when it is made.
@@ -460,7 +462,7 @@ public final class Desktop {
         if (!hidden) return;
         hidden = false; shown = false;
         SharedPreferences p = place();
-        full(p.getBoolean("full", false));
+        full(deck() || p.getBoolean("full", false));
         if (!full && p.contains("x")) { glfwSetWindowPos(window, p.getInt("x", 60), p.getInt("y", 60)); glfwSetWindowSize(window, p.getInt("w", 1280), p.getInt("h", 720)); }
         Activity a = top();
         a.toStart(); a.toResume();
@@ -472,7 +474,7 @@ public final class Desktop {
         glfwShowWindow(window);
         glfwFocusWindow(window);
         draw = true;
-        if (child) say("SHOWN"); else { cover(null); if (!place().getBoolean("hint", false)) { place().edit().putBoolean("hint", true).apply(); toast("Press F11 for full screen", 4000); } }
+        if (child) say("SHOWN"); else { cover(null); if (!deck() && !place().getBoolean("hint", false)) { place().edit().putBoolean("hint", true).apply(); toast("Press F11 for full screen", 4000); } }
     }
 
     // In a process of its own:
@@ -509,7 +511,9 @@ public final class Desktop {
             new ProcessBuilder(windows() ? new String[] {"rundll32", "url.dll,FileProtocolHandler", address} : new String[] {"xdg-open", address}).start();
         } catch (IOException e) { throw new ActivityNotFoundException(); }
     }
-    static boolean windows() { return File.separatorChar == '\\'; }
+    /** Steam's Gaming Mode, as on the Steam Deck: one window at a time, which fills the screen, and no other programs beside it. */
+    public static boolean deck() { return !windows() && (System.getenv("GAMESCOPE_WAYLAND_DISPLAY") != null || "gamescope".equalsIgnoreCase(System.getenv("XDG_CURRENT_DESKTOP"))); }
+    public static boolean windows() { return File.separatorChar == '\\'; }
 
     public static void ask(Activity a, Intent i, int code) {
         main.post(() -> {

@@ -76,6 +76,10 @@ Start from a fork of [PokeDaisy](https://gitlab.com/pokedaisy/pokedaisy), which 
 
 The user asked for a Windows version, and later a separate Linux one. A computer always gets the layout for one screen, in one window: the item slots and menus lie over the game. There is no Screens setting and there are no touch controls; the keyboard, a controller and the mouse work. It is the same Kotlin code as on Android, on a small layer in `desktop/`, with the same cores and the same Dolphin changes plus `garden/patches/windows.patch`. The player's files are in `%LOCALAPPDATA%\Emerald Garden`. A release can hold the APK and the Windows ZIP, and each app looks only for its own. Files are chosen in a picker of the app's own, which works with a controller and shows only what fits; the dialog of Windows is one button away. On a computer the update button opens the download page.
 
+### Linux version and Steam Deck
+
+Asked for by the user in January 2027, to support the Steam Deck. The same as the Windows version, built by `tools/build-linux.sh` for x86-64 into a `.tar.gz`, with `garden/patches/linux.patch` on top: Java and Dolphin both catch memory faults in this process, so Dolphin passes on those that are not its own. The player's files are in `~/.local/share/emerald-garden`. In Steam's Gaming Mode the app always fills the screen and does not offer the system's file dialog. The picker lists SD cards, EmuDeck's games and Dolphin's saves. It needs glibc 2.38 (SteamOS 3.7, Ubuntu 24.04). UNVERIFIED on a real Steam Deck.
+
 ### Game Boy Advance core
 
 Use mGBA (MPL 2.0, which fits a GPLv3 app). `gba/advance.c` puts it behind the same interface as BlastEm and gathers what the app reads in one small block of memory. See [the notes](phase3/sonicadvance.md). It also runs the Tiny Chao Garden, alone and linked to SA2B: [notes](phase3/tinychaogarden.md).

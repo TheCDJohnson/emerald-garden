@@ -7,6 +7,10 @@
 
 #include <jni.h>
 
+#if defined(EG_DESKTOP) && !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #include <aaudio/AAudio.h>
 #include <android/bitmap.h>
 #include <android/log.h>
@@ -16,6 +20,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <functional>
@@ -357,6 +362,15 @@ bool Host_UpdateDiscordPresenceRaw(const std::string&, const std::string&, const
 }
 std::unique_ptr<GBAHostInterface> Host_CreateGBAHost(std::weak_ptr<HW::GBA::Core>) { return std::make_unique<TinyHost>(); }
 
+// On Linux a process that ends takes Dolphin's objects apart while some of its threads still use them. The save is on the
+// disk by then, so the system may take everything back as it is. What was asked for last happens first.
+static void EndAtOnce()
+{
+#if defined(EG_DESKTOP) && !defined(_WIN32)
+  std::atexit([] { _exit(0); });
+#endif
+}
+
 extern "C" {
 
 JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
@@ -386,6 +400,7 @@ JNIEXPORT void JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring s
 {
   File::SetSysDirectory(JString(env, sys_dir));
   UICommon::SetUserDirectory(JString(env, user_dir));
+  EndAtOnce();
   UICommon::CreateDirectories();
   Common::RegisterMsgAlertHandler(&OnAlert);
 #ifndef EG_DESKTOP
@@ -601,6 +616,7 @@ JNIEXPORT jint JNICALL FN(run)(JNIEnv*, jclass)
   StopAudio();
   Core::Shutdown(Sys());
   LOGI("game stopped");
+  EndAtOnce();
   return 0;
 }
 

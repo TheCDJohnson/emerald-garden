@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 import java.util.function.Consumer
 
 /** The app's own way to choose files: works with a controller, and shows only what fits [part]. [save] is the name of a file to
- *  make, null to open. [system] opens the dialog of Windows instead, for places that this cannot reach. */
+ *  make, null to open. [system] opens the dialog of the system instead, for places that this cannot reach. */
 internal class Picker(context: Context, private val part: Part?, private val save: String?, private val many: Boolean, private val system: (Consumer<List<File>>) -> Unit, private val then: (List<File>) -> Unit) : FrameLayout(context) {
     /** What one folder has in it. */
     class Inside(val folder: File, val up: File?, val folders: List<File>, /** By their ending. Which of them really fit takes a look into each. */ val maybe: List<File>, val wrong: Boolean) { val files = ArrayList<File>() }
@@ -57,7 +57,7 @@ internal class Picker(context: Context, private val part: Part?, private val sav
         middle.addView(ScrollView(context).apply { isFocusable = false; addView(places, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 3f))
         middle.addView(scroll, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 7f).apply { marginStart = Ui.dp(context, 10) })
         page.addView(middle, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = Ui.dp(context, 10) })
-        val buttons = listOfNotNull(Ui.button(context, "Cancel") { finish(emptyList()) }, Ui.button(context, "Windows picker") { system { l -> if (l.isNotEmpty()) finish(l) } }, all.takeIf { many }, go.takeIf { many || save != null })
+        val buttons = listOfNotNull(Ui.button(context, "Cancel") { finish(emptyList()) }, if (Desktop.deck()) null else Ui.button(context, "$SYSTEM picker") { system { l -> if (l.isNotEmpty()) finish(l) } }, all.takeIf { many }, go.takeIf { many || save != null })
         page.below(Ui.row(context, *buttons.toTypedArray()), 10)
         addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         count()
@@ -121,7 +121,7 @@ internal class Picker(context: Context, private val part: Part?, private val sav
         if (found.wrong) return
         val what = WHAT[part] ?: "files that fit"
         say(when {
-            found.folders.size > MOST || found.files.size >= MOST -> "There is more in here than fits this list. The Windows picker shows all of it."
+            found.folders.size > MOST || found.files.size >= MOST -> "There is more in here than fits this list. The $SYSTEM picker shows all of it."
             save != null -> null
             found.files.isEmpty() -> "No $what in this folder." + if (others > 0) " Hidden: ${if (others == 1) "1 file" else "$others files"} the app cannot use." else ""
             others > 0 -> "Hidden: ${if (others == 1) "1 other file" else "$others other files"} the app cannot use."
@@ -213,12 +213,31 @@ internal class Picker(context: Context, private val part: Part?, private val sav
             return generateSequence(1) { it + 1 }.map { File(folder, if (it == 1) name else "${name.take(dot)} ($it)${name.drop(dot)}") }.first { !it.exists() }
         }
 
+        private val SYSTEM = if (Desktop.windows()) "Windows" else "System"
+
+        /** Downloads and the like have names in the player's language, which the desktop keeps in a file. */
+        private fun named(home: String, name: String): File {
+            val line = runCatching { File(System.getenv("XDG_CONFIG_HOME") ?: "$home/.config", "user-dirs.dirs").readLines() }.getOrNull()?.find { it.startsWith("XDG_${if (name == "Downloads") "DOWNLOAD" else name.uppercase()}_DIR=") }
+            return File(line?.substringAfter('=')?.trim('"')?.replace("\$HOME", home) ?: "$home/$name")
+        }
+
+        /** Where Dolphin keeps its card, by itself and from Flatpak (as on a Steam Deck), and where EmuDeck has the games. */
+        private fun linux(home: String, part: Part?): List<Pair<String, File>> =
+            if (part == Part.SAVE) listOf(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "$home/.var/app/org.DolphinEmu.dolphin-emu/data").map { "Dolphin saves" to File(it, "dolphin-emu/GC/USA/Card A") }
+            else (listOf("EmuDeck games" to File(home)) + drives().map { "EmuDeck on drive" to it.second }).map { (name, at) -> name to File(at, "Emulation/roms") }
+
+        /** SD cards and USB drives. The Steam Deck has them under /run/media, some systems one folder deeper, by the player's name. */
+        private fun drives(): List<Pair<String, File>> = listOf("/run/media", "/media").flatMap { at -> File(at).listFiles().orEmpty().filter { it.isDirectory } }
+            .flatMap { if (it.name == System.getProperty("user.name")) it.listFiles().orEmpty().filter(File::isDirectory) else listOf(it) }
+            .filter { it.canRead() && !it.list().isNullOrEmpty() }.sortedBy { it.name }.take(6).map { "Drive ${it.name}" to it }
+
         private fun places(part: Part?): List<Pair<String, File>> {
             val home = System.getProperty("user.home")
-            fun known(name: String) = File(System.getProperty("eg.${name.lowercase()}") ?: "$home/$name")
+            fun known(name: String) = System.getProperty("eg.${name.lowercase()}")?.let(::File) ?: named(home, name)
             val dolphin = if (part != Part.SAVE) emptyList() else listOfNotNull(known("Documents"), System.getenv("APPDATA")?.let(::File)).map { "Dolphin saves" to File(it, "Dolphin Emulator/GC/USA/Card A") }
             val own = listOf("Downloads", "Documents", "Desktop").map { it to known(it) }
-            return (dolphin + own).filter { it.second.isDirectory } + ("Home" to File(home)) + File.listRoots().orEmpty().map { (if (it.path == "/") "Computer" else "Drive ${it.path.trimEnd('\\')}") to it }
+            if (!Desktop.windows()) return (linux(home, part) + own).filter { it.second.isDirectory } + ("Home" to File(home)) + drives() + ("Computer" to File("/"))
+            return (dolphin + own).filter { it.second.isDirectory } + ("Home" to File(home)) + File.listRoots().orEmpty().map { "Drive ${it.path.trimEnd('\\')}" to it }
         }
     }
 }

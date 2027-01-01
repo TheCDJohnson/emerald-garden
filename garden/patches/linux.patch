@@ -1,0 +1,28 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -762,7 +762,7 @@
+ add_subdirectory(Externals/watcher)
+ 
+ # Any other platform or BSD is currently unsupported by cpp-ipc
+-if(LINUX OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
++if(NOT EMERALD_GARDEN AND LINUX OR CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
+   add_subdirectory(Externals/cpp-ipc)
+   add_definitions(-DHAVE_CPPIPC)
+ endif()
+--- a/Source/Core/Core/MemTools.cpp
++++ b/Source/Core/Core/MemTools.cpp
+@@ -302,6 +302,14 @@
+ #endif
+                         old_sa_segv;
+ 
++#if defined(EMERALD_GARDEN) && !defined(ANDROID)
++  // Java shares this process and meets such faults on purpose. Its handler takes them, and ours has to stay for the next.
++  if ((old_sa.sa_flags & SA_SIGINFO) && old_sa.sa_sigaction)
++  {
++    old_sa.sa_sigaction(sig, info, raw_context);
++    return;
++  }
++#endif
+   sigaction(sig, &old_sa, nullptr);
+   raise(sig);
+ }

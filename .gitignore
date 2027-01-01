@@ -39,3 +39,4 @@ tools/sprites/out/
 
 # Access for the app itself, from ScreenScraper
 screenscraper.properties
+/emerald-garden-*-linux.tar.gz

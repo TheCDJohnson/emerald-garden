@@ -55,7 +55,7 @@ if [ "${1:-}" != menus ]; then
   # ---- Dolphin ----
   [ -f third_party/dolphin/Externals/fmt/fmt/CMakeLists.txt ] || { echo "Run tools/build-garden.sh first, or fetch the submodules of Dolphin." >&2; exit 1; }
   for m in wil cpp-ipc; do git -C third_party/dolphin submodule update --init --depth 1 -- $(git config -f third_party/dolphin/.gitmodules --get-regexp 'path$' | awk '{print $2}' | grep "/$m"); done
-  s=$b/dolphin; stamp=$(git -C third_party/dolphin rev-parse HEAD)-$(git -C third_party/mgba rev-parse HEAD)-$(cat garden/patches/*.patch | sha1sum)
+  s=$b/dolphin; stamp=$(git -C third_party/dolphin rev-parse HEAD)-$(git -C third_party/mgba rev-parse HEAD)-$(cat garden/patches/{dolphin,windows}.patch | sha1sum)
   if [ "$(cat "$s/.eg-stamp" 2>/dev/null)" != "$stamp" ]; then
     rm -rf "${s:?}"; mkdir "$s"; tar -C third_party/dolphin --exclude=.git -cf - . | tar -C "$s" -xf -
     rm -rf "$s/Externals/mGBA/mgba"; mkdir -p "$s/Externals/mGBA/mgba"

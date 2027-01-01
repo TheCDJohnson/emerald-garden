@@ -1,5 +1,5 @@
-// The app for a computer with Windows. It is the same Kotlin as on Android (app/src/main/kotlin), compiled against the small
-// android.* layer in src/main/java, which draws with Skia into a window. tools/build-windows.sh makes the finished folder.
+// The app for a computer with Windows or Linux. It is the same Kotlin as on Android (app/src/main/kotlin), compiled against the small
+// android.* layer in src/main/java, which draws with Skia into a window. tools/build-windows.sh and build-linux.sh make the finished folders.
 plugins { id("org.jetbrains.kotlin.jvm") }
 
 java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
@@ -20,7 +20,6 @@ dependencies {
     implementation("io.github.humbleui:skija-shared:$skija")
     implementation("io.github.humbleui:types:0.2.0")
     for (part in listOf("lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-nfd")) implementation("org.lwjgl:$part:$lwjgl")
-    // Windows for the players, Linux for trying it here.
     for (os in listOf("windows", "linux")) {
         runtimeOnly("io.github.humbleui:skija-$os-x64:$skija")
         for (part in listOf("lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-nfd")) runtimeOnly("org.lwjgl:$part:$lwjgl:natives-$os")

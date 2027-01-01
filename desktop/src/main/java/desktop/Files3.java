@@ -13,9 +13,15 @@ final class Files3 {
     /** Asks, and hands over the files on the window's thread. None when the player thought better of it. */
     static void system(long window, boolean save, String name, boolean many, java.util.function.Consumer<List<File>> then) {
         String exe = System.getProperty("eg.exe");
-        if (exe == null) { then.accept(ask(window, save, name, many)); return; }
         if (asking) return;
         asking = true;
+        if (!Desktop.windows()) {
+            // The desktop's own dialog, asked for over its portal, which waits for the answer.
+            Thread t = new Thread(() -> { List<File> l = ask(save, name, many); Desktop.later(() -> { asking = false; then.accept(l); }); }, "file dialog");
+            t.setDaemon(true);
+            t.start();
+            return;
+        }
         String over = Long.toString(org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(window));
         Thread t = new Thread(() -> {
             List<File> l = new ArrayList<>();
@@ -40,8 +46,9 @@ final class Files3 {
         t.start();
     }
 
-    private static List<File> ask(long window, boolean save, String name, boolean many) {
+    private static List<File> ask(boolean save, String name, boolean many) {
         List<File> l = new ArrayList<>();
+        org.lwjgl.system.Configuration.NFD_LINUX_PORTAL.set(true);
         if (NFD_Init() != NFD_OKAY) { Desktop.toast("The file dialog does not open: " + NFD_GetError(), 5000); return l; }
         try (MemoryStack m = MemoryStack.stackPush()) {
             PointerBuffer p = m.mallocPointer(1);

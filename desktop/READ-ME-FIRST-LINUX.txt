@@ -1,0 +1,33 @@
+EMERALD GARDEN FOR LINUX AND STEAM DECK
+
+STEAM DECK
+1. Switch to Desktop Mode: hold the power button, then choose it.
+2. Right-click the .tar.gz and extract it, for example into Documents.
+3. Open the folder "Emerald Garden", right-click the file "emerald-garden" and choose "Add to Steam".
+4. Go back to Gaming Mode. Emerald Garden is in your library under Non-Steam.
+Copy your own games onto the Deck or an SD card first. The app finds both.
+To type a name for a chao in Gaming Mode, press Steam + X for the keyboard.
+
+OTHER COMPUTERS
+Unpack this folder somewhere of your own and open "emerald-garden". Run "add-to-menu.sh" once if you want it in your menu.
+
+You need a 64-bit PC (x86-64), a system from about 2024 or newer (SteamOS 3.7, Ubuntu 24.04, Fedora 40, Debian 13) and a graphics
+driver with OpenGL 3.3 or newer. The Chao Garden wants OpenGL 4. No games are included: you add your own copies.
+
+KEYS
+Arrows or WASD: move          Z or Space: A, jump and choose
+X: B   C: X   V: Y            Enter: Start
+Tab: options                  Esc: back
+I, J, K, L: turn the camera in the garden
+F11: full screen
+A controller works as soon as you connect it. The Steam Deck's own controls work in Gaming Mode.
+
+UPDATING
+Close Emerald Garden and unpack the new version over the old one. Your games, chao and progress are kept apart, in
+~/.local/share/emerald-garden. To remove everything, delete that folder and this one.
+
+Something wrong? The app has "Report a bug" under Settings, Help. Notes that help are in log.txt, log-child.txt and any crash file in the
+folder above.
+
+An unofficial fan project, not made or approved by SEGA. Free software under the GNU GPL, version 3.
+https://github.com/TheCDJohnson/emerald-garden
