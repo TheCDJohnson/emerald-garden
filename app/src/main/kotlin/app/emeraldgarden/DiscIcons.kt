@@ -3,6 +3,7 @@ package app.emeraldgarden
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -19,13 +20,16 @@ import org.json.JSONObject
 class Pixels(val width: Int, val height: Int, val colors: IntArray)
 
 /**
- * The game's own icons of the animals and chaos drives, read from the player's disc on their device. Nothing of them is in the app: without
- * a disc, or when it cannot be read, [ItemArt] shows its own drawings.
+ * The game's own icons of the animals, the chaos drives and the characters, read from the player's disc on their device. Nothing of them is in the app: without
+ * a disc, or when it cannot be read, [ItemArt] shows its own drawings and [Portrait] a letter.
  */
 object DiscIcons {
     private const val KEPT = "disc-icons.bin"
     private const val NOTE = "discIcons"
+    /** What a character's picture is called among the icons, before their name. */
+    private const val FACE = "portrait:"
     private var icons: Map<String, Bitmap> = emptyMap()
+    private var faces: Map<String, Bitmap> = emptyMap()
     /** The part of every picture that has something on it. The same for all, so that they keep their sizes next to each other. */
     private var used = Rect()
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -33,6 +37,8 @@ object DiscIcons {
 
     val ready get() = icons.isNotEmpty()
     fun has(item: Item) = item.toString() in icons
+    /** The character's head with a white edge, cut to what is on it. */
+    fun face(hero: Hero): Bitmap? = faces[hero.id]
 
     fun draw(c: Canvas, item: Item, x: Float, y: Float, size: Float): Boolean {
         val icon = icons[item.toString()] ?: return false
@@ -47,8 +53,27 @@ object DiscIcons {
 
     /** Only the main thread draws, so only that one calls this. */
     fun wear(all: Map<String, Pixels>) {
-        icons = all.mapValues { (_, p) -> Bitmap.createBitmap(p.colors, p.width, p.height, Bitmap.Config.ARGB_8888).apply { setHasMipMap(true) } }
-        used = bounds(all.values)
+        val (heads, items) = all.entries.partition { it.key.startsWith(FACE) }
+        faces = heads.associate { (name, p) -> name.removePrefix(FACE) to edged(p).let { Bitmap.createBitmap(it.colors, it.width, it.height, Bitmap.Config.ARGB_8888) } }
+        icons = items.associate { it.toPair() }.mapValues { (_, p) -> Bitmap.createBitmap(p.colors, p.width, p.height, Bitmap.Config.ARGB_8888).apply { setHasMipMap(true) } }
+        used = bounds(items.map { it.value })
+    }
+
+    /** These pictures are tiny, and the game shows them pixel by pixel. So they become larger the same way, and smooth scaling does only the rest. */
+    private fun edged(p: Pixels): Pixels {
+        val on = bounds(listOf(p))
+        val w = on.width() + 2
+        val h = on.height() + 2
+        fun at(x: Int, y: Int) = if (x in 1..w - 2 && y in 1..h - 2) p.colors[(on.top + y - 1) * p.width + on.left + x - 1] else 0
+        val small = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            val c = at(x, y)
+            val edge = (-1..1).any { dy -> (-1..1).any { dx -> at(x + dx, y + dy) ushr 24 > 127 } }
+            if (!edge) c else Ui.mix(Color.WHITE, c or (0xFF shl 24), (c ushr 24) / 255f)
+        }
+        val by = (256 / maxOf(w, h)).coerceIn(1, 8)
+        return Pixels(w * by, h * by, IntArray(w * by * h * by) { i -> small[i / (w * by) / by * w + i % (w * by) / by] })
     }
 
     /** Whether the disc still has to be read. Once is enough: what was found stays, also in later versions of the app. Only a disc that could not be read gets another try with each of them. */
@@ -57,10 +82,10 @@ object DiscIcons {
     fun problem(c: Context) = note(c)?.second?.ifEmpty { null }
 
     /** For the reports. */
-    fun state(c: Context) = "Icons from the disc: " + (if (ready) "yes" else problem(c) ?: "not read")
+    fun state(c: Context) = "Icons from the disc: " + "${icons.size} items, ${faces.size} characters" + (problem(c)?.let { ", $it" } ?: "")
 
     /** Goes up only when what is kept would come out differently. */
-    private const val READER = 2
+    private const val READER = 3
     private fun done(disc: Uri) = "read $READER $disc"
     private fun failed(c: Context, disc: Uri) = "${Updates.installed(c)} $disc"
     private fun note(c: Context) = App.prefs(c).getString(NOTE, null)?.split("\n")?.let { it[0] to it.getOrElse(1) { "" } }
@@ -75,19 +100,28 @@ object DiscIcons {
             val o = JSONObject(App.asset(c.assets, GardenActivity.PROFILE))
             val name = o.getJSONObject("icons").getString("file")
             val (archive, program, list) = open(listOf(name, "", "*"))
-            val found = find(o, archive ?: throw IOException(if (program == null) "Dolphin cannot open the disc" else missing(name, list)), program ?: throw IOException("the program is missing"))
+            if (program == null) throw IOException("Dolphin cannot open the disc")
+            // One can be there without the other.
+            val wrong = ArrayList<String>()
+            fun some(get: () -> Map<String, Pixels>) = try { get() } catch (e: IOException) { wrong += e.message.orEmpty(); emptyMap() }
+            val items = some { find(o, archive ?: throw IOException(missing(name, list, "PANEL")), program) }
+            val heads = o.getJSONObject("portraits").let { all -> Hero.entries.associateWith { h -> all.getJSONArray(h.id).let { a -> List(a.length(), a::getString) } } }
+            val files = heads.values.flatten()
+            val got = files.zip(open(files)).toMap()
+            val found = items + some { heads.entries.associate { (h, parts) -> FACE + h.id to beside(parts.map { Gvm.one(got[it] ?: throw IOException(missing(it, list, "ZANKI"))) }) } }
+            if (found.isEmpty()) throw IOException(wrong.joinToString(", and "))
             val fresh = File(file.path + ".new")
             keep(fresh, found)
             if (!fresh.moveTo(file)) throw IOException("they could not be kept")
-            ""
+            wrong.joinToString().replace('\n', ' ').take(200)
         } catch (e: Exception) { file.delete(); (e.message ?: e.javaClass.simpleName).replace('\n', ' ').take(200) } catch (e: LinkageError) { file.delete(); "Dolphin did not start" }
         App.prefs(c).edit().putString(NOTE, (if (problem.isEmpty()) done(disc) else failed(c, disc)) + "\n" + problem).commit()
     }
 
     /** Says enough to find out from afar what the disc has instead. */
-    private fun missing(name: String, list: ByteArray?): String {
+    private fun missing(name: String, list: ByteArray?, part: String): String {
         val all = list?.decodeToString()?.lines()?.filter(String::isNotBlank).orEmpty()
-        val like = all.filter { "PANEL" in it }.take(4)
+        val like = all.filter { part in it }.take(4)
         return "$name is not among the ${all.size} files of the disc" + if (like.isEmpty()) "" else ", but ${like.joinToString()}"
     }
 
@@ -121,6 +155,16 @@ object DiscIcons {
         var (r, b) = 0 to 0
         for (p in all) p.colors.forEachIndexed { i, color -> if (color ushr 24 > 24) { val x = i % p.width; val y = i / p.width; l = minOf(l, x); r = maxOf(r, x + 1); t = minOf(t, y); b = maxOf(b, y + 1) } }
         return if (r > l && b > t) Rect(l, t, r, b) else Rect(0, 0, first.width, first.height)
+    }
+
+    /** Halves of a picture, from left to right. */
+    private fun beside(parts: List<Pixels>): Pixels {
+        if (parts.size == 1) return parts[0]
+        val width = parts.sumOf { it.width }
+        val out = Pixels(width, parts.maxOf { it.height }, IntArray(width * parts.maxOf { it.height }))
+        var left = 0
+        for (p in parts) { for (y in 0 until p.height) p.colors.copyInto(out.colors, y * width + left, y * p.width, (y + 1) * p.width); left += p.width }
+        return out
     }
 
     private fun keep(file: File, all: Map<String, Pixels>) = DataOutputStream(file.outputStream().buffered()).use { out ->
@@ -214,6 +258,12 @@ object Gvm {
                 listOf(12, 16).firstOrNull { bytes.says("GBIX", start - it) || bytes.says("GCIX", start - it) }.let { listOf(if (it == null) -1 else bytes.i32(start - it + 8)) })
         }
         return (if (order == null) all else order.map(all::get)).mapIndexed { i, p -> Entry(p.pixels, p.form, listOf(listed[i]) + p.ids) }
+    }
+
+    /** A picture that is a file of its own. */
+    fun one(bytes: ByteArray): Pixels {
+        val start = (0..bytes.size - 16).firstOrNull { bytes.says("GVRT", it) } ?: throw IOException("a character's picture is of another kind: " + bytes.take(8).joinToString(" ") { "%02x".format(it) })
+        return runCatching { picture(bytes, start) }.getOrNull() ?: throw IOException("a character's picture has the form ${bytes.u8(start + 10)}/${bytes.u8(start + 11)}, which the app does not know")
     }
 
     private fun picture(b: ByteArray, start: Int): Pixels? {

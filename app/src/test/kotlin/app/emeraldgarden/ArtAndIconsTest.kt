@@ -89,19 +89,34 @@ class ArtAndIconsTest {
     @Test fun iconsAreKeptAndForgotten() {
         App.prefs(app).edit().putString("disc", "content://disc").commit()
         assertTrue(DiscIcons.wanted(app))
-        DiscIcons.fetch(app) { names -> assertEquals(listOf("AL_PANEL.PRS", "", "*"), names); listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it }), null) }
+        val items = listOf(prs(gvm(List(25) { flat(0x8000 or it) })), dol(0x80173FD0.toInt(), List(25) { it }), "AL_PANEL.PRS\nZANKI_SONIC.PRS".toByteArray())
+        // With its number in front, as on the disc.
+        fun head(color: Int) = "GBIX".toByteArray() + ByteArray(12) + flat(0x8000 or color)
+        DiscIcons.fetch(app) { names -> if ("*" in names) { assertEquals(listOf("AL_PANEL.PRS", "", "*"), names); items } else { assertEquals(11, names.size); names.map { head(if (it == "ZANKI_EGG2.GVR") 31 else 0) } } }
         assertFalse(DiscIcons.wanted(app)); assertNull(DiscIcons.problem(app))
         assertFalse("the next version does not read it again", App.prefs(app).getString("discIcons", "")!!.contains(Updates.installed(app)))
         DiscIcons.load(app)
         val config = App.config(app.assets)
         val animal = Item(ItemType.ANIMAL, "penguin")
         assertTrue(DiscIcons.ready && DiscIcons.has(animal) && config.maxRings > 0)
+        assertTrue(Hero.entries.all { DiscIcons.face(it) != null })
+        // Its two halves, with the edge: 18 by 10, and the right half is blue.
+        DiscIcons.face(Hero.EGGMAN)!!.let { b -> assertEquals(1.8f, b.width / b.height.toFloat(), 0.01f); assertEquals(0xFF000000.toInt(), b.getPixel(b.width / 4, b.height / 2)); assertEquals(0xFF0000FF.toInt(), b.getPixel(b.width * 3 / 4, b.height / 2)); assertEquals(0xFFFFFFFF.toInt(), b.getPixel(2, 2)) }
+        // The icons stay when the characters are missing, and the other way around.
+        App.prefs(app).edit().putString("disc", "content://half").commit()
+        DiscIcons.fetch(app) { names -> if ("*" in names) items else names.map { null } }
+        DiscIcons.load(app)
+        assertEquals("ZANKI_SONIC.GVR is not among the 2 files of the disc, but ZANKI_SONIC.PRS", DiscIcons.problem(app))
+        assertTrue(DiscIcons.ready && DiscIcons.face(Hero.SONIC) == null)
+        DiscIcons.fetch(app) { names -> if ("*" in names) listOf(null) + items.drop(1) else names.map { head(1) } }
+        DiscIcons.load(app)
+        assertTrue(!DiscIcons.ready && DiscIcons.face(Hero.SONIC) != null && "AL_PANEL.PRS" in DiscIcons.problem(app)!!)
         // Another disc without them.
         App.prefs(app).edit().putString("disc", "content://other").commit()
         assertTrue(DiscIcons.wanted(app))
-        DiscIcons.fetch(app) { listOf(null, ByteArray(1), "A.PRS\nMY_PANEL.PRS\n".toByteArray()) }
-        assertEquals("AL_PANEL.PRS is not among the 2 files of the disc, but MY_PANEL.PRS", DiscIcons.problem(app)); assertFalse(DiscIcons.wanted(app))
-        DiscIcons.load(app); assertFalse(DiscIcons.ready)
+        DiscIcons.fetch(app) { names -> if ("*" in names) listOf(null, ByteArray(1), "A.PRS\nMY_PANEL.PRS\n".toByteArray()) else names.map { null } }
+        assertTrue(DiscIcons.problem(app)!!.startsWith("AL_PANEL.PRS is not among the 2 files of the disc, but MY_PANEL.PRS, and ZANKI_SONIC.GVR is not")); assertFalse(DiscIcons.wanted(app))
+        DiscIcons.load(app); assertFalse(DiscIcons.ready || DiscIcons.face(Hero.SONIC) != null)
     }
 
     @Test fun theArchiveSaysWhichIsWhich() {

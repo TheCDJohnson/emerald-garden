@@ -708,7 +708,7 @@ class HomeActivity : Activity() {
         reads = true
         refresh()
         val app = applicationContext
-        val said = Toast.makeText(this, "Reading the animal and Chaos Drive icons from your SA2B disc", Toast.LENGTH_LONG).apply { show() }
+        val said = Toast.makeText(this, "Reading the animal, Chaos Drive and character icons from your SA2B disc", Toast.LENGTH_LONG).apply { show() }
         val since = android.os.SystemClock.uptimeMillis()
         thread {
             DiscIcons.fetch(app)
@@ -719,7 +719,7 @@ class HomeActivity : Activity() {
                 DiscIcons.load(app)
                 said.cancel()
                 if (isDestroyed) return@runOnUiThread
-                say(if (DiscIcons.ready) "Done. The icons from your disc are in place." else "Could not read the disc's icons. The reason is under Settings, Games.")
+                say(if (DiscIcons.problem(app) == null) "Done. The icons from your disc are in place." else "Could not read all of the disc's icons. The reason is under Settings, Games.")
                 refresh()
             }
         }
@@ -986,7 +986,7 @@ class HomeActivity : Activity() {
         showShelf(cleared)
         val states = mapOf(
             Part.GAMES to state(Part.GAMES, ready, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
-            Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC), if (reads) "\nReading its item icons" else if (DiscIcons.ready) "\nAnimals and chaos drives show the icons from this disc." else DiscIcons.problem(this)?.let { "\nThe app keeps its drawn icons: $it." } ?: "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
+            Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC), if (reads) "\nReading its item icons" else DiscIcons.problem(this)?.let { "\nThe app keeps some of its own icons: $it." } ?: if (DiscIcons.ready) "\nAnimals, chaos drives and characters show the icons from this disc." else "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()?.lines()?.let { (if (it.size == 1) it[0] else "${it.size} save files") + " \u2713" }
             ?: "None yet. ${Platform.SAVES} The app works on copies."),
             Part.BACKUP to state(Part.BACKUP, backupSays != null, backupSays ?: "Your chao, progress and settings in one file, for a new device or a new version of the app. Your games and disc are not in it."),

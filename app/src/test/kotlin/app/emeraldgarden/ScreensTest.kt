@@ -275,6 +275,21 @@ class ScreensTest {
         level
     }
 
+    /** With pictures like the disc's for the characters. These are only plain faces of our own. */
+    @Test fun charactersFromTheDisc() {
+        DiscIcons.wear(Hero.entries.associate { hero ->
+            val wide = if (hero == Hero.EGGMAN) 64 else 32
+            "portrait:" + hero.id to Pixels(wide, 32, IntArray(wide * 32) { i ->
+                val x = (i % wide - wide / 2 + 0.5f) / (wide / 2 - 2); val y = (i / wide - 15.5f) / 13
+                val eye = Math.abs(Math.abs(x) - 0.35f) < 0.14f && Math.abs(y + 0.1f) < 0.25f
+                if (x * x + y * y > 1) 0 else if (eye) android.graphics.Color.WHITE else hero.color
+            })
+        })
+        try {
+            screen(bottom, "disc-heroes") { c -> GardenPanel(c, 0, Doors()).apply { show(garden(GardenPhase.CHAO_WORLD, emptyList(), null, "")); press(this, "Settings"); press(this, "Character") } }
+        } finally { DiscIcons.wear(emptyMap()) }
+    }
+
     /** While the garden loads, a touch must not reach anything on the second screen. */
     @Test fun gardenLocksWhileItLoads() = screen(bottom, "garden-locked", settle = false) { c ->
         GardenPanel(c, 0, Doors()).apply {
