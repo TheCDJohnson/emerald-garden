@@ -37,6 +37,8 @@ interface LevelActions {
     /** Puts the panel away and goes on with the game. Null when it has its own screen. */
     val resume: (() -> Unit)? get() = null
     fun home()
+    /** Leaving keeps the level as it is, to go on later. */
+    val keeps: Boolean get() = false
 }
 
 /**
@@ -96,7 +98,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val levelButtons = Ui.row(context, *listOfNotNull(
         Ui.button(context, "Cheats") { turn(cheats) }, if (actions.canReroll) reroll else null,
         Ui.button(context, "Options") { turn(options) },
-        Ui.button(context, "Quit") { turn(leave) },
+        Ui.button(context, if (actions.keeps) "Save and exit" else "Quit") { turn(leave) },
     ).toTypedArray())
     private val endHead = Ui.slab(context, Ui.red) { below(Ui.spread(context, endTitle, tallies[1]), 0); below(endText, 2) }
     private val endMiddle = LinearLayout(context).apply {
@@ -148,10 +150,10 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
             below(Ui.row(context, Ui.button(context, "Options") { turn(options) }, Ui.button(context, "Back to the level", true) { turn(level) }), 8)
         }
         leave.apply {
-            below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Are you sure?", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.slab(context) { below(Ui.text(context, "Items from your last checkpoint are safe for your next try at this act. Everything after it is lost.", 16f, Ui.dim), 0) }, 10)
+            below(Ui.slab(context, Ui.red) { below(Ui.text(context, if (actions.keeps) "Save and exit?" else "Are you sure?", 26f, Ui.accent, true), 0) }, 0)
+            below(Ui.slab(context) { below(Ui.text(context, if (actions.keeps) "Takes you to the main menu. The level stays just as it is now, items and all. Resume game on the level select brings you back to this spot." else "Items from your last checkpoint are safe for your next try at this act. Everything after it is lost.", 16f, Ui.dim), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            below(Ui.row(context, Ui.button(context, "Quit level", onClick = actions::home), stay), 12)
+            below(Ui.row(context, Ui.button(context, if (actions.keeps) "Save and exit" else "Quit level", onClick = actions::home), stay), 12)
         }
         end.apply {
             below(endHead, 0)

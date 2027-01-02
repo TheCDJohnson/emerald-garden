@@ -40,4 +40,8 @@ object Core {
     external fun underruns(): Int
     external fun save(): Int
     external fun load(): Boolean
+    /** The game as it is now, for another process to go on from, with the state of [save]. */
+    external fun keep(): ByteArray?
+    /** Goes on from [kept]. 0 when it did not work, 1 when it did, and 2 when [load] works too now. */
+    external fun back(kept: ByteArray): Int
 }

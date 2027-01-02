@@ -283,6 +283,28 @@ int drive_call(segacd_context *cd, uint32_t address)
 void drive_save(void) { saved = drive; }
 void drive_load(void) { if (saved.cd) drive = saved; }
 
+// The same without the console in it, to keep on a disk.
+__attribute__((visibility("default"))) void drive_keep(uint8_t *to)
+{
+    const int32_t n[drive_state_size / 4] = {saved.cd != NULL, saved.next, saved.left, saved.held, saved.track, saved.repeat, saved.playing, saved.place,
+        saved.volume, saved.target, saved.step, saved.wait, file.first, file.count};
+    memcpy(to, n, sizeof(n));
+}
+
+__attribute__((visibility("default"))) void drive_back(const uint8_t *from)
+{
+    int32_t n[drive_state_size / 4];
+    memcpy(n, from, sizeof(n));
+    if (!drive.cd || !n[0]) return;
+    system_media *disc = drive.cd->cdd.media;
+    saved.cd = drive.cd;
+    saved.next = n[1]; saved.left = n[2]; saved.held = n[3];
+    saved.track = n[4]; saved.repeat = n[5]; saved.playing = n[4] >= 0 && n[4] < (int)disc->num_tracks ? n[6] : 0; saved.place = n[7];
+    saved.volume = n[8]; saved.target = n[9]; saved.step = n[10]; saved.wait = n[11];
+    // The game may be in the middle of this file.
+    if (n[13] > 0) read_file(disc, n[12], n[13]);
+}
+
 // The next byte of music. The console asks for 4 of them 44100 times a second.
 uint8_t drive_music(void)
 {

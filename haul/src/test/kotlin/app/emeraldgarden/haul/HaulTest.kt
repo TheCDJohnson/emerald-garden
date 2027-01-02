@@ -420,4 +420,21 @@ class HaulTest {
         assertEquals(3 to 0, journal.pending.size to journal.rings)
         assertEquals(1300, journal.ringTotal)
     }
+
+    /** A level left in the middle goes on with the same items, and a death after that goes back to the same checkpoint. */
+    @Test fun goesOnInTheMiddle() {
+        val haul = Haul(config, Random(4))
+        repeat(3) { haul.enemyDefeated(it) }
+        haul.lock(1)
+        haul.checkpoint()
+        repeat(2) { haul.enemyDefeated(10 + it) }
+        val again = Haul(config, Random(5), org.json.JSONObject(haul.toJson().toString()), null)
+        assertEquals(haul.slots, again.slots)
+        assertEquals(haul.banked, again.banked)
+        assertFalse(again.enemyDefeated(1))
+        assertFalse(again.enemyDefeated(11))
+        again.death()
+        assertEquals(haul.slots.take(3), again.slots)
+        assertTrue(again.enemyDefeated(11))
+    }
 }

@@ -8,9 +8,12 @@ import app.emeraldgarden.haul.HaulConfig
 import app.emeraldgarden.haul.Item
 import app.emeraldgarden.haul.Slot
 import app.emeraldgarden.haul.Snapshot
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.LockSupport
 import kotlin.random.Random
+import org.json.JSONObject
 
 /** What the bottom screen shows. A new one is made a few times a second and at every change of the items. */
 class LevelStatus(
@@ -69,7 +72,31 @@ class Engine(
         override fun death() = haul!!.death()
     }, ::log)
 
-    fun start(act: Act, kept: Snapshot) { prepare(act, kept); thread.start() }
+    /** With a [level] left in the middle of [act] it goes on from there. When that does not work, [act] starts anew. */
+    fun start(act: Act, kept: Snapshot, level: Kept? = null) { prepare(act, kept); this.level = level; thread.start() }
+    private var level: Kept? = null
+    /** Until then the game stands still, so that the player can see where they are. */
+    private var holdUntil = 0L
+
+    /** The level as it is now, for [Kept], or null when none runs. Waits for the end of a frame, so not for the emulation thread. */
+    fun keep(): Pair<JSONObject, ByteArray>? {
+        if (Thread.currentThread() === thread || !thread.isAlive) return null
+        val done = CompletableFuture<Pair<JSONObject, ByteArray>?>()
+        command { done.complete(runCatching { if (guide.phase != LevelPhase.PLAYING) null else Core.keep()?.let { JSONObject().put("act", act.key).put("guide", guide.toJson()).put("haul", haul!!.toJson()) to it } }.getOrNull()) }
+        return runCatching { done.get(KEEP_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+    }
+
+    private fun goOn(level: Kept) {
+        // The core takes a state only once it runs.
+        repeat(START_FRAMES) { Core.frame(0, true) }
+        val how = runCatching { Core.back(level.state) }.getOrDefault(0)
+        if (how == 0) return log("could not go on with ${act.name}")
+        hasStart = how == 2
+        haul = Haul(config, Random.Default, level.said.getJSONObject("haul"), focus)
+        guide.resumed(act, level.said.getJSONObject("guide"))
+        Core.frame(0, false)
+        holdUntil = System.nanoTime() + HOLD_NS
+    }
     /** After an act or a game over: goes to [act]. */
     fun next(act: Act, kept: Snapshot) = command { prepare(act, kept) }
     /** In the middle of an act: gives it up for [act]. Too late once the act has ended. */
@@ -77,6 +104,7 @@ class Engine(
     /** After a game over: the same act from its start, with what the last checkpoint kept. */
     fun retry() = command {
         if (hasStart && Core.load()) { haul!!.death(); guide.restarted(); log("trying again") }
+        else if (!hasStart) prepare(act, haul!!.banked)
     }
     fun lock(slot: Int) = command { haul?.lock(slot) }
 
@@ -103,6 +131,8 @@ class Engine(
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
         open()?.let { reason -> main.post { onFailed(reason) }; return }
 
+        level?.let(::goOn)
+        level = null
         val fps = Core.fps()
         val frameNs = (1e9 / fps).toLong()
         val work = FrameStats(frameNs)
@@ -118,7 +148,8 @@ class Engine(
             while (true) (commands.poll() ?: break)()
             val going = guide.phase == LevelPhase.STARTING || guide.phase == LevelPhase.PLAYING
             val hidden = guide.phase == LevelPhase.STARTING
-            if (going && running) {
+            if (going && running && holdUntil > System.nanoTime()) LockSupport.parkNanos(10_000_000)
+            else if (going && running) {
                 if (audioOn == hidden) { Core.audio(!hidden); audioOn = !hidden }
                 guide.invincible = invincible
                 val paced = Core.frame(if (hidden) (if (guide.pressStart) START_BUTTON else 0) else buttons, hidden) != 0
@@ -194,6 +225,9 @@ class Engine(
 
     private companion object {
         const val WARM_UP = 120
+        const val START_FRAMES = 10
+        const val KEEP_MS = 3000L
+        const val HOLD_NS = 1_500_000_000L
         const val STATUS_EVERY = 15
         const val MAX_EVENTS = 300
         /** Start, by libretro's joypad button numbers. */

@@ -37,6 +37,8 @@ static struct {
     size_t (*state_size)(void);
     bool (*save)(void *, size_t);
     bool (*load)(const void *, size_t);
+    void (*drive_keep)(uint8_t *);
+    void (*drive_back)(const uint8_t *);
     const uint32_t *(*wide_frame)(void); // NULL when the picture is 4:3
     const uint32_t *(*smooth_frame)(int *); // NULL at 60 fps
     const struct smooth_stats *(*smooth_counts)(void);
@@ -530,6 +532,8 @@ JNI(jstring, open)(JNIEnv *e, jobject o, jstring jcore, jstring jrom, jstring jd
     *(void **)&core.state_size = dlsym(h, "retro_serialize_size");
     *(void **)&core.save = dlsym(h, "retro_serialize");
     *(void **)&core.load = dlsym(h, "retro_unserialize");
+    *(void **)&core.drive_keep = dlsym(h, "drive_keep"); // only for CD games
+    *(void **)&core.drive_back = dlsym(h, "drive_back");
     if (!core.run || !core.memory || !core.memory_size || !core.state_size || !core.save || !core.load)
         return (*e)->NewStringUTF(e, "The core is missing a function");
 
@@ -690,3 +694,51 @@ JNI(jint, save)(JNIEnv *e, jobject o) {
 }
 
 JNI(jboolean, load)(JNIEnv *e, jobject o) { return state && core.load(state, state_n); }
+
+// A state for another process: the game as it is now, and the state of save above if there is one.
+// Four numbers, then for each of the two the drive of a CD game and the core's own state.
+#define KEPT_MAGIC 0x31544745
+#define DRIVE 64
+JNI(jbyteArray, keep)(JNIEnv *e, jobject o) {
+    uint32_t n = core.state_size(), head[4] = {KEPT_MAGIC, state ? state_n : 0, n, 0};
+    size_t all = sizeof head + 2 * DRIVE + head[1] + n;
+    uint8_t *to = calloc(all, 1);
+    if (!to) return NULL;
+    uint8_t *first = to + sizeof head, *second = first + DRIVE + head[1];
+    memcpy(to, head, sizeof head);
+    if (core.drive_keep) core.drive_keep(first);
+    memcpy(first + DRIVE, state, head[1]);
+    bool ok = core.save(second + DRIVE, n);
+    if (core.drive_keep) core.drive_keep(second);
+    // Saving made the drive forget what goes with the first one.
+    if (core.drive_back) core.drive_back(first);
+    jbyteArray a = ok ? (*e)->NewByteArray(e, all) : NULL;
+    if (a) (*e)->SetByteArrayRegion(e, a, 0, all, (const jbyte *)to);
+    free(to);
+    return a;
+}
+
+// Goes on from there. 0 when it did not work, 1 when it did, and 2 when load works too now.
+JNI(jint, back)(JNIEnv *e, jobject o, jbyteArray kept) {
+    uint32_t head[4], all = (*e)->GetArrayLength(e, kept);
+    if (all < sizeof head) return 0;
+    uint8_t *from = (uint8_t *)(*e)->GetByteArrayElements(e, kept, NULL);
+    if (!from) return 0;
+    memcpy(head, from, sizeof head);
+    jint how = 0;
+    if (head[0] == KEPT_MAGIC && head[1] <= all && head[2] <= all && sizeof head + 2 * DRIVE + (size_t)head[1] + head[2] == all) {
+        const uint8_t *first = from + sizeof head, *second = first + DRIVE + head[1];
+        if (core.drive_back) core.drive_back(second);
+        how = core.load(second + DRIVE, head[2]);
+        void *p = how && head[1] ? realloc(state, head[1]) : NULL;
+        if (p) {
+            state = p;
+            state_n = head[1];
+            memcpy(state, first + DRIVE, state_n);
+            if (core.drive_back) core.drive_back(first);
+            how = 2;
+        }
+    }
+    (*e)->ReleaseByteArrayElements(e, kept, (jbyte *)from, JNI_ABORT);
+    return how;
+}

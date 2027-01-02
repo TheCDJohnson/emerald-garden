@@ -79,14 +79,15 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         games = App.games(this)
         if (games.isEmpty()) { arrange(); return failed("Add your game file again on the home screen.") }
         intent.getStringArrayExtra(EXTRA_SKIPPED)?.let(skipped::addAll)
-        val act = chosen() ?: pick()
+        val level = if (inOrder) games.firstOrNull { g -> g.profile.acts.any { it.key == intent.getStringExtra(EXTRA_ACT) } }?.let { Kept.read(this, it) } else null
+        val act = level?.let { l -> acts.first { it.key == l.act } } ?: chosen() ?: pick()
         val g = games.first { act in it.profile.acts }.also { game = it }
         val p = g.profile
-        val file = widen(g)
+        val file = widen(g, level?.wide ?: wideFor(EXTRA_WIDE))
         rate = intent.getStringExtra(EXTRA_RATE) ?: "original"
         // Every game so far makes 60 pictures a second by itself, so only 120 asks for something.
         smooth = rate == "120"
-        started = App.fast(this)
+        started = level?.fast ?: App.fast(this)
         draw(stage)
         arrange()
         Crash.watch(this)
@@ -97,14 +98,13 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
             it.invincible = invincible
             it.runner = App.runner(this)
             it.focus = App.focus(this)
-            it.start(act, journal.attempt(act.key))
+            it.start(act, journal.attempt(act.key), level)
         }
     }
 
     /** Sets [wide], and gives the game file to play: a changed copy in the cache, unless the game needs no change. */
-    private fun widen(g: Game): File {
+    private fun widen(g: Game, asked: Boolean): File {
         val change = g.profile.wide
-        val asked = wideFor(EXTRA_WIDE)
         if (g.profile.advance != null) { wide = asked; narrow = 3f / 2; picture = if (wide) "16:9" else "3:2"; return g.file }
         if (g.profile.disc != null) { wide = asked && change != null; picture = if (wide) "16:9" else "4:3"; return g.file }
         if (!asked && change?.alwaysChanges != true) return g.file
@@ -198,7 +198,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun cleared(act: Act, items: List<Item>, rings: Int) = disk.execute {
         val prize = config.special.roll(Random.Default, act.boss)
         val problem = runCatching { journal.actCleared(act.key, items, rings, prize) }.exceptionOrNull()
-        if (problem == null && inOrder) game?.profile?.let { p -> App.inOrder(this, p, p.after(act, App.runner(this))) }
+        if (problem == null && inOrder) game?.profile?.let { p -> App.inOrder(this, p, p.after(act, App.runner(this))); Kept.drop(this, p.game) }
         runOnUiThread { if (problem != null) failed("Your items and rings could not be saved. Is the device full?", "Not saved") else {
             val had = emblems
             emblems = journal.emblems
@@ -222,7 +222,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         }
         coverUp()
         when (s.phase) {
-            LevelPhase.GAME_OVER -> show(gameOverPage(s))
+            LevelPhase.GAME_OVER -> { if (inOrder) game?.let { Kept.drop(this, it.profile.game) }; show(gameOverPage(s)) }
             LevelPhase.STUCK -> show(EndPage("The level did not start", "Please share the results from the home screen.", listOf("Back to the home screen" to ::home)))
             LevelPhase.BROKEN -> show(brokenPage(s))
             else -> Unit
@@ -341,7 +341,21 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     override fun lockItem(slot: Int) { engine?.lock(slot) }
     override var swapScreens: (() -> Unit)? = null
     override var resume: (() -> Unit)? = null
-    override fun home() { countdown = null; finish() }
+    override val keeps get() = inOrder
+    override fun home() { countdown = null; quit() }
+    /** The home screen comes up before this one is over, and has to find the level there. */
+    override fun quit() { engine?.running = false; keep(); kept = true; finish() }
+    private var kept = false
+
+    /** Keeps the level as it is, for "Resume game". Over once the level is. */
+    private fun keep() {
+        val g = game ?: return
+        if (!inOrder || status == null) return
+        val (said, state) = engine?.keep() ?: return
+        said.put("version", Kept.VERSION).put("profile", g.profile.id).put("size", g.rom.bytes.size).put("wide", wide).put("fast", started)
+            .put("name", acts.first { it.key == said.getString("act") }.name)
+        runCatching { Kept(said, state).write(this, g.profile.game) }.onFailure { Toast.makeText(this, "Your place in the level could not be saved. Is the device full?", Toast.LENGTH_LONG).show() }
+    }
 
     private fun report() {
         val s = status ?: return
@@ -370,6 +384,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         keys = 0
         stick = 0
         engine?.buttons = 0
+        if (!kept) keep()
         report()
         // The process may end right after this, so let the journal finish first.
         if (isFinishing) { disk.shutdown(); disk.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS) }

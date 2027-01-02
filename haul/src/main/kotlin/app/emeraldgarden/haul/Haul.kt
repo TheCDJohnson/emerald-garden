@@ -79,6 +79,21 @@ class Haul(private val config: HaulConfig, private val random: Random, start: Sn
     private val held = kept(start)
     private val defeated = start.defeated.toMutableSet()
 
+    /** Goes on from what [toJson] gave in the middle of an act. */
+    constructor(config: HaulConfig, random: Random, kept: JSONObject, focus: String?) : this(config, random, Snapshot.fromJson(kept.getJSONObject("banked")), focus) {
+        val now = Snapshot.fromJson(kept)
+        val safe = kept.getJSONArray("safe")
+        serial = 0
+        held.clear()
+        now.items.take(config.slots).forEachIndexed { i, item -> held += Slot(item, safe.getBoolean(i), i in now.locked, ++serial) }
+        defeated += now.defeated
+    }
+
+    /** Everything as it is now, with what the last checkpoint kept. */
+    fun toJson(): JSONObject = snapshot().toJson().put("safe", JSONArray(held.map(Slot::banked))).put("banked", banked.toJson())
+
+    private fun snapshot() = Snapshot(held.map(Slot::item), defeated.toSet(), held.indices.filter { held[it].locked }.toSet())
+
     var banked = start; private set
     /** Goes up with every change, so a screen knows when to draw again. */
     var version = 0; private set
@@ -110,7 +125,7 @@ class Haul(private val config: HaulConfig, private val random: Random, start: Sn
 
     fun checkpoint() {
         held.replaceAll { it.copy(banked = true) }
-        banked = Snapshot(held.map(Slot::item), defeated.toSet(), held.indices.filter { held[it].locked }.toSet())
+        banked = snapshot()
         version++
     }
 

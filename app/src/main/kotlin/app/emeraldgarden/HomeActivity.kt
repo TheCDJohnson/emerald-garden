@@ -761,16 +761,17 @@ class HomeActivity : Activity() {
         val p = open?.profile ?: return
         levels.below(title(p.title, count(p.acts, cleared, 19f), to = Page.LEVELS), 0)
         val runner = App.runner(this)
-        val next = App.inOrder(this, p)
+        val kept = open?.let { Kept.peek(this, it) }
+        val next = kept?.let { k -> p.acts.first { it.key == k.getString("act") } } ?: App.inOrder(this, p)
         val first = p.inOrder(runner).first()
         levels.below(Ui.slab(this, Ui.accent) {
-            val go = Ui.button(context, "Play in order", true) { leave(this) { App.play(this@HomeActivity, next.key, order = true) } }
-            val over = if (next == first) null else Ui.button(context, "From the start") { App.inOrder(this@HomeActivity, p, first); leave(this) { App.play(this@HomeActivity, first.key, order = true) } }
+            val go = Ui.button(context, if (kept != null) "Resume game" else "Play in order", true) { leave(this) { App.play(this@HomeActivity, next.key, order = true) } }
+            val over = if (next == first && kept == null) null else Ui.button(context, "From the start") { Kept.drop(this@HomeActivity, p.game); App.inOrder(this@HomeActivity, p, first); leave(this) { App.play(this@HomeActivity, first.key, order = true) } }
             for (b in listOfNotNull(go, over)) { b.minWidth = Ui.dp(context, 150); if (b !== go) Ui.paint(b, Ui.card) }
             below(Ui.spread(context, LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 below(Ui.text(context, next.name, 17f, Ui.accent, true), 0)
-                below(Ui.text(context, if (next == first) "All levels of the game, one after the other." else "The next one, where you left off.", 14f, Ui.dim), 0)
+                below(Ui.text(context, if (kept != null) "Saved in the middle of the level." else if (next == first) "All levels of the game, one after the other." else "The next one, where you left off.", 14f, Ui.dim), 0)
             }, *listOfNotNull(over, go).toTypedArray()), 0)
             val own = p.acts.flatMap(p::runners).distinct()
             if (runner !in own) below(Ui.text(context, "${App.list(own.map { it.label }, "or")} plays here. ${runner.label} is not in this game.", 14f, Ui.dim), 4)
@@ -981,7 +982,7 @@ class HomeActivity : Activity() {
         }, disc != null)
         tiny.show("Tiny Chao Garden", if (hasTiny()) "The one on Sonic Advance." else "Add Sonic Advance to visit.", hasTiny())
         val out = journal.knockedOut
-        val show = listOf(games, cleared, out, App.allLevels(this), runner, open?.let { App.inOrder(this, it.profile).key }.orEmpty())
+        val show = listOf(games, cleared, out, App.allLevels(this), runner, open?.let { App.inOrder(this, it.profile).key }.orEmpty(), open?.let { Kept.peek(this, it)?.toString() }.orEmpty())
         if (listed != show) { listed = show; open = games.firstOrNull { it.profile.game == open?.profile?.game }; listLevels(cleared, out) }
         showShelf(cleared)
         val states = mapOf(

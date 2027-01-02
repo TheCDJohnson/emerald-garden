@@ -1,5 +1,7 @@
 package app.emeraldgarden
 
+import org.json.JSONObject
+
 /** The console's work RAM after the last frame, big-endian. Writes reach the game before the next frame. */
 interface GameRam {
     fun u8(address: Int): Int
@@ -89,6 +91,19 @@ class LevelGuide(private val p: Profile, private val ram: GameRam, private val e
         phase = LevelPhase.PLAYING
         begin()
     }
+
+    /** The app put the game back into the middle of [act], where [kept] of [toJson] was true. */
+    fun resumed(act: Act, kept: JSONObject) {
+        this.act = act
+        runner = p.runner(act, Runner.of(kept.getString("runner")))
+        restarted()
+        lastCheckpoint = kept.getInt("checkpoint")
+        defeated = kept.getInt("defeated")
+        dead = kept.getBoolean("dead")
+        log("went on with ${act.name} as ${runner.label}")
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("runner", runner.id).put("checkpoint", lastCheckpoint).put("defeated", defeated).put("dead", dead)
 
     fun onFrame() {
         behind = false

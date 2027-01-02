@@ -11,4 +11,9 @@
 void drive_setup(const uint8_t *list, size_t size);
 // The 256 KB that hold the running level, in words of the host's order, or NULL without a disc.
 const uint16_t *drive_level(void);
+// What the drive did when the last state was saved, for a state that outlives the process. Writes at most drive_state_size bytes.
+// Taking it back counts for the next state that is loaded.
+#define drive_state_size 64
+void drive_keep(uint8_t *to);
+void drive_back(const uint8_t *from);
 #endif
