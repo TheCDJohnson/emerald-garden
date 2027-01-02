@@ -62,6 +62,8 @@ class GardenGuide(
     private val ringCap: Int,
     /** Who goes to the garden. */
     private val wanted: Hero,
+    /** Go here and not to the garden. Then nothing above is of use, and the guide is done once the game has left its menu. */
+    private val stage: StageDoor? = null,
     private val log: (String) -> Unit,
 ) {
     @Volatile var phase = GardenPhase.STARTING; private set
@@ -123,7 +125,8 @@ class GardenGuide(
     private var menuSettled = 0
     private var menuWithoutSave = 0
     private var saveTries = 0
-    private var jumped = false
+    /** The game has left its menu for where the app sent it. */
+    var jumped = false; private set
     private val seen = HashMap<String, Int>()
 
     fun onField() {
@@ -190,6 +193,15 @@ class GardenGuide(
         val returnsOne = memory.find(p.codeStart, p.codeEnd, LI_R3_1, BLR)
         if (returnsOne == 0 || memory.i32(module + p.moduleManager) == 0) {
             if (menuSettled == SETTLE_FIELDS) log("cannot start the garden: the game's code is not where the profile says")
+            return
+        }
+        if (stage != null) {
+            if (!stage.ready()) return
+            release()
+            stage.open()
+            memory.write(p.nextMode, p.modeStageStart, 4)
+            memory.write(module + p.moduleManager, returnsOne, 4)
+            jumped = true
             return
         }
         release()

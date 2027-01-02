@@ -124,6 +124,8 @@ Add the first Sonic Advance and its Tiny Chao Garden opens from the main menu, w
 - Up to 120 FPS, at the normal game speed
 - A 2.5D look with soft backgrounds, shadows and lighting (experimental, can be turned off)
 - Random levels that do not repeat until you have cleared them all, and a level select for the rest
+- Play in order, which keeps your exact place when you leave: **Resume game** goes on from the same moment
+- Sonic and Shadow stages and bosses from Sonic Adventure 2, from the same disc as the garden (experimental)
 - Play a whole game in order, and it remembers where you left off
 - Pick a trait for your chao, and enemies drop more of what raises it
 - Xbox and Nintendo button layouts, with a test for your controller

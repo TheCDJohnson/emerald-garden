@@ -24,6 +24,7 @@
 #include <cstring>
 #include <limits>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <utility>
 #include <span>
@@ -55,6 +56,7 @@
 #include "Core/HW/Wiimote.h"
 #include "Core/Host.h"
 #include "Core/HotkeyManager.h"
+#include "Core/State.h"
 #include "Core/System.h"
 #include "DiscIO/DiscUtils.h"
 #include "DiscIO/Volume.h"
@@ -101,6 +103,12 @@ Common::Event s_host_event;
 std::atomic<bool> s_stop{false};
 std::atomic<bool> s_booting{false};
 std::atomic<bool> s_muted{false};
+// What keepState and backState ask of the thread in run(), the only one that may do it.
+std::mutex s_ask_lock;
+std::string s_ask_path;
+std::atomic<int> s_ask{0};
+bool s_ask_worked = false;
+Common::Event s_ask_done;
 AAudioStream* s_audio = nullptr;
 constexpr u32 SAMPLE_RATE = 48000;
 // The loudest sample since speed() last asked, for the report.
@@ -364,6 +372,30 @@ std::unique_ptr<GBAHostInterface> Host_CreateGBAHost(std::weak_ptr<HW::GBA::Core
 
 // On Linux a process that ends takes Dolphin's objects apart while some of its threads still use them. The save is on the
 // disk by then, so the system may take everything back as it is. What was asked for last happens first.
+static void EndAtOnce();
+
+// The state of the whole console, to a file (1) or back from one (2). Only from run().
+static bool DoState(int what, const std::string& path)
+{
+  if (what == 1)
+  {
+    File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
+    State::SaveAs(Sys(), path);
+  }
+  else
+  {
+    State::LoadAs(Sys(), path);
+  }
+  // Comes after the state, on the same thread.
+  auto event = std::make_shared<Common::Event>();
+  Core::RunOnCPUThread(Sys(), [event] { event->Set(); });
+  if (!event->WaitFor(std::chrono::seconds(8)))
+    return false;
+  // Another thread writes the file.
+  UICommon::FlushUnsavedData();
+  return File::Exists(path);
+}
+
 static void EndAtOnce()
 {
 #if defined(EG_DESKTOP) && !defined(_WIN32)
@@ -606,6 +638,11 @@ JNIEXPORT jint JNICALL FN(run)(JNIEnv*, jclass)
   while (Core::IsRunning(Sys()))
   {
     s_host_event.WaitFor(std::chrono::milliseconds(100));
+    if (const int what = s_ask.exchange(0); what != 0)
+    {
+      s_ask_worked = !s_stop && DoState(what, s_ask_path);
+      s_ask_done.Set();
+    }
     if (s_stop)
     {
       StopAudio();
@@ -626,6 +663,22 @@ JNIEXPORT void JNICALL FN(stop)(JNIEnv*, jclass)
   s_stop = true;
   s_surface_cv.notify_all();
   s_host_event.Set();
+}
+
+// Keeps the console as it is in a file, or brings it back. Waits, so never call it from onField().
+JNIEXPORT jboolean JNICALL FN(state)(JNIEnv* env, jclass, jstring path, jboolean back)
+{
+  const std::string name = JString(env, path);
+  std::lock_guard guard(s_ask_lock);
+  if (!Core::IsRunning(Sys()) || s_stop || (back && !File::Exists(name)))
+    return JNI_FALSE;
+  s_ask_done.Reset();
+  s_ask_path = name;
+  s_ask = back ? 2 : 1;
+  s_host_event.Set();
+  if (!s_ask_done.WaitFor(std::chrono::seconds(12)))
+    return JNI_FALSE;
+  return s_ask_worked;
 }
 
 JNIEXPORT void JNICALL FN(setPaused)(JNIEnv*, jclass, jboolean paused)

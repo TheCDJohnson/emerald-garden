@@ -153,6 +153,21 @@
     "sonic": ["ZANKI_SONIC.GVR"], "amy": ["ZANKI_AMY.GVR"], "knuckles": ["ZANKI_KNUCKLE.GVR"], "tikal": ["ZANKI_TICAL.GVR"], "tails": ["ZANKI_TAILS.GVR"],
     "shadow": ["ZANKI_SHADOW.GVR"], "metal sonic": ["ZANKI_METAL.GVR"], "rouge": ["ZANKI_ROUGE.GVR"], "chaos": ["ZANKI_CHAOS0.GVR"], "eggman": ["ZANKI_EGG1.GVR", "ZANKI_EGG2.GVR"]
   },
+  "stages": {
+    "status": "UNVERIFIED: from source, like the way into a stage, which is the one the garden uses. sa2GameState, save_sequence_gc, stagePlayerCheckpoints, ExecStageSubprogram and EnemyOnDefeated",
+    "mission": "0x801CC18B", "cleared": "0x801CC1AA", "chaoKey": "0x801CC1AC", "goesOn": "0x801CC1B5", "story": "0x801E50D4",
+    "upgrades": ["0x801E50B4", "0x801E50B5", "0x801E50B6", "0x801E50B7", "0x801E50B8", "0x801E50C4", "0x801E50C5", "0x801E50C6", "0x801E50C7"],
+    "minutes": "0x801CC183", "seconds": "0x801CC184", "lives": "0x801CC1CC", "rings": "0x801CC1D0", "startLives": 3,
+    "checkpoint": "0x801E52BA", "player": "0x801E7728", "item": "0x10", "invincible": "0x8000",
+    "steps": {
+      "why": "what ExecStageSubprogram does now: 'play' and 'pause' are in the stage, 'again' is after a death, 'restart' goes back to the start of the stage, 'over' comes after the last life or when the player quits, and 'away' goes somewhere else",
+      "play": 16, "pause": 17, "again": 9, "restart": 13, "over": [14, 21], "away": [8, 10, 11, 12, 19, 20]
+    },
+    "defeated": {
+      "why": "the app puts a few instructions of its own in front of EnemyOnDefeated. They count the enemies and note where each one belongs. 'code' and 'box' are in a part of the memory that the game does not use. 'homeX' and 'homeZ' are in EnemyWork: where the enemy was put",
+      "function": "0x800164FC", "code": "0x80002F00", "box": "0x80002F80", "homeX": "0x58", "homeZ": "0x60"
+    }
+  },
   "kinds": {
     "animal:penguin": 0, "animal:seal": 1, "animal:otter": 2, "animal:rabbit": 3, "animal:cheetah": 4, "animal:warthog": 5, "animal:bear": 6,
     "animal:tiger": 7, "animal:gorilla": 8, "animal:peacock": 9, "animal:parrot": 10, "animal:condor": 11, "animal:skunk": 12, "animal:sheep": 13,

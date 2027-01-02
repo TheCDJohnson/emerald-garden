@@ -95,10 +95,7 @@ class GardenFiles(private val context: Context) {
     }
 
     /** Gives Dolphin its settings for one game, or takes them away. */
-    fun gameSettings(discId: String, text: String?) {
-        val file = File(File(userDir, "GameSettings").apply { mkdirs() }, "$discId.ini")
-        if (text != null) file.writeText(text) else file.delete()
-    }
+    fun gameSettings(discId: String, text: String?) = gameSettings(userDir, discId, text)
 
     /** Dolphin's own data, copied out of the app once per install. Slow the first time. */
     fun sysDir(): File {
@@ -119,11 +116,17 @@ class GardenFiles(private val context: Context) {
         children.forEach { copyAssets("$path/$it", File(to, it)) }
     }
 
-    private companion object {
-        const val CARD_IMAGE = "MemoryCardA.USA.raw"
+    companion object {
+        /** Gives Dolphin its settings for one game in the folder [user], or takes them away. */
+        fun gameSettings(user: File, discId: String, text: String?) {
+            val file = File(File(user, "GameSettings").apply { mkdirs() }, "$discId.ini")
+            if (text != null) file.writeText(text) else file.delete()
+        }
+
+        private const val CARD_IMAGE = "MemoryCardA.USA.raw"
         /** Part of the name of the save that holds the garden. */
-        const val CHAO_SAVE = "SONIC2B__ALF"
-        const val BACKUPS = 5
-        val DATED = Regex("\\d{8}-\\d{6}")
+        private const val CHAO_SAVE = "SONIC2B__ALF"
+        private const val BACKUPS = 5
+        private val DATED = Regex("\\d{8}-\\d{6}")
     }
 }

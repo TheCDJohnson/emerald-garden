@@ -22,6 +22,8 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
         <activity android:name=".GameActivity" android:exported="false" android:process=":game" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
+        <activity android:name=".StageActivity" android:exported="false" android:process=":stage" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
         <activity android:name=".TinyActivity" android:exported="false" android:process=":tiny" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode" />
         <activity android:name=".GardenActivity" android:exported="false" android:process=":garden" android:launchMode="singleTask"

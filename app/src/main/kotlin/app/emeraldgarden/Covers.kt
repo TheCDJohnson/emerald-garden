@@ -98,7 +98,7 @@ class Covers(private val c: Context, private val web: Web = Web()) {
         val (id, word) = maker ?: throw IOException("ScreenScraper is not open for this app yet.")
         val found = LinkedHashMap<GameInfo, String>()
         for (game in GameInfo.entries) {
-            val system = when (game.system) { "Genesis" -> 1; "Sega CD" -> 20; else -> 12 }
+            val system = when (game.system) { "Genesis" -> 1; "Sega CD" -> 20; "GameCube" -> 13; else -> 12 }
             val answer = web.get("https://api.screenscraper.fr/api2/jeuRecherche.php?devid=${enc(id)}&devpassword=${enc(word)}&softname=EmeraldGarden&output=json&ssid=${enc(user)}&sspassword=${enc(password)}&systemeid=$system&recherche=${enc(game.names[0])}")
             val text = answer.bytes.decodeToString()
             if ("Erreur de login" in text && "veloppeur" in text) throw IOException("ScreenScraper does not let this app in at the moment. Use IGDB instead.")
@@ -116,13 +116,13 @@ class Covers(private val c: Context, private val web: Web = Web()) {
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         private fun plain(name: String) = name.lowercase().filter(Char::isLetterOrDigit)
         private fun fits(system: String, platforms: List<String>) = platforms.any { p ->
-            when (system) { "Genesis" -> "Genesis" in p || "Mega Drive" in p; "Sega CD" -> "Sega CD" in p || "Mega-CD" in p || "Mega CD" in p; else -> p == "Game Boy Advance" }
+            when (system) { "Genesis" -> "Genesis" in p || "Mega Drive" in p; "Sega CD" -> "Sega CD" in p || "Mega-CD" in p || "Mega CD" in p; "GameCube" -> "GameCube" in p; else -> p == "Game Boy Advance" }
         }
 
         /** This many years off is still the same game, on its way from one country to another. */
         private const val NEAR = 3
         /** Goes up when the app picks the pictures differently, so that it gets them again. */
-        private const val RULES = 2
+        private const val RULES = 3
         private fun year(game: JSONObject) = game.optLong("first_release_date").takeIf { it != 0L }?.let { java.time.Instant.ofEpochSecond(it).atOffset(java.time.ZoneOffset.UTC).year }
 
         /** The number of the picture for each game: the same name, on the same console, and from the same time. */

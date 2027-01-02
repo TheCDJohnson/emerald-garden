@@ -83,6 +83,12 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
         val act = level?.let { l -> acts.first { it.key == l.act } } ?: chosen() ?: pick()
         val g = games.first { act in it.profile.acts }.also { game = it }
         val p = g.profile
+        if (p.onSa2b) {
+            // Another process plays it. This one has to have been on the screen to end.
+            arrange()
+            main.post { if (!isFinishing) { App.change(this, act, skipped, inOrder); finish() } }
+            return
+        }
         val file = widen(g, level?.wide ?: wideFor(EXTRA_WIDE))
         rate = intent.getStringExtra(EXTRA_RATE) ?: "original"
         // Every game so far makes 60 pictures a second by itself, so only 120 asks for something.
@@ -122,8 +128,7 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     /** Chooses the next act and notes it as played. */
     private fun pick(): Act {
         if (inOrder) game?.profile?.let { p -> return App.inOrder(this, p).also { journal.levelStarted(it.key) } }
-        if (LevelPicker.left(pool, journal.knockedOut).isEmpty()) journal.newRound(pool.map { it.key })
-        return LevelPicker.next(pool, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped).also { journal.levelStarted(it.key) }
+        return LevelPicker.choose(pool, games, journal, config, skipped).also { journal.levelStarted(it.key) }
     }
 
     /** True when the list has a level to do besides [act]. */
@@ -231,24 +236,11 @@ class GameActivity : TwoScreenActivity(), LevelActions, EngineListener {
     }
 
     private fun clearedPage(count: Int, rings: Int, emblem: Boolean, reel: Reel): EndPage {
-        val name = status?.act?.name.orEmpty()
-        val waiting = journal.pending.size
-        val last = game?.profile?.let { p -> inOrder && status?.act == p.inOrder(App.runner(this)).last() } == true
-        val next = (if (last) "Start over" else "Next level") to ::nextLevel
-        val home = "Home screen" to ::home
-        val allRings = journal.rings
-        val found = "You got " + listOfNotNull(App.haul(count, rings).ifEmpty { null }, if (emblem) "an emblem for clearing it" else null).joinToString(", and ").ifEmpty { "nothing this time" } + "." +
-            (if (last) " That was the last level of ${game?.profile?.title}!" else "") + if (status?.act?.boss == true) " After a boss, eggs come up more often." else ""
-        return if (App.disc(this) == null)
-            EndPage("$name cleared", "$found To take it all to the garden, add your SA2B disc on the home screen. Everything waits for you.", listOf(next, home), reel = reel)
-        else EndPage("$name cleared", found + if (waiting > count || allRings > rings) " With the levels before: ${App.haul(waiting, allRings)}." else "",
-            listOf("Go to the Chao Garden" to ::toGarden, next, home), countdown = true, reel = reel)
+        val act = status!!.act
+        return EndPages.cleared(this, act, count, rings, emblem, journal, reel, game?.profile?.takeIf { p -> inOrder && act == p.inOrder(App.runner(this)).last() }?.title, ::toGarden, ::nextLevel, ::home)
     }
 
-    private fun gameOverPage(s: LevelStatus) = EndPage(
-        "Game over", if (s.slots.isEmpty()) "No items were safe." else "The items from your last checkpoint are safe for your next try at this act.",
-        listOfNotNull("Try again" to ::retry, if (canReroll && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home),
-    )
+    private fun gameOverPage(s: LevelStatus) = EndPages.over(s, listOfNotNull("Try again" to ::retry, if (canReroll && others(s.act)) "Another level" to ::nextLevel else null, "Home screen" to ::home))
 
     private fun brokenPage(s: LevelStatus) = EndPage(
         "${game?.profile?.title} stopped working", "The game crashed, not you. The items from your last checkpoint are safe for your next try. Please share the level results from the home screen.",

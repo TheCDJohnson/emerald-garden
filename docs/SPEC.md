@@ -165,6 +165,19 @@ An act counts as cleared only when the game moves on to the act that really come
 
 References: [Sonic 1](https://github.com/sonicretro/s1disasm), [Sonic 2](https://github.com/sonicretro/s2disasm) and [Sonic 3 & Knuckles](https://github.com/sonicretro/skdisasm) disassemblies.
 
+### Stages of Sonic Adventure 2
+
+Everything here is **unverified on a real disc** until the user has played it. The numbers come from the decompilation.
+
+- The SA2B disc the player adds for the garden also brings a game of its own, "Sonic Adventure 2": the stages of Sonic and Shadow and their bosses, 19 in all, with Green Hill. The stages of the other four characters, the karts, Cannon's Core and Finalhazard are out. The player needs no second file.
+- Sonic plays his stages and Shadow plays his. They are part of Random level, Level select and Play in order, by the same rules: a boss never comes up at random, and opens in the level select once the stage before it is cleared. Every boss counts as a boss act, so the special item machine gives an egg 25% of the time after it. Each enemy drops one item. SA2B's own bosses drop nothing by themselves.
+- Dolphin plays them, in a process of its own (`:stage`), with its own settings folder and an empty memory card made anew each time. Nothing that happens in a stage can reach the player's Chao Garden save. Rings and items go to the garden by the app's journal, as from any other game.
+- The way in is the garden's: up to the game's main menu, and from there to a stage with no story running, so there is no film before or after. The game writes no save there. Sonic and Shadow have all their upgrades, because some stages cannot be finished without them.
+- The app keeps a state of the main menu after the first start, which makes the next ones much shorter.
+- **Every way out of a stage is watched.** The goal or a beaten boss clears the act and ends it before the game's results lead on. A death counts as one, and the game puts the player back at the checkpoint. A restart is a death without one. The last life, the game's own quit, the Chao Key, a menu and any other place the game wants to go to end the level as a game over, with "Try again". The Chao Key is taken away at once. Start opens the app's panel and not the game's pause menu, so its "Quit" is out of reach.
+- Defeated enemies are counted by 13 instructions the app puts in front of the game's own function for it, in memory the game does not use. They note where the enemy was placed, which makes its number. If that function does not begin as expected, the app changes nothing and the level does not start.
+- The garden's graphics settings count here too, without the depth of field.
+
 ## Drops, slots and banking
 
 The player can hold 10 items per act, animals and crystals together in any mix. That is as many as Sonic can carry in SA2B. In most acts the slots fill up, and the player chooses what to keep by locking it.
@@ -303,6 +316,7 @@ The app opens on a home screen with three ways to play: play a random level, cho
 
 - **The player picks Sonic, Tails or Knuckles on the main menu.** Random levels come from the acts that character can play. If no added game has them, or in a game without them, the game's own character plays.
 - **Play in order** at the top of a game’s levels plays all its acts one after the other, with the boss acts. The app remembers the place for each game. In this mode there is no reroll. The haul, the prize and the emblem are the same as ever.
+- **Leaving keeps the level in this mode.** The button reads "Save and exit" and goes back to the main menu. Leaving that way, closing the app, or switching away from it keeps the state of the whole console, with the items, in one file per game. "Resume game" loads it, and the level goes on from the same moment, paused for a second and a half so the player sees where they are. Clearing the level or losing the last life removes the file, and so does "From the start". A state only fits the same game file, and for Sonic Adventure 2 also the same version of the app. Otherwise the level starts over.
 - **The very first playthrough always starts with Sonic 1, Green Hill Act 1.** Without Sonic 1 it is Emerald Hill Act 1 of Sonic 2, and without both the first act of Sonic 3. Nothing else is open until it is cleared. Once the player has cleared it, every level is a random act from a random game, including the first one each time the app opens.
 - Every normal act is playable, with its boss fight where it has one. Beating the boss clears the act. Bonus stages and special stages are left out of every game.
 - An act with only bosses and no enemies, such as Death Egg or the third acts of Sonic CD, never comes up at random. It opens in the level select once the act before it is cleared.

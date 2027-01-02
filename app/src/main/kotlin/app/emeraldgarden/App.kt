@@ -22,11 +22,12 @@ import org.json.JSONObject
 object App {
     private const val CD = ".chd"
     private const val ADVANCE = ".gba"
+    private const val STAGES = "sa2b-stages-gamecube-usa.json"
     private const val LITTLE = 16L shl 20
     /** In the order the games appear in the app. The first game the player has also gives their very first level. */
     private val PROFILES = listOf("sonic1-genesis-rev00.json", "sonic2-genesis-rev00.json", "sonic2-genesis-rev01.json", "sonic2-genesis-rev02.json", "soniccd-segacd-usa.json", "sonic3-genesis.json",
         "sonicknuckles-genesis.json", "sonic3k-genesis.json", "knuckles2-genesis.json",
-        "sonicadvance-gba-usa.json", "sonicadvance2-gba-usa.json", "sonicadvance3-gba-usa.json")
+        "sonicadvance-gba-usa.json", "sonicadvance2-gba-usa.json", "sonicadvance3-gba-usa.json", STAGES)
 
     /** Ask for it anew each time: a level changes some of it from its own process, and this looks whether it did. */
     @Suppress("DEPRECATION") fun prefs(c: Context) = c.getSharedPreferences("setup", Context.MODE_MULTI_PROCESS)!!
@@ -71,7 +72,11 @@ object App {
 
     /** Private copies of the games, because the core opens a game by path. Android removes them with the app. Up to version 0.20 there was one, game.md. */
     private fun files(c: Context) = c.noBackupFilesDir.listFiles { f -> f.name.startsWith("game") && listOf(".md", CD, ADVANCE).any(f.name::endsWith) }.orEmpty().toList()
-    fun hasGame(c: Context) = files(c).isNotEmpty()
+    fun hasGame(c: Context) = files(c).isNotEmpty() || disc(c) != null
+    /** The stages on the disc of the garden. */
+    fun stages(c: Context) = Game(Profile(asset(c.assets, STAGES)), Rom(ByteArray(0), "GSNE8P", "SONIC ADVENTURE 2 BATTLE"), File(""))
+    /** Changes with everything that a state of the console in Dolphin depends on. */
+    fun stageStamp(c: Context, wide: Boolean) = "${c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime} $wide ${disc(c)}"
 
     /** The games the player added. Leaves out what cannot be read. Takes a moment. */
     fun games(c: Context): List<Game> = files(c).sorted().mapNotNull { file -> runCatching {
@@ -81,7 +86,7 @@ object App {
             if (rom !== kept && rom.bytes.size == kept.bytes.size) replace(file, rom.bytes)
             Game(p, rom, file)
         }
-    }.getOrNull() }
+    }.getOrNull() }.plus(listOfNotNull(if (disc(c) != null) runCatching { stages(c) }.getOrNull() else null))
         .distinctBy { it.profile.game }.sortedBy { titles(c.assets).indexOf(it.profile.title) }
 
     /** Every game the app can play, by its short name. */
@@ -178,7 +183,7 @@ object App {
         val found = rom.games().mapNotNull { recognize(c.assets, it) }
         require(found.isNotEmpty()) { "${rom.title} (${rom.version}) is not supported yet. The app plays ${list(titles(c.assets), "and")} so far." }
         for ((profile, game) in found) keep(c, profile, game)
-        val kept = games(c).map { it.rom }
+        val kept = games(c).filter { !it.profile.onSa2b }.map { it.rom }
         kept.firstNotNullOfOrNull { base -> kept.firstOrNull(base::takes)?.let(base::with) }?.let { recognize(c.assets, it) }?.let { (profile, game) -> keep(c, profile, game) }
         return found.map { it.first }
     }
@@ -208,17 +213,17 @@ object App {
 
     /** True while a garden visit may still be running in its own process. */
     fun gardenRuns(c: Context) = runs(c, ":garden")
-    fun levelRuns(c: Context) = runs(c, ":game")
+    fun levelRuns(c: Context) = runs(c, ":game") || runs(c, ":stage")
     fun tinyRuns(c: Context) = runs(c, ":tiny")
     private fun runs(c: Context, process: String) = c.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty().any { it.processName.endsWith(process) }
 
     /** Starts [act], or a random one. With [order], the game's other acts follow it one after the other. */
     fun play(from: Activity, act: String? = null, order: Boolean = false) = play(from, Intent().putExtra(GameActivity.EXTRA_ACT, act).putExtra(GameActivity.EXTRA_ORDER, order))
     /** Starts what [extras] say. */
-    fun play(from: Activity, extras: Intent) = open(from, Intent(from, GameActivity::class.java).putExtras(extras).shape(from, GameActivity.EXTRA_WIDE).putExtra(GameActivity.EXTRA_RATE, rate(from)))
+    fun play(from: Activity, extras: Intent) = open(from, Intent(from, if (extras.getStringExtra(GameActivity.EXTRA_ACT)?.startsWith("sa2b:") == true) StageActivity::class.java else GameActivity::class.java).putExtras(extras).shape(from, GameActivity.EXTRA_WIDE).putExtra(GameActivity.EXTRA_RATE, rate(from)))
 
     /** From an act of one game to [act] of another. The process with the core has to end in between. */
-    fun change(from: Activity, act: Act, skipped: List<String>) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key)
+    fun change(from: Activity, act: Act, skipped: List<String>, order: Boolean = false) = open(from, Intent(from, ChangeActivity::class.java).putExtra(GameActivity.EXTRA_ACT, act.key).putExtra(GameActivity.EXTRA_ORDER, order)
         .putExtra(GameActivity.EXTRA_SKIPPED, skipped.toTypedArray()).putExtra(ChangeActivity.EXTRA_NAME, act.name).putExtra(ChangeActivity.EXTRA_COLOR, act.color))
 
     /** Opens the garden with everything that waits. The main menu comes after it. */

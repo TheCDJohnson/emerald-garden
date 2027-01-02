@@ -1,5 +1,7 @@
 package app.emeraldgarden
 
+import app.emeraldgarden.haul.HaulConfig
+import app.emeraldgarden.haul.Journal
 import kotlin.random.Random
 
 /**
@@ -10,6 +12,12 @@ import kotlin.random.Random
 object LevelPicker {
     /** The acts still to do, when the ones in [done] are off the list. */
     fun left(acts: List<Act>, done: Set<String>): List<Act> = acts.filter { it.random && it.key !in done }
+
+    /** The next level for somebody who takes what comes. When they have done them all, the list starts over. */
+    fun choose(pool: List<Act>, games: List<Game>, journal: Journal, config: HaulConfig, skipped: List<String>): Act {
+        if (left(pool, journal.knockedOut).isEmpty()) journal.newRound(pool.map { it.key })
+        return next(pool, games.first().profile.firstAct, journal.lastCleared != null, journal.knockedOut, journal.recent, config.levelsBeforeRepeat, skipped)
+    }
 
     /**
      * A random act that is not in [done]. Among those it is none of the last [apart] in [recent], which has the latest

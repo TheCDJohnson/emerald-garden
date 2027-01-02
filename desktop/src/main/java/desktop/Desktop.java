@@ -155,7 +155,7 @@ public final class Desktop {
         System.err.println("OpenGL " + glGetString(GL_VERSION) + ", " + glGetString(GL_RENDERER));
         long getProc = GLFW.Functions.GetProcAddress;
         if (what.endsWith(".GameActivity")) { android.util.Log.i("desktop", "level"); game = true; }
-        if (what.endsWith(".GardenActivity")) {
+        if (what.endsWith(".GardenActivity") || what.endsWith(".StageActivity")) {
             garden = true;
             for (int i = 0; i < shared.length; i++) shared[i] = glfwCreateWindow(16, 16, "", 0, window);
             glfwMakeContextCurrent(window);
@@ -424,7 +424,7 @@ public final class Desktop {
         });
     }
 
-    private static final Map<String, String> PROCESSES = Map.of("app.emeraldgarden.GameActivity", ":game", "app.emeraldgarden.GardenActivity", ":garden", "app.emeraldgarden.TinyActivity", ":tiny");
+    private static final Map<String, String> PROCESSES = Map.of("app.emeraldgarden.GameActivity", ":game", "app.emeraldgarden.StageActivity", ":stage", "app.emeraldgarden.GardenActivity", ":garden", "app.emeraldgarden.TinyActivity", ":tiny");
     private static final class Child { String name; java.lang.Process process; PrintStream to; boolean seen, ending; }
     private static final List<Child> children = new ArrayList<>();
     private static boolean closing;

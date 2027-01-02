@@ -21,7 +21,8 @@ enum class GameInfo(val title: String, val system: String, val year: Int, val lo
     KNUCKLES2("Knuckles in Sonic 2", "Genesis", 1994, "KNUCKLES IN" to "SONIC 2", listOf("Knuckles in Sonic 2", "Knuckles the Echidna in Sonic the Hedgehog 2", "Sonic 2 & Knuckles")),
     ADVANCE("Sonic Advance", "Game Boy Advance", 2001, "SONIC" to "ADVANCE", listOf("Sonic Advance")),
     ADVANCE2("Sonic Advance 2", "Game Boy Advance", 2002, "SONIC" to "ADVANCE 2", listOf("Sonic Advance 2")),
-    ADVANCE3("Sonic Advance 3", "Game Boy Advance", 2004, "SONIC" to "ADVANCE 3", listOf("Sonic Advance 3"));
+    ADVANCE3("Sonic Advance 3", "Game Boy Advance", 2004, "SONIC" to "ADVANCE 3", listOf("Sonic Advance 3")),
+    ADVENTURE2("Sonic Adventure 2", "GameCube", 2002, "SONIC" to "ADVENTURE 2", listOf("Sonic Adventure 2: Battle", "Sonic Adventure 2 Battle"));
 
     companion object { fun of(title: String) = entries.first { it.title == title } }
 }
@@ -160,6 +161,17 @@ class GameArt(private val info: GameInfo) {
         GameInfo.ADVANCE -> advance(c, u, 0xFFBFE6FA, 0xFFF4FBFF, 0xFF5B3FA8, 0xFFE23240)
         GameInfo.ADVANCE2 -> advance(c, u, 0xFFA9D62A, 0xFFD9EE58, 0xFFF08A1C, 0xFFE02C36)
         GameInfo.ADVANCE3 -> advance(c, u, 0xFFF29A1E, 0xFFFFC94A, 0xFF1E3576, 0xFF2EA24C)
+        // Blue against black and red, with the burst in between.
+        GameInfo.ADVENTURE2 -> {
+            stripes(c, u, 0xFF2A66D9)
+            c.save()
+            path.rewind(); path.moveTo(u * 0.64f, 0f); path.lineTo(u, 0f); path.lineTo(u, u); path.lineTo(u * 0.36f, u); path.close()
+            c.clipPath(path)
+            stripes(c, u, 0xFF17121C)
+            rays(c, u * 0.5f, u * 0.5f, u, 14, 0xFFA01626)
+            c.restore()
+            star(c, u * 0.5f, u * 0.5f, u * 0.34f, u * 0.2f, 12, 0xFFFFCC1E)
+        }
     }
 
     private fun night(c: Canvas, u: Float) {

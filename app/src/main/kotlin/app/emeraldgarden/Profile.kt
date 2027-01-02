@@ -34,6 +34,8 @@ class Act(val key: String, val name: String, val zone: Int, val act: Int, /** Th
     val zoneName get() = name.substringBeforeLast(" Act ")
     val actName get() = "Act " + name.substringAfterLast(" Act ", "1")
 
+    /** Whether the app can tell how far along the player is. */
+    val tracked get() = endX > startX
     /** How far along [x] is, from 0 to 1. [inNext] when the game is already in the map of the next act. */
     fun progress(x: Int, inNext: Boolean = false) = ((x + (if (inNext) joins else 0) - startX).toFloat() / (endX - startX)).coerceIn(0f, 1f)
 
@@ -168,6 +170,8 @@ class Profile(json: String, rom: ByteArray? = null) {
     val advance: AdvanceGame? = root.optJSONObject("gba")?.let(::AdvanceGame)
     /** For the game that has the Tiny Chao Garden on it. */
     val tiny: TinyGame? = root.optJSONObject("tiny")?.let(::TinyGame)
+    /** Dolphin plays it, from the disc that also has the Chao Garden. */
+    val onSa2b = root.optString("system") == "gamecube"
     /** Null for a game on a cartridge. */
     val disc: DiscChanges? = root.optJSONObject("disc")?.let(::DiscChanges)
     /** Where everyone's very first playthrough begins. */
@@ -226,7 +230,8 @@ class Profile(json: String, rom: ByteArray? = null) {
         /** Stands for the game's ending as what comes after an act. */
         const val ENDING = -1
         private fun parseHex(s: String) = s.removePrefix("0x").toInt(16)
-        private fun JSONObject.hex(key: String) = parseHex(getString(key))
+        /** A game that another emulator plays has its memory map [elsewhere][StageMap]. */
+        private fun JSONObject.hex(key: String) = if (!has(key) && optBoolean("elsewhere")) 0 else parseHex(getString(key))
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     }
 }

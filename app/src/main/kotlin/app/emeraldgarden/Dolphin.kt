@@ -25,6 +25,11 @@ object Dolphin {
     @JvmStatic external fun run(): Int
     @JvmStatic external fun stop()
     @JvmStatic external fun setPaused(paused: Boolean)
+    /**
+     * Keeps the whole console as it is in the file [path], or brings it [back] from there. Only a file of the same version of the app fits. True when it was
+     * kept, or when there was something to bring back. Waits, so not from [fieldListener].
+     */
+    @JvmStatic external fun state(path: String, back: Boolean): Boolean
     /** A GameCube pad control by Dolphin's number. Buttons and triggers 0..1, sticks -1..1 with up and right positive. */
     @JvmStatic external fun setControl(control: Int, value: Float)
     /** As fast as it can and silent, or at the console's speed. */

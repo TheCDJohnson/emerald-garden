@@ -157,6 +157,8 @@ class HomeActivity : Activity() {
     private var games: List<Game> = emptyList()
     private val acts get() = games.flatMap { it.profile.acts }
     private val lineup by lazy { App.titles(assets) }
+    /** What the disc has is not one of the files under "Sonic games". */
+    private val files by lazy { lineup - ONDISC }
     private val parts by lazy { App.parts(assets) }
     /** Who runs, on the main menu. */
     private lateinit var runners: List<Pair<Runner, TextView>>
@@ -736,6 +738,7 @@ class HomeActivity : Activity() {
                 acts != null -> "$done of ${acts.size} levels cleared"
                 whole != null && card.title in now -> "In $whole"
                 card.title in parts && parts[card.title] in now -> "Add Sonic 3 to get it"
+                card.title == ONDISC -> "Choose your SA2B disc"
                 else -> "Choose your game file"
             }, if (acts == null) 0f else done / acts.size.toFloat(), mark(card.title))
         }
@@ -748,7 +751,7 @@ class HomeActivity : Activity() {
 
     private fun chooseGame(card: GameCard) {
         if (turning || reading == Part.GAMES) return
-        val game = games.firstOrNull { it.profile.title == card.title } ?: games.firstOrNull { parts[it.profile.title] == card.title } ?: return pick(Part.GAMES)
+        val game = games.firstOrNull { it.profile.title == card.title } ?: games.firstOrNull { parts[it.profile.title] == card.title } ?: return pick(if (card.title == ONDISC) Part.DISC else Part.GAMES)
         open = game
         listed = null
         refresh()
@@ -874,7 +877,8 @@ class HomeActivity : Activity() {
                 contentResolver.openInputStream(uri)!!.use { Disc.problem(it, name(uri), discId) }?.let { throw IllegalArgumentException(it) }
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 prefs.edit().putString("disc", uri.toString()).putString("discName", name(uri)).apply()
-                runOnUiThread { shine(listOf(DISC)); readDisc() }
+                games = App.games(this)
+                runOnUiThread { shine(listOf(DISC, ONDISC)); readDisc() }
             }
             Part.SAVE -> work(part, "Could not read those files.") {
                 val files = uris.map { SaveFile(name(it), readSave(it)) }
@@ -986,7 +990,7 @@ class HomeActivity : Activity() {
         if (listed != show) { listed = show; open = games.firstOrNull { it.profile.game == open?.profile?.game }; listLevels(cleared, out) }
         showShelf(cleared)
         val states = mapOf(
-            Part.GAMES to state(Part.GAMES, ready, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
+            Part.GAMES to state(Part.GAMES, games.any { !it.profile.onSa2b }, gameList(), gameList().toString().lines().joinToString("\n") { if (it in missingGames()) "$it, not added yet" else it }),
             Part.DISC to state(Part.DISC, disc != null, if (disc != null) android.text.TextUtils.concat(prefs.getString("discName", ""), mark(DISC), if (reads) "\nReading its item icons" else DiscIcons.problem(this)?.let { "\nThe app keeps some of its own icons: $it." } ?: if (DiscIcons.ready) "\nAnimals, chaos drives and characters show the icons from this disc." else "") else "None yet. Use your own USA GameCube copy, as .iso, .gcm, .rvz, .gcz or .ciso."),
             Part.SAVE to state(Part.SAVE, garden.describe() != null, garden.describe()?.lines()?.let { (if (it.size == 1) it[0] else "${it.size} save files") + " \u2713" }
             ?: "None yet. ${Platform.SAVES} The app works on copies."),
@@ -998,7 +1002,7 @@ class HomeActivity : Activity() {
             // Yellow asks for files, green has them.
             slabs.getValue(part).background = Slab(this, Ui.background, if (it.ready) Ui.safe else Ui.accent, shadow = false)
         }
-        sonicList.show(here().let { now -> lineup.map { GameLine(if (it in now) android.text.TextUtils.concat(it, mark(it)) else it, it in now) } }, MISSING)
+        sonicList.show(here().let { now -> files.map { GameLine(if (it in now) android.text.TextUtils.concat(it, mark(it)) else it, it in now) } }, MISSING)
         setup.show(states, SecondScreen.wide(this).let { ShapeState(it, App.wide(this) ?: it) }, App.touch(this), covers.count() > 0)
         artText.text = covers.linked?.let { "Linked with ${it.label}. ${covers.count()} of ${GameInfo.entries.size} games have their official box art." } ?: "Puts the official box art on your game cards. Link a free account of your own, and the app gets the art from there."
         pixels.forEach { (on, view) -> Ui.pick(view, on == App.sharp(this)) }
@@ -1014,9 +1018,9 @@ class HomeActivity : Activity() {
         focuses.forEach { (trait, view) -> Ui.choose(view, trait == App.focus(this)) }
         val fresh = newer?.let { "Version ${it.version} is out." }
         settings.show("Settings", fresh?.let { "$it Get it under About." } ?: "Your games, graphics, controls and more.", true)
-        val files = listOfNotNull(if (ready) "${here().size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
+        val have = listOfNotNull(if (ready) "${here().size} of ${lineup.size} games" else null, if (disc != null) "SA2B" else null)
         val asks = if (!ready) "Add your Sonic games" else if (disc == null) "Add your SA2B disc" else null
-        for ((to, says) in listOf(Page.GAMES to (asks ?: files.joinToString(", ")), Page.GENERAL to "Music, cheats, game art",
+        for ((to, says) in listOf(Page.GAMES to (asks ?: have.joinToString(", ")), Page.GENERAL to "Music, cheats, game art",
             Page.GRAPHICS to if (Platform.COMPUTER) "Picture, FPS" else "Screens, picture, FPS",
             Page.INPUT to if (Platform.COMPUTER) "Keyboard, controller" else "Touch controls ${if (App.touch(this)) "on" else "off"}", Page.HELP to "Guide, bug report", Page.ABOUT to (fresh ?: "Version ${Updates.installed(this)}"))) buckets.getValue(to).show(says)
         if (page == Page.HOME) backdrop.turnTo(runner.color)
@@ -1038,7 +1042,7 @@ class HomeActivity : Activity() {
     }
 
     /** The games the app can play that are not here, by their full names. */
-    private fun missingGames() = lineup - here()
+    private fun missingGames() = files - here()
 
     /** The titles that are here, with the game that another one has in it. */
     private fun here() = games.flatMap { listOfNotNull(it.profile.title, parts[it.profile.title]) }.toSet()
@@ -1053,7 +1057,7 @@ class HomeActivity : Activity() {
     /** Every game the app can play. The ones that are not here yet are gray. */
     private fun gameList(): CharSequence = android.text.SpannableStringBuilder().apply {
         val now = here()
-        for (title in lineup) {
+        for (title in files) {
             append(title, ForegroundColorSpan(if (title in now) Ui.ink else MISSING), 0)
             if (title in now) append(mark(title))
             if (title in now && unfinished()?.let(parts::get) == title) append("  Add Sonic 3 to get ${unfinished()}.")
@@ -1080,6 +1084,8 @@ class HomeActivity : Activity() {
     private companion object {
         val TEAL = Color.rgb(14, 146, 160)
         /** Clearly darker than the other texts, and still easy to read. */
+        /** The game on the disc of the garden. */
+        private const val ONDISC = "Sonic Adventure 2"
         val MISSING = Color.rgb(112, 115, 142)
         val LOCKED = Color.rgb(169, 172, 196)
         const val DISC = "disc"

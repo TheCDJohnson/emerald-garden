@@ -28,6 +28,8 @@ interface LevelActions {
     var touch: Boolean
         get() = false
         set(_) = Unit
+    /** A 2D game, whose picture the app can change. */
+    val pixels: Boolean get() = true
     /** The game's pixels keep their edges. Counts at once. */
     var sharp: Boolean
     /** How the picture is drawn. Counts at once. */
@@ -129,16 +131,16 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         cheats.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Cheats", 26f, Ui.accent, true), 0) }, 0)
             below(invincible, 10)
-            below(Ui.slab(context) { below(Ui.text(context, "Nothing hurts Sonic, and a fall puts him back where he last stood. Items still drop.", 16f, Ui.dim), 0) }, 10)
+            below(Ui.slab(context) { below(Ui.text(context, if (actions.pixels) "Nothing hurts Sonic, and a fall puts him back where he last stood. Items still drop." else "Enemies cannot hurt you. A fall still counts. Items still drop.", 16f, Ui.dim), 0) }, 10)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 12)
         }
         options.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, "2.5D graphics") { turn(look) }).toTypedArray()), 7)
-            below(Ui.row(context, sharp, showRate), 7)
-            below(Ui.row(context, *listOfNotNull(if (Platform.COMPUTER) null else touch, fast).toTypedArray()), 7)
-            below(Ui.slab(context) { below(Ui.text(context, "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
+            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, if (actions.pixels) Ui.button(context, "2.5D graphics") { turn(look) } else showRate).toTypedArray()), 7)
+            if (actions.pixels) below(Ui.row(context, sharp, showRate), 7)
+            listOfNotNull(if (Platform.COMPUTER) null else touch, if (actions.pixels) fast else null).let { if (it.isNotEmpty()) below(Ui.row(context, *it.toTypedArray()), 7) }
+            below(Ui.slab(context) { below(Ui.text(context, if (!actions.pixels) "The stages use the graphics settings of the Chao Garden. You find them in the garden, under Settings, Graphics." else "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 7)
             below(SelectHint(context), 3)
@@ -210,7 +212,8 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     private fun refresh() {
         val on = actions.invincible
-        invincible.text = if (on) "Invincible Sonic: on" else "Invincible Sonic: off"
+        val who = if (actions.pixels) "Invincible Sonic" else "Invincible"
+        invincible.text = if (on) "$who: on" else "$who: off"
         Ui.choose(invincible, on)
         sharp.text = if (actions.sharp) "Picture: sharp" else "Picture: smooth"
         Ui.choose(sharp, actions.sharp)
@@ -253,6 +256,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         reroll.alpha = if (reroll.isEnabled) 1f else 0.4f
         name.text = s.act.name
         numbers.text = if (s.phase == LevelPhase.STARTING) "Loading" else "%d:%02d   Rings %d   Lives %d".format(s.minutes, s.seconds, s.rings, s.lives)
+        track.visibility = if (s.act.tracked) VISIBLE else GONE
         track.show(s.act, if (s.phase == LevelPhase.STARTING) 0f else s.progress, s.checkpoints)
         val safe = s.slots.count { it.banked }
         val locked = s.slots.count { it.locked }

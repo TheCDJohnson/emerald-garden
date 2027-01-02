@@ -283,6 +283,26 @@ class ScreensTest {
         level
     }
 
+    /** For a player who takes the levels in order. Nothing is lost, and the button says so. */
+    @Test fun savesWhenYouLeaveInOrder() = sizes.forEach { size ->
+        var left = 0
+        screen(size, "level-keeps") { c -> LevelPanel(c, config.slots, object : LevelActions by actions { override val keeps = true; override val canReroll = false; override fun home() { left++ } }).apply {
+            tally(3, 120); show(level(slots())); press(this, "Save and exit")
+            assertEquals("asks first", 0, left)
+        } }
+    }
+
+    /** A stage of SA2B has no 2.5D look and no pixels to keep sharp. */
+    @Test fun optionsInAStage() = sizes.forEach { size ->
+        val inStage = object : LevelActions by actions { override val pixels = false }
+        screen(size, "stage-options") { c -> LevelPanel(c, config.slots, inStage).apply {
+            tally(3, 120); show(level(slots())); press(this, "Options")
+            val found = ArrayList<View>().also { findViewsWithText(it, "2.5D graphics", View.FIND_VIEWS_WITH_TEXT) }
+            assertTrue(found.isEmpty())
+        } }
+        screen(size, "stage-cheats") { c -> LevelPanel(c, config.slots, inStage).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
+    }
+
     /** With pictures like the disc's for the characters. These are only plain faces of our own. */
     @Test fun charactersFromTheDisc() {
         DiscIcons.wear(Hero.entries.associate { hero ->
@@ -776,9 +796,20 @@ class ScreensTest {
         page("home-games", "Level select") {}.let { home -> assertTrue(find(home, "5 of 20 levels cleared") != null && find(home, "Choose your game file") != null) }
         val levels = page("home-levels", "Level select > Sonic 2") {}
         assertTrue(find(levels, "Death Egg") != null)
+        // The disc has a game of its own, and a level that was left in the middle waits for the player.
+        val twice = profile.acts.first { it.name == "Casino Night Act 2" }
+        Kept(org.json.JSONObject().put("version", Kept.VERSION).put("profile", App.games(app).first().profile.id).put("size", rom.size).put("act", twice.key).put("name", twice.name).put("wide", true).put("fast", false)
+            .put("guide", org.json.JSONObject()).put("haul", org.json.JSONObject()), ByteArray(4)).write(app, "sonic2")
+        page("home-levels-kept", "Level select > Sonic 2") {}.let { home -> assertTrue(find(home, "Resume game") != null && find(home, "From the start") != null && find(home, "Saved in the middle of the level.") != null) }
+        Kept.drop(app, "sonic2")
+        page("home-levels-sa2b", "Level select > Sonic Adventure 2") {}.let { home ->
+            assertTrue(find(home, "0 / 19") != null && find(home, "City Escape") != null && find(home, "Play in order") != null)
+            generateSequence(find(home, "Radical Highway")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000)
+            check(home, size, "home-levels-sa2b-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
+        }
         assertTrue(find(levels, "5 / 20") != null)
         page("settings", "Settings") {}.let { home ->
-            assertTrue(find(home, "1 of 10 games, SA2B") != null)
+            assertTrue(find(home, "2 of 11 games, SA2B") != null)
             val sheet = generateSequence(find(home, "Graphics")) { it.parent as? View }.first { it is android.widget.ScrollView }
             assertFalse("all groups fit", sheet.canScrollVertically(1))
             // Back goes to the groups, then to the main menu. Only what is on the screen can be found.
@@ -863,22 +894,22 @@ class ScreensTest {
         App.add(app, Rom(Sonic3Test.fakeRom()))
         App.add(app, Rom(rom))
         assertFalse("the new copy takes the place of the old one", old.exists())
-        assertEquals(listOf("sonic2", "sonic3"), App.games(app).map { it.profile.game })
+        assertEquals(listOf("sonic2", "sonic3"), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.game })
         journal.actCleared("sonic3:0:0", emptyList(), 0, null)
         // Sonic 1 comes before the others, wherever in the list the player adds it.
         val first = App.add(app, Rom(Sonic1Test.fakeRom()))
-        assertEquals(listOf("sonic1", "sonic2", "sonic3"), App.games(app).map { it.profile.game })
+        assertEquals(listOf("sonic1", "sonic2", "sonic3"), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.game })
         assertEquals("Green Hill Act 1", App.games(app).first().profile.firstAct.name)
         // A CD goes in as a .chd file, and does not get in the way of the others.
         assertThrows("another disc", IllegalArgumentException::class.java) { App.add(app, SonicCdTest.fakeDisc(listOf(1234, 5)).inputStream()) }
         assertFalse(File(app.noBackupFilesDir, "game.new").exists())
         val cd = App.add(app, SonicCdTest.sonicCd.inputStream()).single()
         assertEquals("a cartridge can still be added", "sonic1", App.add(app, Sonic1Test.fakeRom().inputStream()).single().game)
-        assertEquals(listOf("sonic1", "sonic2", "sonic3", "soniccd").toSet(), App.games(app).map { it.profile.game }.toSet())
+        assertEquals(listOf("sonic1", "sonic2", "sonic3", "soniccd").toSet(), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.game }.toSet())
         page("home-four-games", "Level select > Sonic CD") {}.let { home -> assertTrue(find(home, "0 / 21") != null && find(home, "Stardust Speedway") != null) }
         page("home-four-games-setup", "Settings > Games") {}
         val advance = listOf("ASOE", "A2NE", "B3SE").mapIndexed { i, code -> java.io.File(app.noBackupFilesDir, "game-sonicadvance${if (i == 0) "" else "${i + 1}"}.gba").apply { writeBytes(AdvanceTest.header("SONICADVANC${i + 1}", code)) } }
-        assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).map { it.profile.title }.takeLast(3))
+        assertEquals(listOf("Sonic Advance", "Sonic Advance 2", "Sonic Advance 3"), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.title }.takeLast(3))
         page("home-advance", "Level select > Sonic Advance 2") {}.let { home -> assertTrue(find(home, "0 / 23") != null) }
         page("home-advance-setup", "Settings > Games") {}
         // The main menu with everything there, as each of the three. The page on GitHub shows these.
@@ -942,9 +973,9 @@ class ScreensTest {
         App.prefs(app).edit().remove("allLevels").commit()
         page("home-no-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals("not in these games", Runner.SONIC, App.runner(app)); press(home.window.decorView, "Tails"); assertEquals(Runner.TAILS, App.runner(app)) }
         assertEquals(listOf("Sonic & Knuckles"), App.add(app, Rom(KnucklesTest.fakeRom())).map { it.title })
-        assertEquals(listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
+        assertEquals(listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.title })
         App.add(app, Rom(KnucklesTest.fakeRom()))
-        assertEquals("alone it does not take the place of both", listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).map { it.profile.title })
+        assertEquals("alone it does not take the place of both", listOf("Sonic 2", "Sonic 3", "Sonic 3 & Knuckles"), App.games(app).filter { !it.profile.onSa2b }.map { it.profile.title })
         page("home-knuckles", null) {}.let { home -> press(home.window.decorView, "Knuckles"); assertEquals(Runner.KNUCKLES, App.runner(app)); check(home, size, "home-knuckles", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
         page("home-levels-knuckles", "Level select > Sonic 3") {}.let { home -> generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }.scrollTo(0, 100_000); check(home, size, "home-levels-knuckles-end", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)) }
         page("settings-games-knuckles", "Settings > Games") {}.let { home ->

@@ -97,6 +97,9 @@ class GardenProfile(json: String) {
         (listOf("[Gecko]", name) + lines + listOf("[Gecko_Enabled]", name)).joinToString("\n", postfix = "\n")
     }
 
+    /** What the app needs in a stage. */
+    val stages = StageMap(root.getJSONObject("stages"))
+
     /** The rings from all stages together, which the black market takes as money. Part of the main save. */
     val ringTotal = root.getJSONObject("rings").hex("total")
     val ringMax = root.getJSONObject("rings").getInt("max")

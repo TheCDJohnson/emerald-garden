@@ -14,7 +14,7 @@ import org.junit.Test
  * A stand-in for the game that follows the menu and stage logic described in docs/phase0/2-garden-entry.md. It proves
  * the guide's own logic, not that the addresses are right.
  */
-private class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: Boolean = true, val makesSave: Boolean = true) : GameMemory {
+internal class FakeGame(val p: GardenProfile, val files: Int = 1, val loadsSave: Boolean = true, val makesSave: Boolean = true) : GameMemory {
     val ram = HashMap<Int, Int>()
     private val held = HashSet<Int>()
     private val pressed = HashSet<Int>()
@@ -672,7 +672,7 @@ class GardenGuideTest {
         val several = FakeGame(profile, files = 3)
         assertFalse(play(several).loading)
         val stuck = FakeGame(profile)
-        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { }, { _, _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, {})
+        val guide = GardenGuide(profile, stuck, emptyList(), emptyList(), 0, { }, { _, _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, log = {})
         repeat(1000) { guide.onField() }
         assertTrue(guide.loading)
         repeat(1000) { guide.onField() }
@@ -700,7 +700,7 @@ class GardenGuideTest {
             else hurried = hurried || g.hurry
         }
         assertTrue(hurried)
-        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { }, { _, _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, {})
+        val stuck = GardenGuide(profile, object : GameMemory by game { override fun i32(address: Int) = 0 }, emptyList(), emptyList(), 0, { }, { _, _, _ -> }, { _, _ -> }, 99_999, Hero.SONIC, log = {})
         repeat(18_000) { stuck.onField() }
         assertFalse(stuck.hurry)
     }

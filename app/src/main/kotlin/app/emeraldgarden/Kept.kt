@@ -42,19 +42,22 @@ class Kept(val said: JSONObject, val state: ByteArray) {
 
         /** Null when there is none that fits [game]. */
         fun read(c: Context, game: Game): Kept? = runCatching {
-            open(c, game).use { Kept(said(it), it.readBytes()) }.takeIf { fits(it.said, game) }
+            open(c, game).use { Kept(said(it), it.readBytes()) }.takeIf { fits(c, it.said, game) }
         }.getOrNull()
 
         /** What is known about the level, without the state. */
         fun peek(c: Context, game: Game): JSONObject? = runCatching {
-            open(c, game).use(::said).takeIf { fits(it, game) }
+            open(c, game).use(::said).takeIf { fits(c, it, game) }
         }.getOrNull()
 
-        fun drop(c: Context, game: String) { file(c, game).delete() }
+        fun drop(c: Context, game: String) { file(c, game).delete(); console(c, game).delete() }
+
+        /** The state of a game that Dolphin plays, in a file of its own. */
+        fun console(c: Context, game: String) = File(c.noBackupFilesDir, "level-$game.console")
 
         private fun open(c: Context, game: Game) = DataInputStream(GZIPInputStream(file(c, game.profile.game).inputStream().buffered()))
         private fun said(from: DataInputStream) = JSONObject(String(ByteArray(from.readInt()).also(from::readFully)))
-        private fun fits(said: JSONObject, game: Game) = said.getInt("version") == VERSION && said.getString("profile") == game.profile.id && said.getInt("size") == game.rom.bytes.size &&
-            game.profile.acts.any { it.key == said.getString("act") }
+        private fun fits(c: Context, said: JSONObject, game: Game) = said.getInt("version") == VERSION && said.getString("profile") == game.profile.id && said.getInt("size") == game.rom.bytes.size &&
+            game.profile.acts.any { it.key == said.getString("act") } && (!game.profile.onSa2b || console(c, game.profile.game).exists() && said.getString("stamp") == App.stageStamp(c, said.getBoolean("wide")))
     }
 }

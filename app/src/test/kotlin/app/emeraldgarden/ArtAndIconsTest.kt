@@ -218,5 +218,13 @@ class ArtAndIconsTest {
         assertNull(Covers.pickScreenScraper(answer, GameInfo.SONIC1))
     }
 
+    @Test fun theDiscBringsItsStages() {
+        App.prefs(app).edit().putString("disc", "content://disc").commit()
+        val game = App.games(app).single { it.profile.onSa2b }
+        assertEquals("City Escape", game.profile.firstAct.name)
+        App.prefs(app).edit().remove("disc").commit()
+        assertEquals(0, App.games(app).count { it.profile.onSa2b })
+    }
+
     @Test fun everyGameHasItsCard() = assertEquals(App.titles(app.assets).toSet(), GameInfo.entries.map { it.title }.toSet())
 }

@@ -176,7 +176,7 @@ class GardenActivity : TwoScreenActivity(), GardenActions {
         }
         guide = GardenGuide(profile, Dolphin.memory, items.map(profile::kind), special.map(profile.bought::item), rings,
             { journal.ringsHandedOver(it, files.mark()) }, { count, places, back -> journal.itemsHandedOver(count, files.mark(), places.map(special::get), back.mapNotNull(profile.itemOf::get)) },
-            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, ::log)
+            { button, down -> Dolphin.setControl(button, if (down) 1f else 0f) }, config.maxRings, sent, log = ::log)
         reader = ChaoReader(profile, Dolphin.memory)
         growing = ChaoGrowth(profile, Dolphin.memory, reader)
         growing.times = choices.getInt("growth", 1).takeIf { it in ChaoGrowth.CHOICES } ?: 1
