@@ -62,7 +62,7 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
     /** Asked on the main menu, until it says yes. */
     ready: () -> Boolean, private val log: (String) -> Unit) {
     private val m = p.stages
-    private val way = GardenGuide(p, memory, emptyList(), emptyList(), 0, {}, { _, _, _ -> }, press, 0, Hero.SONIC, StageDoor({ counts && ready() }, ::open), log)
+    private val way = GardenGuide(p, memory, emptyList(), emptyList(), 0, {}, { _, _, _ -> }, press, 0, Hero.SONIC, StageDoor({ (counts || waited()) && ready() }, ::open), log)
     @Volatile var phase = LevelPhase.STARTING; private set
     @Volatile var invincible = false
     @Volatile var checkpoints = 0; private set
@@ -81,6 +81,7 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
     private var doneAt = 0L
     /** The app's own instructions are in the game. */
     private var counts = false
+    private var atMenu = 0
     private var count = 0
     private var lastStep = -1
     private var checkpoint = -1
@@ -102,7 +103,7 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
         if (way.jumped && jumpedAt == 0L) jumpedAt = fields
         if (jumpedAt != 0L && here() && memory.u16(p.stageStep) == m.play) {
             memory.write(m.lives, m.startLives, 2)
-            count = memory.i32(m.box)
+            if (counts) count = memory.i32(m.box)
             checkpoint = short(m.checkpoint)
             opened = false
             phase = LevelPhase.PLAYING
@@ -111,6 +112,12 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
             log("${act.name} did not start: mode ${memory.i32(p.topMode)}, step ${memory.u16(p.stageStep)}, stage ${memory.u16(p.stageNumber)}, ${way.phase}")
             phase = LevelPhase.STUCK
         }
+    }
+
+    /** A stage without drops is better than none. By the time of the main menu the function is there. */
+    private fun waited(): Boolean {
+        if (++atMenu == MENU_FIELDS) log("cannot count enemies: the function begins with %08X".format(memory.i32(m.function)))
+        return atMenu >= MENU_FIELDS
     }
 
     private fun here() = memory.i32(p.topMode) == p.modeStage && memory.u16(p.stageNumber) == act.zone
@@ -160,7 +167,7 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
     }
 
     private fun news() {
-        val now = memory.i32(m.box)
+        val now = if (counts) memory.i32(m.box) else count
         if (now != count) {
             // The box has room for the last eight.
             for (i in maxOf(count, now - 8) until now) {
@@ -196,7 +203,7 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
         // It came back with a state.
         if (first == jump(m.function, m.code)) { counts = true; return }
         // The game is not in the memory yet, or is not the one the profile is about.
-        if (first ushr 16 != MAKES_ROOM) return
+        if (first ushr 16 != MAKES_ROOM && first != SAVES_LINK) return
         val code = counter(m, first)
         memory.write(m.box, 0, 4)
         code.forEachIndexed { i, word -> memory.write(m.code + i * 4, word, 4) }
@@ -208,8 +215,8 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
     /** The console is back in the middle of the stage, or at its start. False when it is not in the stage. */
     fun back(kept: JSONObject?): Boolean {
         if (!here() || memory.u16(p.stageStep).let { it != m.play && it != m.pause }) return false
-        counts = true
-        count = memory.i32(m.box)
+        counts = memory.i32(m.function) == jump(m.function, m.code)
+        count = if (counts) memory.i32(m.box) else 0
         checkpoint = short(m.checkpoint)
         checkpoints = kept?.getInt("checkpoints") ?: 0
         defeated = kept?.getInt("defeated") ?: 0
@@ -231,8 +238,11 @@ class StageGuide(private val p: GardenProfile, private val memory: GameMemory, p
         private const val END_FIELDS = 240
         private const val HURRY_FIELDS = 18_000L
         private const val STAGE_FIELDS = 5400
-        private const val START_FIELDS = 36_000L
-        /** stwu r1, any(r1): how a function of the game begins. */
+        private const val START_FIELDS = HURRY_FIELDS
+        private const val MENU_FIELDS = 60
+        /** mflr r0: how a function of the game begins, which was made with an old compiler. */
+        private const val SAVES_LINK = 0x7C0802A6
+        /** stwu r1, any(r1): the same from a newer one. */
         private const val MAKES_ROOM = 0x9421
 
         internal fun jump(from: Int, to: Int) = 0x48000000 or ((to - from) and 0x03FFFFFC)

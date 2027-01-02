@@ -20,12 +20,12 @@ class StageGuideTest {
         override fun death() { seen += "death" }
     }
 
-    private inner class Play(val act: Act = city, known: Boolean = true) {
+    private inner class Play(val act: Act = city, known: Boolean = true, begins: Int = 0x7C0802A6) {
         val game = FakeGame(map)
         val guide = StageGuide(map, game, act, events, game::button, { true }, { log += it })
         var loading = 60
         init {
-            if (known) game.write(m.function, 0x9421FFC0.toInt(), 4)
+            if (known) game.write(m.function, begins, 4)
             game.write(m.chaoKey, 1, 1); game.write(m.goesOn, 1, 1); game.write(m.story, 2, 1)
         }
         fun fields(n: Int) = apply { repeat(n) {
@@ -140,13 +140,28 @@ class StageGuideTest {
         assertFalse("not in the stage", Play().guide.back(said))
     }
 
-    @Test fun anUnknownGameStaysAsItIs() {
-        val p = Play(known = false)
-        p.game.write(m.function, 0x7C0802A6, 4)
-        p.fields(37_000)
-        assertEquals(LevelPhase.STUCK, p.guide.phase)
-        assertEquals(0x7C0802A6, p.game.i32(m.function))
+    @Test fun countsInAGameOfANewerCompiler() {
+        val p = Play(begins = 0x9421FFC0.toInt()).start()
+        assertEquals(0x9421FFC0.toInt(), p.game.i32(m.code + 11 * 4))
+        p.beat(7, 1); p.fields(1)
+        assertEquals(1, p.guide.defeated)
+    }
+
+    @Test fun anUnknownGameStaysAsItIsAndStillPlays() {
+        val p = Play(begins = 0x38600000).start()
+        assertEquals(0x38600000, p.game.i32(m.function))
         assertEquals(0, p.game.i32(m.code))
+        p.game.write(m.box, 1234, 4); p.fields(2)
+        assertEquals("what is there means nothing", 0, p.guide.defeated)
+        p.game.write(m.cleared, 1, 1); p.fields(300)
+        assertEquals(LevelPhase.CLEARED, p.guide.phase)
+        assertTrue(log.toString(), log.any { "38600000" in it })
+    }
+
+    @Test fun neverWaitsForEver() {
+        val p = Play()
+        repeat(18_010) { p.guide.onField() }
+        assertEquals(LevelPhase.STUCK, p.guide.phase)
     }
 
     /** As a disassembler reads them: lis, ori, lwz, rlwinm, addi, stw, add, lwz, lwz, xor, stw, the game's own, and back. */
