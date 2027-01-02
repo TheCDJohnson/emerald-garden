@@ -294,11 +294,20 @@ class ScreensTest {
 
     /** A stage of SA2B has no 2.5D look and no pixels to keep sharp. */
     @Test fun optionsInAStage() = sizes.forEach { size ->
-        val inStage = object : LevelActions by actions { override val pixels = false }
+        var now = GardenGraphics()
+        val inStage = object : LevelActions by actions { override val pixels = false; override val graphics get() = now; override fun draw(graphics: GardenGraphics) { now = graphics } }
         screen(size, "stage-options") { c -> LevelPanel(c, config.slots, inStage).apply {
             tally(3, 120); show(level(slots())); press(this, "Options")
             val found = ArrayList<View>().also { findViewsWithText(it, "2.5D graphics", View.FIND_VIEWS_WITH_TEXT) }
             assertTrue(found.isEmpty())
+        } }
+        screen(size, "stage-graphics") { c -> LevelPanel(c, config.slots, inStage).apply {
+            tally(3, 120); show(level(slots())); press(this, "Options"); press(this, "Graphics")
+            speed(99.6f)
+            press(this, "High")
+            assertEquals(Preset.HIGH, now.preset)
+            assertTrue("back to the options", back())
+            press(this, "Graphics")
         } }
         screen(size, "stage-cheats") { c -> LevelPanel(c, config.slots, inStage).apply { tally(3, 120); show(level(slots())); press(this, "Cheats") } }
     }

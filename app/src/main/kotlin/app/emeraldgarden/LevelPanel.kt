@@ -30,6 +30,10 @@ interface LevelActions {
         set(_) = Unit
     /** A 2D game, whose picture the app can change. */
     val pixels: Boolean get() = true
+    /** How Dolphin draws the stage, or null for a 2D game. */
+    val graphics: GardenGraphics? get() = null
+    /** Counts at once. */
+    fun draw(graphics: GardenGraphics) = Unit
     /** The game's pixels keep their edges. Counts at once. */
     var sharp: Boolean
     /** How the picture is drawn. Counts at once. */
@@ -78,6 +82,7 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
     private val cheats = page()
     private val options = page()
     private val look = page()
+    private val garden = if (actions.graphics != null) GraphicsPage(context, actions::draw) { turn(options) }.also(::fit) else null
     private val leave = page()
     private val stay = Ui.button(context, "Keep playing", true) { turn(level) }
     private val end = page()
@@ -137,10 +142,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         }
         options.apply {
             below(Ui.slab(context, Ui.red) { below(Ui.text(context, "Options", 26f, Ui.accent, true), 0) }, 0)
-            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, if (actions.pixels) Ui.button(context, "2.5D graphics") { turn(look) } else showRate).toTypedArray()), 7)
-            if (actions.pixels) below(Ui.row(context, sharp, showRate), 7)
-            listOfNotNull(if (Platform.COMPUTER) null else touch, if (actions.pixels) fast else null).let { if (it.isNotEmpty()) below(Ui.row(context, *it.toTypedArray()), 7) }
-            below(Ui.slab(context) { below(Ui.text(context, if (!actions.pixels) "The stages use the graphics settings of the Chao Garden. You find them in the garden, under Settings, Graphics." else "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
+            below(Ui.row(context, *listOfNotNull(actions.swapScreens?.let { Ui.button(context, "Swap screens", onClick = it) }, Ui.button(context, if (garden != null) "Graphics" else "2.5D graphics") { garden?.show(actions.graphics!!); turn(garden ?: look) }).toTypedArray()), 7)
+            val feel = if (Platform.COMPUTER) null else touch
+            val rows = if (actions.pixels) listOf(listOf(sharp, showRate), listOfNotNull(feel, fast)) else listOf(listOfNotNull(showRate, feel))
+            for (row in rows) below(Ui.row(context, *row.toTypedArray()), 7)
+            below(Ui.slab(context) { below(Ui.text(context, if (!actions.pixels) "The stages and the Chao Garden share their graphics settings. Change them here or there." else "No slowdown gives the Genesis a faster processor for busy moments. The game speed stays the same. A change counts the next time you open a level.", 14f, Ui.dim), 0) }, 7)
             addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
             below(Ui.button(context, "Back to the level", true) { turn(level) }, 7)
             below(SelectHint(context), 3)
@@ -166,15 +172,21 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
         refresh()
     }
 
-    private fun page() = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
+    private fun page() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }.also(::fit)
+
+    private fun fit(page: View) {
         val pad = Ui.dp(context, 14)
-        setPadding(pad, pad, pad, pad)
-        this@LevelPanel.addView(this, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        page.setPadding(pad, pad, pad, pad)
+        addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    private val pages get() = listOfNotNull(level, cheats, options, look, garden, leave, end)
+
+    /** How fast the stage runs, in percent, for who tries out its graphics. */
+    fun speed(percent: Float) { garden?.speed("%.0f%% speed".format(percent), if (percent < 97) Ui.warn else Ui.ink) }
+
     private fun show(page: View) {
-        val all = listOf(level, cheats, options, look, leave, end)
+        val all = pages
         all.firstOrNull { it.visibility == VISIBLE && it !== page }?.let(steering::leave)
         for (p in all) p.visibility = if (p === page) View.VISIBLE else View.GONE
         arrive(page)
@@ -190,11 +202,11 @@ class LevelPanel(context: Context, private val slotCount: Int, private val actio
 
     override fun steer() {
         steering.on = true
-        listOf(level, cheats, options, look, leave, end).firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
+        pages.firstOrNull { it.visibility == VISIBLE }?.let(::arrive)
     }
 
     override fun back(): Boolean {
-        turn(if (look.visibility == VISIBLE) options else if (listOf(options, cheats, leave).any { it.visibility == VISIBLE }) level else return false)
+        turn(if (look.visibility == VISIBLE || garden?.visibility == VISIBLE) options else if (listOf(options, cheats, leave).any { it.visibility == VISIBLE }) level else return false)
         return true
     }
 

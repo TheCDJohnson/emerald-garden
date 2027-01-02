@@ -41,6 +41,9 @@ class StageActivity : TwoScreenActivity(), LevelActions {
     private lateinit var game: Game
     private lateinit var act: Act
     private lateinit var guide: StageGuide
+    private val focus by lazy { GardenFocus(map, Dolphin.memory) }
+    /** Where the garden keeps its graphics, which count here too. The two never run at once. */
+    private val shared by lazy { getSharedPreferences("garden", MODE_PRIVATE) }
     private val inOrder by lazy { intent.getBooleanExtra(GameActivity.EXTRA_ORDER, false) }
     private val skipped = ArrayList<String>()
     private val dir by lazy { File(noBackupFilesDir, "stage").apply { mkdirs() } }
@@ -96,6 +99,14 @@ class StageActivity : TwoScreenActivity(), LevelActions {
         wide = level?.wide ?: wideFor(GameActivity.EXTRA_WIDE)
         // The process may have ended while it brought this one back.
         if (prefs.getBoolean("trying menu", false)) { menuState.delete(); prefs.edit().remove("trying menu").commit() }
+        graphics = GardenGraphics.of(shared.getString("graphics", null))
+        // Still there when a stage stopped with these graphics: do not let them lock the player out.
+        if (prefs.getBoolean("trying graphics", false)) {
+            Toast.makeText(this, "The level did not run with the ${graphics!!.preset.title} graphics last time, so it uses Low now.", Toast.LENGTH_LONG).show()
+            graphics = graphics!!.with(Preset.LOW).reset()
+            shared.edit().putString("graphics", graphics!!.save()).commit()
+            prefs.edit().remove("trying graphics").commit()
+        }
         journal.levelStarted(act.key)
         guide = StageGuide(map, Dolphin.memory, act, object : LevelEvents {
             override fun enemyDefeated(spawnId: Int) { synchronized(lock) { haul.enemyDefeated(spawnId) } }
@@ -123,8 +134,8 @@ class StageActivity : TwoScreenActivity(), LevelActions {
             val card = File(dir, "card").apply { deleteRecursively(); mkdirs() }
             GardenFiles.gameSettings(user, map.discId, if (wide) map.wideSettings else null)
             Dolphin.init(user.path, files.sysDir().path, card.path, "OGL", wide)
-            val graphics = GardenGraphics.of(getSharedPreferences("garden", MODE_PRIVATE).getString("graphics", null))
-            Dolphin.draw(graphics.look)
+            Dolphin.setScene(map.scene.end, map.scene.shadowMarker)
+            Dolphin.draw(graphics!!.look)
             log("graphics: $graphics")
             val name = Dolphin.setDisc(disc!!.fd) ?: return@runCatching "Dolphin cannot read that disc file."
             if (!name.startsWith(map.discId)) return@runCatching "This is $name. The app needs the USA version of Sonic Adventure 2 Battle (${map.discId})."
@@ -147,6 +158,7 @@ class StageActivity : TwoScreenActivity(), LevelActions {
         if (bringing) return
         val before = guide.phase
         guide.onField()
+        Dolphin.setFocus(if (guide.playing && graphics!!.look.blur != Blur.OFF) focus.distance() else 0f)
         if (guide.fields == STATE_FIELDS) bringBack()
         if (guide.hurry != quick) { quick = guide.hurry; Dolphin.setFast(quick) }
         val phase = guide.phase
@@ -235,6 +247,7 @@ class StageActivity : TwoScreenActivity(), LevelActions {
         bar?.show(s.slots, animate = !changed && s.phase == LevelPhase.PLAYING)
         Dolphin.speed(speed)
         if (s.phase == LevelPhase.PLAYING && !changed && speed[2] > 0) slowest = minOf(slowest, speed[2])
+        if (s.phase == LevelPhase.PLAYING) panel?.speed(speed[2])
         rateText?.text = "%d FPS".format(speed[0].roundToInt())
         if (!changed) return
         if (s.phase != LevelPhase.PLAYING && end == null) closeMenu()
@@ -335,6 +348,19 @@ class StageActivity : TwoScreenActivity(), LevelActions {
     // ---- what the second screen asks for ----
 
     override val pixels = false
+    @Volatile override var graphics: GardenGraphics? = null; private set
+    override fun draw(graphics: GardenGraphics) {
+        this.graphics = graphics
+        log("graphics: $graphics")
+        shared.edit().putString("graphics", graphics.save()).commit()
+        prefs.edit().putBoolean("trying graphics", true).commit()
+        Dolphin.draw(graphics.look)
+        slowest = 1000f
+        main.removeCallbacks(safe)
+        main.postDelayed(safe, 5000)
+    }
+    /** They count as safe after they have run for a while. */
+    private val safe = Runnable { prefs.edit().remove("trying graphics").apply() }
     override var sharp = true
     override var stage = Stage()
     override var fast = false
@@ -390,7 +416,7 @@ class StageActivity : TwoScreenActivity(), LevelActions {
 
     private fun report() {
         val s = status ?: return
-        Report.write(this, "dolphin, OpenGL", (if (wide) "16:9" else "4:3") + "\n${DiscIcons.state(this)}\nSlowest: " + if (slowest < 1000f) "%.1f%% of full speed".format(slowest) else "not measured", game.rom, game.profile, invincible, s)
+        Report.write(this, "dolphin, OpenGL", (if (wide) "16:9" else "4:3") + "\n${DiscIcons.state(this)}\n${IntArray(4).also(Dolphin::graphicsWork).let { "Graphics: $graphics\nGraphics work: ${it[0]} samples, ${it[1]} scenes, ${it[2]} blurred, ${it[3]} shadows" }}\nSlowest: " + if (slowest < 1000f) "%.1f%% of full speed".format(slowest) else "not measured", game.rom, game.profile, invincible, s)
     }
 
     // ---- the picture ----
@@ -439,6 +465,7 @@ class StageActivity : TwoScreenActivity(), LevelActions {
         if (running && !isFinishing) Dolphin.setPaused(true)
         report()
         if (isFinishing) {
+            prefs.edit().remove("trying graphics").commit()
             // It puts its own things away. The process ends after this.
             if (running) { Dolphin.stop(); console?.join(3000) }
             disk.shutdown(); disk.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS)

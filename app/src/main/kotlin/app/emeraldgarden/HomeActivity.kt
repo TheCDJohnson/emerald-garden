@@ -327,7 +327,7 @@ class HomeActivity : Activity() {
         fun <T> line(name: String, all: List<Pair<T, TextView>>) = Ui.setting(this, name, all.map { it.second })
         screensText = small("")
         val graphicsLists = listOf(list("All games", screensText, *listOfNotNull(if (Platform.COMPUTER) null else line("Screens", screens), line("Aspect ratio", pictures), line("Frame rate", rates)).toTypedArray()),
-            list("Sonic games", small("The 2.5D look is an experiment and changes only the picture. The Chao Garden has its own graphics, under Settings in the garden."), line("Picture", pixels), stage))
+            list("Sonic games", small("The 2.5D look is an experiment and changes only the picture. The Chao Garden and the Sonic Adventure 2 stages have their own, which you change while you play."), line("Picture", pixels), stage))
         // The choices need the width, so on a small screen the two stand one below the other, each as tall as it needs.
         val graphicsPage = if (Ui.wide(this)) group("Graphics", *graphicsLists.toTypedArray()) else LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

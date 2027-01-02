@@ -176,7 +176,7 @@ Everything here is **unverified on a real disc** until the user has played it. T
 - The app keeps a state of the main menu after the first start, which makes the next ones much shorter.
 - **Every way out of a stage is watched.** The goal or a beaten boss clears the act and ends it before the game's results lead on. A death counts as one, and the game puts the player back at the checkpoint. A restart is a death without one. The last life, the game's own quit, the Chao Key, a menu and any other place the game wants to go to end the level as a game over, with "Try again". The Chao Key is taken away at once. Start opens the app's panel and not the game's pause menu, so its "Quit" is out of reach.
 - Defeated enemies are counted by 13 instructions the app puts in front of the game's own function for it, in memory the game does not use. They note where the enemy was placed, which makes its number. If that function does not begin as expected, the app changes nothing and the level does not start.
-- The garden's graphics settings count here too, without the depth of field.
+- Options has the same Graphics page as the garden: presets, resolution, anti-aliasing, shadows and depth of field. The stages and the garden share one set, so a change in one counts in the other. If a stage stops within five seconds of a change, the next start uses Low.
 
 ## Drops, slots and banking
 
