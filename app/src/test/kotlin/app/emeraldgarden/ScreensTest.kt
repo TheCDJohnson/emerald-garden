@@ -956,7 +956,7 @@ class ScreensTest {
         page("home-two-games-3", "Level select > Sonic 3") {}.let { home ->
             val sheet = generateSequence(find(home, "Launch Base")) { it.parent as? View }.first { it is android.widget.ScrollView }
             sheet.scrollTo(0, 100_000)
-            for (act in listOf("Angel Island Act 2, locked", "Launch Base Act 2, locked")) {
+            for (act in listOf("Hydrocity Act 2, locked", "Launch Base Act 2, locked")) {
                 val found = ArrayList<View>().also { home.window.decorView.findViewsWithText(it, act, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }
                 assertTrue("$act can be seen", found.single().run { height >= 47 * size.density && (parent.parent as View).height < 200 * size.density })
             }
@@ -971,7 +971,7 @@ class ScreensTest {
             check(home, size, "settings-cheat", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
         }
         val locked = { home: Activity -> ArrayList<View>().also { home.window.decorView.findViewsWithText(it, ", locked", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION) }.size }
-        assertEquals("without the cheat all but the cleared ones wait", 15, locked(both))
+        assertEquals("without the cheat all but the cleared ones and those after them wait", 11, locked(both))
         page("home-levels-cheat", "Level select > Sonic 2") {}.let { home ->
             assertEquals(0, locked(home))
             assertTrue(find(home, "5 / 20") != null)

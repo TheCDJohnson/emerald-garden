@@ -256,11 +256,18 @@ class LevelGuideTest {
         assertEquals("Death Egg has no enemies, so it does not come up", p.acts.filter { it.name != "Death Egg" }.map { it.key }.toSet(), first)
     }
 
+    /** A player had both acts of Chemical Plant from random levels, and Aquatic Ruin stayed shut. */
+    @Test fun aClearedActOpensTheNext() {
+        val cleared = listOf("Emerald Hill Act 1", "Emerald Hill Act 2", "Chemical Plant Act 1", "Chemical Plant Act 2", "Hill Top Act 2", "Sky Chase").map { act(it).key }.toSet()
+        assertEquals(listOf("Aquatic Ruin Act 1", "Mystic Cave Act 1", "Wing Fortress"), p.acts.filter { p.open(it, cleared) && it.key !in cleared }.map { it.name })
+        assertEquals("step by step to the end", p.acts.drop(1), p.acts.dropLast(1).map { done -> p.acts.single { it != done && p.open(it, setOf(done.key)) } })
+    }
+
     @Test fun deathEggOpensAfterWingFortress() {
         val egg = act("Death Egg")
         assertFalse(p.open(egg, setOf(act("Sky Chase").key)))
         assertTrue(p.open(egg, setOf(act("Wing Fortress").key)))
-        assertFalse(p.open(act("Wing Fortress"), setOf(act("Sky Chase").key)))
+        assertTrue(p.open(act("Wing Fortress"), setOf(act("Sky Chase").key)))
         assertTrue(p.open(egg, setOf(egg.key)))
     }
 

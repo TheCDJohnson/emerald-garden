@@ -219,11 +219,11 @@ class Profile(json: String, rom: ByteArray? = null) {
     /** The act after [act] in [inOrder]. After the last one it starts over. */
     fun after(act: Act, runner: Runner): Act = inOrder(runner).let { it[(it.indexOf(act) + 1) % it.size] }
 
-    /** The act before [act] in the game. */
-    fun before(act: Act) = acts.getOrNull(acts.indexOf(act) - 1)
+    /** The act that comes before [act], for each of those who can play it. Their ways through a game can differ. */
+    fun before(act: Act): Map<Runner, Act> = runners(act).mapNotNull { who -> inOrder(who).let { it.getOrNull(it.indexOf(act) - 1) }?.let { who to it } }.toMap()
 
-    /** The player may pick [act]: it is in [cleared], or it never comes up at random and an act that leads to it is. */
-    fun open(act: Act, cleared: Set<String>) = act.key in cleared || (!act.random && (before(act)?.key in cleared || acts.any { it.key in cleared && leads(it, act) }))
+    /** The player may pick [act]: it is in [cleared], or one that leads to it is, however the player came to that one. */
+    fun open(act: Act, cleared: Set<String>) = act.key in cleared || before(act).values.any { it.key in cleared } || acts.any { it.key in cleared && leads(it, act) }
     private fun leads(from: Act, to: Act) = from.leadsTo(to.zone shl 8 or to.act)
 
     companion object {

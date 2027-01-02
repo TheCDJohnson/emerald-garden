@@ -780,7 +780,7 @@ class HomeActivity : Activity() {
             if (runner !in own) below(Ui.text(context, "${App.list(own.map { it.label }, "or")} plays here. ${runner.label} is not in this game.", 14f, Ui.dim), 4)
         }, 8)
         listZones(p, cleared, out)
-        levels.below(Ui.slab(this) { below(Ui.text(context, "Clear a level to play it here whenever you like. Random level leaves out the ones with a \u2713 until you have done them all.", 14f, Ui.dim), 0) }, 8)
+        levels.below(Ui.slab(this) { below(Ui.text(context, "Clear a level to open it here, and the next one too. Random level leaves out the ones with a \u2713 until you have done them all.", 14f, Ui.dim), 0) }, 8)
     }
 
     private fun count(acts: List<Act>, cleared: Set<String>, size: Float) = acts.count { it.key in cleared }.let { n ->
@@ -819,7 +819,7 @@ class HomeActivity : Activity() {
         isAllCaps = false
         setOnClickListener {
             Fly.no(this)
-            Toast.makeText(context, if (act.random) "Clear ${act.name} once to open it here." else "Clear ${p.before(act)!!.name} to open it.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, p.before(act).let { it[App.runner(context)] ?: it.values.firstOrNull() }?.let { "Clear ${it.name} to open it." } ?: "Use Play in order to start with ${act.name}.", Toast.LENGTH_SHORT).show()
         }
     }
 

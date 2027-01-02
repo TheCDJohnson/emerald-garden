@@ -103,7 +103,8 @@ class KnucklesTest {
         assertTrue(open("Sky Sanctuary Act 2", "Hidden Palace"))
         assertTrue(open("Doomsday", "Death Egg Act 3"))
         assertFalse(open("Doomsday", "Death Egg Act 2"))
-        assertFalse(open("Flying Battery Act 1", "Mushroom Hill Act 2"))
+        assertTrue(open("Flying Battery Act 1", "Mushroom Hill Act 2"))
+        assertFalse(open("Flying Battery Act 2", "Mushroom Hill Act 2"))
     }
 
     @Test fun theGuideAsksForThePlayer() {
